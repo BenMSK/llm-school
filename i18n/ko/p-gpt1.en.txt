@@ -1,0 +1,110 @@
+@@ 1
+<span class="eyebrow">2018 · OpenAI</span>
+@@ 2
+Improving Language Understanding by Generative Pre-Training
+@@ 3
+Showed that one Transformer pre-trained to predict the next word, then lightly fine-tuned, beats hand-built models across a dozen tasks.
+@@ 4
+<a href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf" target="_blank" rel="noopener">OpenAI PDF</a> · Radford, Narasimhan, Salimans, Sutskever · OpenAI technical report, 2018
+@@ 5
+Pre-train a 12-layer decoder-only Transformer on 7,000 books with next-token prediction, then fine-tune that same network for each task with only a tiny input re-formatting and one linear layer, and you get a new state of the art on 9 of 12 benchmarks.
+@@ 6
+Suppose two kids enter a school contest with twelve different events: finishing stories, answering questions about a passage, spotting which two sentences mean the same thing, and so on. The first kid trains for each event separately, with a coach who builds a special drill for every one. The second kid does something odd. For months she just reads: seven thousand novels, cover to cover, playing one game the whole time, "guess the next word before I turn the page". She gets scarily good at that game. Then, a few days before the contest, she practises each event for a single afternoon. She wins nine of the twelve. Why? Guessing the next word in a story forces you to understand who did what, how people feel, and what usually happens next. That is exactly what the twelve events test, so a little practice is enough to point her skill at each one. This paper is that second kid, and its trick, read everything first and specialise later, is the recipe every big AI model has followed since.
+@@ 7
+Labelled data for language understanding is scarce and expensive; raw text is almost free. By early 2018 people knew unlabelled text could help, but not how to use it well. Word vectors captured single words and nothing about context. ELMo gave contextual features from a bidirectional LSTM, but each task still needed its own architecture stacked on top <a class="src" href="https://arxiv.org/abs/1802.05365" target="_blank" rel="noopener">Peters 2018</a>. ULMFiT fine-tuned a whole LSTM language model, but only for text classification <a class="src" href="https://arxiv.org/abs/1801.06146" target="_blank" rel="noopener">Howard 2018</a>. Two questions were open: which pre-training objective transfers best, and how to move the learned representation to tasks whose inputs are pairs or triples of sentences without redesigning the network each time <a class="src" href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf" target="_blank" rel="noopener">Radford 2018</a>.
+@@ 8
+Two stages, one network. Stage one is <strong>generative pre-training</strong>: train a Transformer decoder to maximise the probability of each next token in long stretches of book text. Stage two is <strong>discriminative fine-tuning</strong>: keep every weight, add a single linear layer on top of the last token's hidden state, and train briefly on the labelled task. The piece that makes "one network" possible is the set of <strong>task-aware input transformations</strong>: instead of building a new head for sentence pairs or multiple-choice questions, the inputs are rewritten as one token sequence with special delimiter tokens, so the pre-trained model sees the same kind of input it saw during pre-training. A small auxiliary language-modelling loss during fine-tuning (weight λ = 0.5) helps on the larger datasets.
+@@ 9 attr
+GPT-1 architecture and input transformations for fine-tuning
+@@ 10
+<a class="src" href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf" target="_blank" rel="noopener">Figure 1, Radford et al. 2018</a> Left: the 12-layer decoder-only Transformer used for pretraining. Right: every task (classification, entailment, similarity, multiple choice) is squeezed into one token sequence with Start, Delim and Extract tokens, so the same network can be fine-tuned on all of them.
+@@ 11
+Data: BooksCorpus, over 7,000 unpublished books, chosen because it contains long contiguous text rather than shuffled sentences (Section 4.1).
+@@ 12
+Model: a 12-layer decoder-only Transformer with masked self-attention, 768-dimensional states, 12 heads, 3072-wide feed-forward layers, learned position embeddings, GELU activations, and a byte-pair-encoding vocabulary with 40,000 merges (<a href="#d2">Day 2</a>). This is the size later called 117M parameters.
+@@ 13
+Pre-training: 100 epochs over mini-batches of 64 sequences of 512 tokens, Adam with a peak learning rate of 2.5e-4 and a cosine schedule. The objective is the plain next-token likelihood from <a href="#d1">Day 1</a>.
+@@ 14
+Input transformations (Figure 1, right): entailment becomes <code>premise $ hypothesis</code>; similarity is run in both orders and the two outputs added; multiple choice runs the context with each candidate answer separately and takes a softmax over the scores.
+@@ 15
+Fine-tuning: usually 3 epochs, learning rate 6.25e-5, batch size 32, loss L2(C) + 0.5·L1(C) where L1 is the language-model loss on the task text.
+@@ 16
+Evaluate on 12 datasets in four groups: natural language inference (5), question answering and commonsense (2), semantic similarity (3), classification (2).
+@@ 17 attr
+Effect of transferring layers and zero-shot performance during pretraining
+@@ 18
+<a class="src" href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf" target="_blank" rel="noopener">Figure 2, Radford et al. 2018</a> Left: transferring more pretrained layers keeps improving results, so the whole stack learned something useful. Right: zero-shot scores on several tasks rise steadily during pretraining, an early hint that a language model picks up tasks nobody taught it.
+@@ 19
+Task
+@@ 20
+Previous best
+@@ 21
+Fine-tuned Transformer LM
+@@ 22
+MultiNLI, matched (accuracy)
+@@ 23
+QNLI (accuracy)
+@@ 24
+Story Cloze (accuracy)
+@@ 25
+RACE (accuracy)
+@@ 26
+CoLA (Matthews correlation)
+@@ 27
+GLUE overall score
+@@ 28
+From Tables 2–4 <a class="src" href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf" target="_blank" rel="noopener">Radford 2018</a>. The model set a new state of the art on 9 of 12 datasets; one honest miss was RTE, a 2,490-example dataset, where it scored 56.0 against 61.7 for a multi-task biLSTM. The analysis section is the most interesting part. Transferring more pre-trained layers helped steadily (Figure 2, left). Without pre-training, the same architecture averaged 59.9 instead of 74.7 across the tasks; swapping the Transformer for an LSTM with the same recipe gave 69.1 (Table 5). And the model's zero-shot ability on tasks it was never fine-tuned for rose steadily over the course of pre-training (Figure 2, right), a hint the authors followed up one year later in <a href="#p-gpt2">GPT-2</a>.
+@@ 29
+This is the template: a decoder-only Transformer, trained to predict the next token, then adapted. GPT-2 scaled it tenfold, GPT-3 scaled it a thousandfold, and the "fine-tune afterwards" stage became supervised fine-tuning and RLHF (<a href="#d8">Day 8</a>) and later parameter-efficient methods like LoRA (<a href="#d10">Day 10</a>). It also settled a design question: the authors chose a decoder with a causal mask so that the same network could both pre-train on raw text and generate, and that choice is why today's models can write.
+@@ 30
+Reading left-to-right only is a real handicap for understanding tasks, and four months later <a href="#p-bert">BERT</a> showed it directly: with a bidirectional encoder of the same size, GLUE went from 75.1 to 79.6, and a left-to-right-only ablation of BERT lost most of that gain (Table 5 of that paper) <a class="src" href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">Devlin 2018</a>. The training corpus was small by any later standard (about 800M words), the context was 512 tokens, and every task still needed labelled examples and a separate fine-tuned copy of the model. The next step was to ask whether the fine-tuning stage could be dropped entirely, which is the question <a href="#p-gpt2">GPT-2</a> and <a href="#p-gpt3">GPT-3</a> answer.
+@@ 31
+Twelve pages, no appendix. Figure 1 is the whole method: the left half is the architecture, the right half shows how each task type is rewritten as one sequence; read it with Section 3.3. Section 4.1 lists the exact hyperparameters, useful if you want to reproduce it with nanoGPT. Tables 2, 3 and 4 hold the results. Spend most of your time on Section 5 (Analysis): Figure 2 and Table 5 are the evidence for why pre-training and the Transformer both matter. About 45 minutes.
+@@ 32
+Q1. What was pre-trained in this paper?
+@@ 33
+A decoder-only Transformer predicting the next token
+@@ 34
+An encoder filling in masked words
+@@ 35
+A two-layer LSTM
+@@ 36
+An encoder–decoder translation model
+@@ 37
+Answer 1. It is a 12-layer Transformer decoder with a causal mask and a next-token objective. Masked encoders are BERT; LSTMs are ELMo and ULMFiT.
+@@ 38
+Q2. How did the authors handle tasks with two input sentences without changing the architecture?
+@@ 39
+Two separate copies of the network
+@@ 40
+Averaging the word vectors of each sentence
+@@ 41
+Training a new cross-attention layer
+@@ 42
+Concatenating the sentences with a delimiter token into one sequence
+@@ 43
+Answer 4. The task-aware input transformations rewrite pairs and multiple-choice items as single sequences, so only a linear output layer is new.
+@@ 44
+Q3. In the ablation, what happened to the average score when the same Transformer was trained on the tasks without pre-training?
+@@ 45
+It fell from 74.7 to 69.1
+@@ 46
+It fell from 74.7 to 72.8
+@@ 47
+It fell from 74.7 to 59.9
+@@ 48
+It stayed at 74.7
+@@ 49
+Answer 3. Table 5: 59.9 without pre-training. 69.1 is the LSTM with pre-training; 72.8 is the GLUE score, a different number.
+@@ 50
+<a href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf" target="_blank" rel="noopener">Improving Language Understanding by Generative Pre-Training</a> — Radford, Narasimhan, Salimans, Sutskever, OpenAI, 2018. The paper; Figure 1 and Section 5 are the parts to study.
+@@ 51
+<a href="https://github.com/openai/finetune-transformer-lm" target="_blank" rel="noopener">openai/finetune-transformer-lm</a> — OpenAI, GitHub, 2018. Original code and weights; the model file is small enough to read in an evening.
+@@ 52
+<a href="https://arxiv.org/abs/1802.05365" target="_blank" rel="noopener">Deep contextualized word representations (ELMo)</a> — Peters et al., NAACL, 2018. The strongest competitor at the time; shows what "features, not fine-tuning" looked like.
+@@ 53
+<a href="https://arxiv.org/abs/1801.06146" target="_blank" rel="noopener">Universal Language Model Fine-tuning for Text Classification (ULMFiT)</a> — Howard, Ruder, ACL, 2018. The LSTM version of the same idea, with careful fine-tuning tricks.
+@@ 54
+<a href="https://arxiv.org/abs/1511.01432" target="_blank" rel="noopener">Semi-supervised Sequence Learning</a> — Dai, Le, NeurIPS, 2015. The earlier proof that language-model pre-training helps a downstream classifier.
+@@ 55
+<a href="https://jalammar.github.io/illustrated-bert/" target="_blank" rel="noopener">The Illustrated BERT, ELMo, and co.</a> — Jay Alammar, blog, 2018. Places GPT between ELMo and BERT with diagrams of the transfer-learning idea.

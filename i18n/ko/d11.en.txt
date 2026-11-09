@@ -1,0 +1,363 @@
+@@ 1
+<span class="eyebrow">Week 2 · Day 11</span>
+@@ 2
+Architectures beyond vanilla: MoE, long context, state-space models, multimodal
+@@ 3
+After today you can read a model-card line like "671B total / 37B active, MLA, 128k context, natively multimodal" and explain every term, including what it costs and what it does not buy you.
+@@ 4
+About 90 min · Builds on Day 10
+@@ 5
+The vanilla Transformer from Day 5 pays three bills on every token: compute proportional to all its parameters, a key-value cache that grows with context, and attention work that grows with the square of context. Each architecture today attacks one bill. Mixture of Experts makes parameters cheap per token; FlashAttention, grouped-query attention, latent attention and sliding windows make attention cheap; state-space models drop the quadratic term; and multimodal designs feed pixels and audio through the same next-token machine.
+@@ 6
+1. Three bills every vanilla Transformer pays
+@@ 7
+Recall the <a href="#d5">Day 5</a> block: attention, then an MLP, repeated L times. For one new token at inference, three costs scale badly.
+@@ 8
+<strong>Compute per token ∝ parameters.</strong> Every weight is multiplied once per token, about 2·N FLOPs (<a href="#d6">Day 6</a>): a 400B dense model does 400 billion multiply-adds to produce the word "the".
+@@ 9
+<strong>KV cache ∝ layers × KV heads × context.</strong> Each layer stores a key and a value per head for every past token (<a href="#d7">Day 7</a>); long chats and big batches run out of memory before they run out of compute.
+@@ 10
+<strong>Attention work ∝ context².</strong> A 128k-token prompt means 128k × 128k score pairs per head per layer, about 1.7 × 10¹⁰, and naive implementations write that whole matrix to memory.
+@@ 11
+A fourth limit is a wall rather than a bill: the vanilla model reads only text. The rest of this day is one fix per line.
+@@ 12
+2. Mixture of Experts: more parameters, same compute per token
+@@ 13
+The MLP block holds about two-thirds of a Transformer block's parameters (8d² against attention's 4d², from the <a href="#d5">Day 5</a> counts). <strong>Mixture of Experts (MoE)</strong> replaces that one MLP with E copies, the <strong>experts</strong>, and adds a tiny <strong>router</strong>: a linear layer that scores each token against each expert, takes a softmax, and sends the token to the top-k experts. Only those k MLPs run; their outputs are blended using the router's weights. Attention, embeddings and norms are shared by all tokens as before.
+@@ 14
+y = Σ over the top-k experts i of g_i(x) · Expert_i(x), where g = softmax(W_router · x)
+@@ 15
+The payoff is a decoupling that dense models cannot offer: parameters (how much the model can know) grow with E, but compute per token grows only with k. Shazeer and colleagues introduced the sparsely-gated layer in 2017, scaling an LSTM-based model to 137B parameters with thousands of experts for "greater than 1000× improvements in model capacity with only minor losses in computational efficiency". <a class="src" href="https://arxiv.org/abs/1701.06538" target="_blank" rel="noopener">Shazeer 2017</a> GShard put it into a 600B-parameter Transformer, <a class="src" href="https://arxiv.org/abs/2006.16668" target="_blank" rel="noopener">Lepikhin 2020</a> and Switch Transformer simplified routing to a single expert per token (k = 1), reaching the same loss as T5-Base up to 7× faster at equal compute and training a trillion-parameter model. <a class="src" href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">Fedus 2021</a>
+@@ 16
+Try it: the widget routes a stream of tokens to the top-2 of 8 experts and keeps a tally of active versus total parameters.
+@@ 17
+Every token touches two experts, so the active count is a quarter of the expert parameters plus everything shared. Watch the per-expert counters: if the router falls in love with one expert, the others stop learning. That is the load-balancing problem.
+@@ 18
+3. Load balancing, and the models that proved MoE works
+@@ 19
+A router trained only on the language loss has a bad habit: it finds one slightly better expert, sends it more tokens, which trains it more, until most experts sit idle. Switch Transformer added an <strong>auxiliary load-balancing loss</strong>, the product of the fraction of tokens sent to each expert and the router probability it assigned, summed over experts, which is smallest when traffic is uniform, plus a <strong>capacity factor</strong> that caps how many tokens an expert can accept per batch (overflow tokens are dropped and pass through the residual connection). <a class="src" href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">Fedus 2021</a> DeepSeek-V3 showed you can balance without an extra loss: each expert carries a bias that is added to its routing score for selection only, nudged down when it is overloaded and up when idle, so the language loss is never distorted. <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 20
+Three releases turned MoE from a research result into the default for big models:
+@@ 21
+<strong>Mixtral 8x7B</strong> (released December 2023, paper January 2024): 8 experts per layer, top-2 routing, 46.7B parameters in total but 12.9B used per token, 32k context, Apache 2.0. It matched or beat Llama 2 70B on every benchmark the authors reported while running at the cost of a 13B model. <a class="src" href="https://mistral.ai/news/mixtral-of-experts" target="_blank" rel="noopener">Mistral 2023</a> <a class="src" href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">Jiang 2024</a> The name misleads: "8×7B" is not 56B because attention is shared and only the MLPs are replicated. See the <a href="#p-moe">Mixtral paper review</a>.
+@@ 22
+<strong>DeepSeek-V3</strong> (December 2024): 671B total, 37B active, 61 layers, each MoE layer with 256 small <strong>routed experts</strong> plus 1 <strong>shared expert</strong> that every token visits, 8 routed experts active per token. The fine-grained split and the always-on shared expert come from DeepSeekMoE, where many small experts combine more flexibly than a few large ones. <a class="src" href="https://arxiv.org/abs/2401.06066" target="_blank" rel="noopener">Dai 2024</a> It was trained on 14.8T tokens in FP8 for 2.788M H800 GPU-hours. <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 23
+<strong>Llama 4</strong> (April 2025): Meta's first MoE. Scout has 17B active of 109B total with 16 experts; Maverick has 17B active of 400B with 128 routed experts plus a shared one. <a class="src" href="https://ai.meta.com/blog/llama-4-multimodal-intelligence/" target="_blank" rel="noopener">Meta 2025</a>
+@@ 24
+Picture a hospital. In an ordinary one (a dense model) every doctor looks at every patient, so adding doctors makes each visit slower. In a mixture-of-experts hospital a receptionist (the router) sends each patient to the two doctors who fit best, so the hospital can hire hundreds of doctors and a visit takes the same time. The receptionist has to be fair: if she always picks Dr. Lee, the other doctors never learn. Attention is a doctor re-reading your whole file for every new sentence; grouped-query attention makes four doctors share one copy of the file; a Mamba doctor keeps one page of notes she updates as you talk. A multimodal hospital lets the doctor look at your X-ray and listen to your heartbeat, not just read the form.
+@@ 25
+4. The trade-off, and who uses MoE as of October 2026
+@@ 26
+MoE buys compute with memory. Mixtral runs like a 13B model but must hold 46.7B weights: 93 GB in bf16, a server model unless quantized to 4 bits (roughly 25 to 30 GB). DeepSeek-V3's 671B weights fill 671 GB even in 8-bit, so serving it means a multi-GPU node with <strong>expert parallelism</strong>: each GPU hosts some experts and tokens are shipped to wherever their expert lives. The win shows up at scale: serving thousands of users, GPU memory is shared anyway and what you pay per token is the 37B of compute, not the 671B of storage. For one user on one GPU a dense model of the same footprint is often the better deal, which is why Qwen3 and Gemma ship dense small models and MoE large ones.
+@@ 27
+Model (release)
+@@ 28
+Total / active
+@@ 29
+Experts (active per token)
+@@ 30
+Mixtral 8x7B (Dec 2023) <a class="src" href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">Jiang 2024</a>
+@@ 31
+Grok-1 (2024, open weights) <a class="src" href="https://github.com/xai-org/grok-1" target="_blank" rel="noopener">xAI 2024</a>
+@@ 32
+314B / not stated
+@@ 33
+DeepSeek-V3 and R1 (Dec 2024, Jan 2025) <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 34
+256 routed + 1 shared (8 + 1)
+@@ 35
+Llama 4 Scout and Maverick (Apr 2025) <a class="src" href="https://ai.meta.com/blog/llama-4-multimodal-intelligence/" target="_blank" rel="noopener">Meta 2025</a>
+@@ 36
+109B / 17B and 400B / 17B
+@@ 37
+16, and 128 + shared
+@@ 38
+Qwen3-235B-A22B (Apr 2025) <a class="src" href="https://qwenlm.github.io/blog/qwen3/" target="_blank" rel="noopener">Qwen 2025</a>
+@@ 39
+Kimi K2 (Jul 2025) <a class="src" href="https://arxiv.org/abs/2507.20534" target="_blank" rel="noopener">Kimi Team 2025</a>
+@@ 40
+MoE; 15.5T training tokens
+@@ 41
+gpt-oss-120b (Aug 2025) <a class="src" href="https://huggingface.co/openai/gpt-oss-120b" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 42
+MoE; fits one 80 GB GPU in MXFP4
+@@ 43
+Nemotron 3 Nano (Dec 2025) <a class="src" href="https://arxiv.org/abs/2512.20856" target="_blank" rel="noopener">NVIDIA 2025</a>
+@@ 44
+MoE inside a Mamba hybrid
+@@ 45
+Muse Spark Open (Oct 2026) <a class="src" href="https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B" target="_blank" rel="noopener">Meta 2026</a>
+@@ 46
+Among closed models, Google said in February 2024 that Gemini 1.5 uses a Mixture-of-Experts architecture. <a class="src" href="https://blog.google/technology/ai/google-gemini-next-generation-model-february-2024/" target="_blank" rel="noopener">Google 2024</a> OpenAI and Anthropic have not published their frontier architectures as of October 2026, so claims that GPT-5 or Claude are MoE are inferences from pricing and speed; OpenAI's open-weight gpt-oss models are MoE, which is suggestive and nothing more. "Every frontier model is MoE" is a reasonable guess: confirmed for most open models and for Gemini, undisclosed for the rest.
+@@ 47
+The Switch auxiliary loss is α·E·Σ f_i·P_i, where f_i is the fraction of tokens routed to expert i, P_i the mean router probability for it, E the number of experts and α a small coefficient (10⁻² in the paper). Since Σ f_i = Σ P_i = 1, the sum is minimized when both are uniform, and it is differentiable through P. The capacity factor sets each expert's buffer to (tokens per batch / E) × factor; above 1 it wastes memory but drops fewer tokens. <a class="src" href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">Fedus 2021</a> DeepSeek-V3's bias-based balancing removes the auxiliary loss's gradient interference, which the paper credits for cleaner expert specialization. <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 48
+5. FlashAttention: the same answer, fewer trips to memory
+@@ 49
+A GPU has a small, very fast on-chip memory (SRAM, tens of megabytes) and a large, slower high-bandwidth memory (HBM, tens of gigabytes). Standard attention computes the N×N score matrix, writes it to HBM, reads it back for the softmax, writes it again, and reads it again to multiply by V. For N = 8k that is 67 million numbers per head per layer, and the time goes to moving them, not to arithmetic. <strong>FlashAttention</strong> is <strong>IO-aware</strong>: it splits Q, K and V into tiles that fit in SRAM, computes the softmax incrementally with a running maximum and sum, and never materializes the full matrix. The output is exactly the same attention. It was 3× faster on GPT-2 at 1k context and 2.4× faster on long-range benchmarks, and it drops attention's memory from quadratic to linear in N, which is why long contexts became trainable at all. <a class="src" href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">Dao 2022</a> FlashAttention-2 doubled the speed by splitting work better across GPU threads, reaching 50 to 73% of the A100's peak, <a class="src" href="https://arxiv.org/abs/2307.08691" target="_blank" rel="noopener">Dao 2023</a> and FlashAttention-3 rewrote it for H100s with asynchronous copies and FP8, hitting 75% utilization at 740 TFLOPs/s. <a class="src" href="https://arxiv.org/abs/2407.08608" target="_blank" rel="noopener">Shah 2024</a> Every serious stack uses it or a descendant; see the <a href="#p-flash">FlashAttention paper review</a>.
+@@ 50
+FlashAttention is doing your sums at your desk instead of walking to the filing cabinet after every line: same numbers, far fewer trips. Grouped-query attention is a study group where four students share one set of notes instead of each copying their own: the notes (keys and values) take a quarter of the shelf, and the four still ask their own questions (queries).
+@@ 51
+6. Fewer keys and values: MQA, GQA, MLA and sliding windows
+@@ 52
+FlashAttention speeds up prefill. In decoding the bottleneck is different: each new token re-reads the whole KV cache, so cache size sets the speed and how many users fit on a GPU. The lever is to store fewer keys and values.
+@@ 53
+<strong>Multi-query attention (MQA)</strong> keeps many query heads but a single shared key head and value head, cutting the cache by the number of heads at a small quality cost. <a class="src" href="https://arxiv.org/abs/1911.02150" target="_blank" rel="noopener">Shazeer 2019</a> <strong>Grouped-query attention (GQA)</strong> is the compromise: query heads are divided into groups and each group shares one KV head. Ainslie and colleagues converted existing multi-head checkpoints to GQA with about 5% of the original pretraining compute, landing near multi-head quality at near multi-query speed. <a class="src" href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener">Ainslie 2023</a> Llama 2 used GQA for its 34B and 70B models, <a class="src" href="https://arxiv.org/abs/2307.09288" target="_blank" rel="noopener">Touvron 2023</a> Llama 3 for every size, <a class="src" href="https://ai.meta.com/blog/meta-llama-3/" target="_blank" rel="noopener">Meta 2024</a> and nearly every open model since follows (see the <a href="#p-llama3">Llama 3 paper review</a>).
+@@ 54 attr
+Three panels comparing multi-head, grouped-query and multi-query attention: four query heads in each, sharing four, two or one key-value heads
+@@ 55
+Multi-head (MHA)
+@@ 56
+Grouped-query (GQA)
+@@ 57
+Multi-query (MQA)
+@@ 58
+4 query heads
+@@ 59
+4 KV heads · cache 100%
+@@ 60
+2 KV heads · cache 50%
+@@ 61
+1 KV head · cache 25%
+@@ 62
+KV cache per token ∝ layers × KV heads × head size × 2 (K and V) × bytes
+@@ 63
+Blue boxes are query heads, amber boxes are the key-value heads they read from. MHA stores a key and value per query head; GQA shares one KV head between two queries; MQA shares one across all. The KV cache shrinks in proportion, and so does the per-token memory traffic during decoding.
+@@ 64
+Worked example with Mistral 7B: 32 layers, 32 query heads, 8 KV heads, head size 128. <a class="src" href="https://arxiv.org/abs/2310.06825" target="_blank" rel="noopener">Jiang 2023</a> Each past token costs 2 (K and V) × 32 layers × 8 heads × 128 numbers × 2 bytes = 131 KB; with 32 KV heads it would be 524 KB. At a 32k-token context that is 4.3 GB per conversation instead of 17 GB, which decides how many long conversations fit next to the 14 GB of weights on a 24 GB card.
+@@ 65
+<strong>Multi-head latent attention (MLA)</strong>, DeepSeek's design, goes further: instead of caching K and V, it caches a single compressed latent vector per token (512 numbers in DeepSeek-V3) and reconstructs keys and values from it with small matrices at attention time. DeepSeek-V2 reported a 93.3% smaller KV cache than its 67B dense predecessor with no quality loss, and V3 kept the design. <a class="src" href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 66
+<strong>Sliding-window attention</strong> limits each token to the previous w tokens, making attention cost linear in context. Longformer introduced the windowed-plus-global pattern for long documents in 2020. <a class="src" href="https://arxiv.org/abs/2004.05150" target="_blank" rel="noopener">Beltagy 2020</a> Mistral 7B uses a 4,096-token window in every layer; because a token in layer ℓ has read a window of layer ℓ−1's outputs, information can still travel 32 × 4,096 ≈ 131k tokens through the stack. <a class="src" href="https://arxiv.org/abs/2310.06825" target="_blank" rel="noopener">Jiang 2023</a> Gemma 3 interleaves five local layers (window 1,024) with every global layer, which keeps the KV cache small at 128k context because only one layer in six stores the full history. <a class="src" href="https://arxiv.org/abs/2503.19786" target="_blank" rel="noopener">Gemma Team 2025</a>
+@@ 67
+7. Long context, and whether the model actually uses it
+@@ 68
+Why does a model trained on 8k tokens fall apart at 16k? Because of positions. With RoPE (<a href="#d5">Day 5</a>, <a href="#p-rope">RoPE review</a>) each position rotates the query and key by an angle proportional to its index; positions past the training length produce rotation angles the model has never seen, and the attention scores turn to noise. <a class="src" href="https://arxiv.org/abs/2104.09864" target="_blank" rel="noopener">Su 2021</a> The fixes rescale the positions. <strong>Position interpolation</strong> squeezes the new, longer range into the old one (position 16,000 is presented as 8,000), which Chen and colleagues used to stretch Llama to 32k with about 1,000 fine-tuning steps. <a class="src" href="https://arxiv.org/abs/2306.15595" target="_blank" rel="noopener">Chen 2023</a> <strong>YaRN</strong> is choosier about which frequencies to stretch: the slow-rotating dimensions that encode long range get interpolated, the fast ones that encode local order are left alone, and attention is slightly re-scaled; it needed 10× fewer tokens and 2.5× fewer steps than earlier methods. <a class="src" href="https://arxiv.org/abs/2309.00071" target="_blank" rel="noopener">Peng 2023</a> YaRN-extended Llama 2 checkpoints reached 128k, <a class="src" href="https://huggingface.co/NousResearch/Yarn-Llama-2-7b-128k" target="_blank" rel="noopener">Nous Research 2023</a> and YaRN is now a standard switch in model configs:
+Qwen3-Next is 262k native and stretches to about 1M with it. <a class="src" href="https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct" target="_blank" rel="noopener">Qwen 2025</a>
+@@ 69
+Where things stand as of October 2026: Llama 3.1 shipped 128k in 2024; <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> Gemini 1.5 Pro put 1M tokens into production in 2024 after testing 10M in research; <a class="src" href="https://blog.google/technology/ai/google-gemini-next-generation-model-february-2024/" target="_blank" rel="noopener">Google 2024</a> Llama 4 Scout advertises 10M; <a class="src" href="https://ai.meta.com/blog/llama-4-multimodal-intelligence/" target="_blank" rel="noopener">Meta 2025</a> and 1M is now the default window for current Claude and Gemini models. <a class="src" href="https://platform.claude.com/docs/en/build-with-claude/context-windows" target="_blank" rel="noopener">Anthropic docs</a> <a class="src" href="https://ai.google.dev/gemini-api/docs/models" target="_blank" rel="noopener">Google docs</a> So 128k is the floor and 1M the norm, with 10M a marketing figure.
+@@ 70
+A long window is not the same as using it. The <strong>needle-in-a-haystack</strong> test hides one sentence in a long document and asks for it, sweeping context length and needle depth. <a class="src" href="https://github.com/gkamradt/LLMTest_NeedleInAHaystack" target="_blank" rel="noopener">Kamradt 2023</a> Models pass it easily, and it is almost the only test vendors quote. RULER added multi-needle, multi-hop and aggregation tasks across 17 models claiming 32k or more: nearly all passed the single needle, yet only about half kept acceptable scores at 32k on the harder tasks. <a class="src" href="https://arxiv.org/abs/2404.06654" target="_blank" rel="noopener">Hsieh 2024</a> "Lost in the Middle" found a U-shaped curve: facts at the beginning or end of the context are used well, facts in the middle are often missed, even by long-context models. <a class="src" href="https://arxiv.org/abs/2307.03172" target="_blank" rel="noopener">Liu 2023</a> Anthropic's documentation calls the degradation "context rot" and recommends curating what goes in. <a class="src" href="https://platform.claude.com/docs/en/build-with-claude/context-windows" target="_blank" rel="noopener">Anthropic docs</a> So put instructions and key facts at the start or end, do not pad, and for large corpora retrieve (<a href="#d12">Day 12</a>) rather than stuff.
+@@ 71
+8. State-space models: Mamba and the hybrids
+@@ 72
+Attention's superpower is also its cost: every token can look at every earlier token, so the memory of the past is the past itself, stored verbatim in the KV cache. A <strong>state-space model (SSM)</strong> returns to the recurrent idea from <a href="#d4">Day 4</a>: keep one fixed-size <strong>state</strong>, a running summary, and update it once per token. Time is linear in length and per-step memory is constant. S4 showed in 2021 that a carefully structured version could beat Transformers on long-range benchmarks, solving a 16k-length task on which everything else failed. <a class="src" href="https://arxiv.org/abs/2111.00396" target="_blank" rel="noopener">Gu 2021</a> But early SSMs used the same update rule for every token, so they could not decide what to remember.
+@@ 73
+<strong>Mamba</strong> (Gu and Dao, December 2023) made the update <strong>selective</strong>: how much of the old state to keep, and how much of the new token to write in, are computed from the token itself, so the model can copy an important name into memory and ignore filler. That broke the fast convolutional shortcut earlier SSMs relied on, so the authors wrote a hardware-aware scan that runs the recurrence in parallel on GPUs. The result had 5× the inference throughput of a Transformer, scaled linearly to million-token sequences, and Mamba-3B matched Transformers twice its size on language modeling. <a class="src" href="https://arxiv.org/abs/2312.00752" target="_blank" rel="noopener">Gu 2023</a> Mamba-2 then showed that SSMs and a form of linear attention are the same object seen from two sides ("state space duality"), and used the connection to make the layer 2 to 8× faster. <a class="src" href="https://arxiv.org/abs/2405.21060" target="_blank" rel="noopener">Dao 2024</a>
+@@ 74
+Pure SSMs have a known weakness: exact recall of a specific earlier token (copying a long ID, in-context lookup) is hard when the past is compressed into a fixed state. The practical answer is a <strong>hybrid</strong>: mostly SSM or linear-attention layers, with a few full-attention layers for precise retrieval. As of October 2026 the family is large:
+@@ 75
+<strong>Jamba</strong> (AI21, March 2024): one attention layer per seven Mamba layers, MoE with 16 experts and top-2 routing, 52B total and 12B active, 256k context on a single 80 GB GPU. <a class="src" href="https://arxiv.org/abs/2403.19887" target="_blank" rel="noopener">Lieber 2024</a>
+@@ 76
+<strong>Nemotron-H</strong> (NVIDIA, 2025): 8B and 56B models that replace most attention layers with Mamba layers, up to 3× faster at inference than similar-size Transformers; <a class="src" href="https://arxiv.org/abs/2504.03624" target="_blank" rel="noopener">NVIDIA 2025</a> followed by <strong>Nemotron 3</strong> (December 2025), a Mamba-2 plus MoE hybrid family with a 30B-total, 3B-active Nano and context up to 1M. <a class="src" href="https://arxiv.org/abs/2512.20856" target="_blank" rel="noopener">NVIDIA 2025</a>
+@@ 77
+<strong>IBM Granite 4.0</strong> (October 2025): Mamba-2 and Transformer blocks at 9:1, from a 3B dense hybrid to a 32B-total, 9B-active MoE, with IBM claiming over 70% less RAM than conventional Transformers on long, batched inputs. <a class="src" href="https://www.ibm.com/new/announcements/ibm-granite-4-0-hyper-efficient-high-performance-hybrid-models" target="_blank" rel="noopener">IBM 2025</a>
+@@ 78
+<strong>Qwen3-Next 80B-A3B</strong> (2025): three Gated DeltaNet (linear-attention) blocks for every gated full-attention block, 512 experts with 10 plus one shared active per token, 262k native context. <a class="src" href="https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct" target="_blank" rel="noopener">Qwen 2025</a>
+@@ 79
+<strong>Kimi Linear</strong> (Moonshot, October 2025): a 48B-total, 3B-active model mixing its Kimi Delta Attention with MLA layers, cutting the KV cache by up to 75% and decoding up to 6× faster at 1M context. <a class="src" href="https://arxiv.org/abs/2510.26692" target="_blank" rel="noopener">Kimi Team 2025</a>
+@@ 80
+The pattern is consistent: labs that care most about serving cost ship hybrids, and the biggest closed models have not disclosed whether they do. Hybrids have not replaced attention; they have made it one ingredient among several.
+@@ 81
+9. Multimodal: pixels and sound as tokens
+@@ 82
+A Transformer does not care what a token means; it only needs a vector per position. That observation is the whole of multimodality. The <strong>Vision Transformer (ViT)</strong> cuts an image into 16×16-pixel patches, flattens each into a vector, and runs a plain Transformer encoder over the patch sequence, matching convolutional networks once pretrained on enough images. <a class="src" href="https://arxiv.org/abs/2010.11929" target="_blank" rel="noopener">Dosovitskiy 2020</a> <strong>CLIP</strong> trained such an image encoder together with a text encoder on 400 million image–caption pairs with a <strong>contrastive</strong> objective: within a batch, pull each image's vector toward its own caption and push it away from the others. The result is an image encoder whose features are organized by language: it classifies ImageNet "zero-shot" by comparing with the text "a photo of a dog", matching a supervised ResNet-50 without one ImageNet training label. <a class="src" href="https://arxiv.org/abs/2103.00020" target="_blank" rel="noopener">Radford 2021</a> SigLIP swapped the softmax contrastive loss for a per-pair sigmoid loss that scales better, and its 400M-parameter encoder is the one inside Gemma 3. <a class="src" href="https://arxiv.org/abs/2303.15343" target="_blank" rel="noopener">Zhai 2023</a> <a class="src" href="https://arxiv.org/abs/2503.19786" target="_blank" rel="noopener">Gemma Team 2025</a>
+@@ 83
+Then connect the encoder to an LLM. The <strong>LLaVA</strong> recipe is a vision encoder (a CLIP ViT), a small <strong>projector</strong> that maps each patch feature into the LLM's token-embedding space, and an off-the-shelf LLM; image patches enter the Transformer as if they were a few hundred word tokens. Trained on instruction-following data that language-only GPT-4 generated from image captions, it reached GPT-4-style visual chat in 2023 at academic cost. <a class="src" href="https://arxiv.org/abs/2304.08485" target="_blank" rel="noopener">Liu 2023</a> Flamingo had earlier bridged pretrained vision and language models with cross-attention, learning new tasks from a few in-prompt examples. <a class="src" href="https://arxiv.org/abs/2204.14198" target="_blank" rel="noopener">Alayrac 2022</a> Llama 3's image, video and speech abilities use this "compositional" style, adapters on top of the text model. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>
+@@ 84
+<strong>Natively multimodal</strong> models skip the bolt-on: images, audio and text are tokenized and one network is pretrained on all of them from the start. Google described Gemini as "built from the ground up to be multimodal". <a class="src" href="https://blog.google/technology/ai/google-gemini-ai/" target="_blank" rel="noopener">Google 2023</a> OpenAI's GPT-4o is "an autoregressive omni model" trained "end-to-end across text, vision, and audio", so speech goes in and speech comes out without a separate transcription step. <a class="src" href="https://arxiv.org/abs/2410.21276" target="_blank" rel="noopener">OpenAI 2024</a> Meta's Chameleon showed early-fusion token models that both read and generate images, <a class="src" href="https://arxiv.org/abs/2405.09818" target="_blank" rel="noopener">Chameleon Team 2024</a> and Llama 4 uses early fusion of text and vision tokens in one backbone. <a class="src" href="https://ai.meta.com/blog/llama-4-multimodal-intelligence/" target="_blank" rel="noopener">Meta 2025</a> The costs are real: an image at useful resolution becomes hundreds to thousands of tokens, and mixed-modality training is harder to stabilize.
+@@ 85
+Two neighbours, briefly. For <strong>speech</strong>, Whisper is an encoder-decoder Transformer trained on 680,000 hours of audio paired with transcripts, and it remains the standard open recognizer; omni models fold the same idea into the LLM. <a class="src" href="https://arxiv.org/abs/2212.04356" target="_blank" rel="noopener">Radford 2022</a> For <strong>image generation</strong>, most systems are not next-token models but <strong>latent diffusion</strong>: a network learns to remove noise step by step in an autoencoder's compressed latent space, conditioned on text through cross-attention, the design behind Stable Diffusion. <a class="src" href="https://arxiv.org/abs/2112.10752" target="_blank" rel="noopener">Rombach 2021</a> Chameleon-style autoregressive image tokens are the main alternative, and the two are converging inside omni models.
+@@ 86
+10. Six open models, side by side
+@@ 87
+Model (year)
+@@ 88
+Dense or MoE (total / active)
+@@ 89
+Attention
+@@ 90
+Notable
+@@ 91
+Llama 3.1 (2024) <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>
+@@ 92
+Dense 8B, 70B, 405B
+@@ 93
+GQA, RoPE
+@@ 94
+Over 15T training tokens; 128k-token vocabulary; vision and speech via adapters. <a class="src" href="https://ai.meta.com/blog/meta-llama-3/" target="_blank" rel="noopener">Meta 2024</a>
+@@ 95
+Mistral 7B (2023) <a class="src" href="https://arxiv.org/abs/2310.06825" target="_blank" rel="noopener">Jiang 2023</a>
+@@ 96
+Dense 7.2B
+@@ 97
+GQA, 32 query / 8 KV heads; sliding window 4,096
+@@ 98
+8k trained
+@@ 99
+Beat Llama 2 13B at roughly half the size.
+@@ 100
+Mixtral 8x7B (2024) <a class="src" href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">Jiang 2024</a>
+@@ 101
+MoE 46.7B / 12.9B; 8 experts, top-2
+@@ 102
+GQA, as Mistral 7B
+@@ 103
+Matched Llama 2 70B at 13B cost; Apache 2.0.
+@@ 104
+DeepSeek-V3 (2024) <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 105
+MoE 671B / 37B; 256 routed + 1 shared, top-8
+@@ 106
+MLA (512-dim latent KV)
+@@ 107
+FP8 training; multi-token prediction; auxiliary-loss-free balancing; the base of R1.
+@@ 108
+Qwen3 (2025) <a class="src" href="https://qwenlm.github.io/blog/qwen3/" target="_blank" rel="noopener">Qwen 2025</a>
+@@ 109
+Dense 0.6B to 32B; MoE 30B / 3B and 235B / 22B, 128 experts, top-8
+@@ 110
+GQA (8 KV heads)
+@@ 111
+32k to 128k
+@@ 112
+Thinking and non-thinking modes in one model; 119 languages. <a class="src" href="https://arxiv.org/abs/2505.09388" target="_blank" rel="noopener">Qwen 2025</a>
+@@ 113
+Gemma 3 (2025) <a class="src" href="https://arxiv.org/abs/2503.19786" target="_blank" rel="noopener">Gemma Team 2025</a>
+@@ 114
+Dense 1B, 4B, 12B, 27B
+@@ 115
+5 local (window 1,024) : 1 global
+@@ 116
+128k (32k for 1B)
+@@ 117
+SigLIP 400M vision encoder on 4B and up; every size distilled.
+@@ 118
+Nobody ships "vanilla" any more: every model here has GQA or something cheaper, RoPE with a scaling trick, and sparsity in the MLPs or in attention. The architecture of 2026 is a kit of parts, and a model card is a list of which parts were picked.
+@@ 119
+<strong>"8x7B means 56B parameters."</strong> It is 46.7B: only the MLP experts are replicated, attention and embeddings are shared.
+@@ 120
+<strong>"Each expert is a specialist in a subject, like law or chemistry."</strong> Routing is learned per token, not per topic, and the Mixtral authors found no obvious topic-based assignment of experts; experts specialize in token-level patterns such as syntax and punctuation far more than in subjects. <a class="src" href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">Jiang 2024</a>
+@@ 121
+<strong>"Active parameters means the rest can stay on disk."</strong> Every expert must be in memory because any token may be routed to it; MoE saves compute per token, not memory.
+@@ 122
+<strong>"A 1M context means the model reads 1M tokens as well as it reads 1k."</strong> Single-fact retrieval holds up; multi-hop and aggregation tasks degrade, and information in the middle is often missed.
+@@ 123
+<strong>"FlashAttention is an approximation."</strong> It computes exactly the same attention; only the order of memory operations changes.
+@@ 124
+<strong>"Mamba replaced the Transformer."</strong> What shipped is hybrids that keep attention layers for exact recall; the largest models remain attention-based as far as anyone has disclosed.
+@@ 125
+Q1. Mixtral 8x7B has 46.7B parameters but "runs like a 12.9B model". What does active parameters mean?
+@@ 126
+The parameters that are updated during training.
+@@ 127
+The parameters that must be stored in GPU memory.
+@@ 128
+The parameters that take part in computing one token: the shared attention plus the 2 of 8 experts the router picks in each layer.
+@@ 129
+The non-zero parameters left after pruning.
+@@ 130
+Answer 3. Compute per token scales with the active count; memory still scales with the total, since any expert may be needed (which is why option 2 is the trap).
+@@ 131
+Q2. Mistral 7B has 32 query heads but 8 key/value heads (GQA). Compared with full multi-head attention, its KV cache per token is…
+@@ 132
+4× smaller, because the cache stores only keys and values and there are 4× fewer KV heads.
+@@ 133
+32× smaller.
+@@ 134
+The same, because queries are cached too.
+@@ 135
+8× larger.
+@@ 136
+Answer 1. Queries are never cached; only K and V are, and GQA shares each KV head among four query heads. That is 131 KB per token instead of 524 KB.
+@@ 137
+Q3. FlashAttention makes attention faster mainly by…
+@@ 138
+Approximating the softmax with a low-rank matrix.
+@@ 139
+Dropping attention to distant tokens.
+@@ 140
+Using fewer heads.
+@@ 141
+Reordering the computation into tiles that stay in fast on-chip SRAM so the full N×N score matrix is never written to GPU memory; the result is exact.
+@@ 142
+Answer 4. Attention was limited by memory traffic, not arithmetic. Options 1 and 2 describe approximate or sparse attention, which FlashAttention is not.
+@@ 143
+Q4. A model scores 100% on needle-in-a-haystack at 128k tokens. What can you safely conclude?
+@@ 144
+It uses its whole context as well as a short one.
+@@ 145
+It can locate one verbatim fact at any depth; harder multi-hop or aggregation tasks and information in the middle of the context may still degrade sharply.
+@@ 146
+Its attention cost is linear in context length.
+@@ 147
+It was trained on 128k-token sequences.
+@@ 148
+Answer 2. RULER found that nearly all models pass the single needle yet only about half hold up at 32k on harder tasks, and "Lost in the Middle" showed the U-shaped position effect.
+@@ 149
+Q5. What makes a Mamba layer cheaper than attention on long inputs?
+@@ 150
+It keeps a fixed-size state updated once per token, so time is linear in length and per-step memory is constant; input-dependent gates decide what to keep or forget.
+@@ 151
+It caches keys and values in 4-bit.
+@@ 152
+It only looks at the previous 4,096 tokens.
+@@ 153
+It routes tokens to experts.
+@@ 154
+Answer 1. Option 3 describes sliding-window attention, option 4 is MoE. The price of the fixed state is weaker exact recall, which is why hybrids keep some attention layers.
+@@ 155
+Q6. In a LLaVA-style model, what does the projector do?
+@@ 156
+Generates images from text.
+@@ 157
+Compresses the LLM's KV cache.
+@@ 158
+Maps the vision encoder's patch features into the LLM's token-embedding space so image patches enter the Transformer like word tokens.
+@@ 159
+Aligns images and captions with a contrastive loss.
+@@ 160
+Answer 3. Option 4 is CLIP's pretraining, which produces the encoder; the projector is the small bridge trained afterwards so the frozen LLM can read its features.
+@@ 161
+MoE swaps one MLP for many experts and a router; compute per token follows the active parameters (Mixtral 12.9B, DeepSeek-V3 37B), memory follows the total (46.7B, 671B). Load balancing is the hard part.
+@@ 162
+FlashAttention is exact; it wins by keeping tiles in SRAM instead of writing the N×N matrix. GQA, MLA and sliding windows shrink the KV cache, which limits decoding speed and users per GPU.
+@@ 163
+Long context comes from rescaling RoPE (position interpolation, YaRN) plus long-sequence training; 128k is the floor and 1M the norm in 2026, but needle tests overstate how well context is used.
+@@ 164
+Mamba keeps a selective fixed-size state for linear-time sequence modeling; production systems are hybrids (Jamba, Nemotron, Granite 4.0, Qwen3-Next, Kimi Linear) with a few attention layers for exact recall.
+@@ 165
+Multimodality is tokenization: a ViT encoder (CLIP or SigLIP pretrained) plus a projector gives an LLM eyes; natively multimodal models (Gemini, GPT-4o, Chameleon, Llama 4) train on all modalities from the start.
+@@ 166
+<a href="https://arxiv.org/abs/1701.06538" target="_blank" rel="noopener">Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer</a> — Shazeer, Mirhoseini, Maziarz, Davis, Le, Hinton, Dean (Google Brain), ICLR 2017. The origin of modern MoE: the gating network, top-k selection and the first load-balancing losses.
+@@ 167
+<a href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity</a> — Fedus, Zoph, Shazeer (Google), JMLR 2022 (arXiv 2021). Top-1 routing, the auxiliary loss and capacity factor, written clearly enough to implement from.
+@@ 168
+<a href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">Mixtral of Experts</a> — Jiang et al. (Mistral AI), 2024. A short paper on the model that made open MoE mainstream; Section 5 on routing analysis dispels the "expert per topic" myth.
+@@ 169
+<a href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek-V3 Technical Report</a> — DeepSeek-AI, 2024. MLA, fine-grained and shared experts, auxiliary-loss-free balancing and FP8 training in one report; Section 2 is the architecture.
+@@ 170
+<a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</a> — Dao, Fu, Ermon, Rudra, Ré (Stanford), NeurIPS 2022. The tiling argument and the IO-complexity proof; Figure 1 alone explains the idea.
+@@ 171
+<a href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener">GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</a> — Ainslie et al. (Google), EMNLP 2023. Grouped-query attention and the 5%-compute uptraining recipe used by Llama 2 and 3.
+@@ 172
+<a href="https://arxiv.org/abs/1911.02150" target="_blank" rel="noopener">Fast Transformer Decoding: One Write-Head is All You Need</a> — Shazeer (Google), 2019. Multi-query attention and the memory-bandwidth argument for why decoding is slow.
+@@ 173
+<a href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model</a> — DeepSeek-AI, 2024. Where multi-head latent attention was introduced, with the 93.3% KV-cache reduction.
+@@ 174
+<a href="https://arxiv.org/abs/2309.00071" target="_blank" rel="noopener">YaRN: Efficient Context Window Extension of Large Language Models</a> — Peng, Quesnelle, Fan, Shippole, 2023. The frequency-aware RoPE scaling that most long-context open models now use.
+@@ 175
+<a href="https://arxiv.org/abs/2404.06654" target="_blank" rel="noopener">RULER: What's the Real Context Size of Your Long-Context Language Models?</a> — Hsieh et al. (NVIDIA), COLM 2024. The benchmark that shows why a needle test is not enough; read the tables of effective versus claimed context.
+@@ 176
+<a href="https://arxiv.org/abs/2312.00752" target="_blank" rel="noopener">Mamba: Linear-Time Sequence Modeling with Selective State Spaces</a> — Gu and Dao, 2023. The selective SSM and the hardware-aware scan; Section 3 is the core, the appendix the derivations.
+@@ 177
+<a href="https://arxiv.org/abs/2403.19887" target="_blank" rel="noopener">Jamba: A Hybrid Transformer-Mamba Language Model</a> — Lieber et al. (AI21 Labs), 2024. The first production hybrid, with ablations on how many attention layers a Mamba model actually needs.
+@@ 178
+<a href="https://arxiv.org/abs/2010.11929" target="_blank" rel="noopener">An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale</a> — Dosovitskiy et al. (Google), ICLR 2021 (arXiv 2020). The Vision Transformer: images as patch tokens.
+@@ 179
+<a href="https://arxiv.org/abs/2103.00020" target="_blank" rel="noopener">Learning Transferable Visual Models From Natural Language Supervision</a> — Radford et al. (OpenAI), ICML 2021. CLIP: contrastive image-text pretraining and zero-shot classification; the encoder most vision-language models start from.
+@@ 180
+<a href="https://arxiv.org/abs/2304.08485" target="_blank" rel="noopener">Visual Instruction Tuning</a> — Liu, Li, Wu, Lee, NeurIPS 2023. LLaVA: encoder, projector, LLM, and GPT-4-generated instruction data; the template for open multimodal models.
+@@ 181
+Next: Day 12 — Using LLMs well: prompting, RAG, tools, and agents

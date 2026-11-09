@@ -1,0 +1,118 @@
+@@ 1
+=
+@@ 2
+=
+@@ 3
+"bigger is better"(클수록 좋다)를 수식으로 바꾸고, 이어서 그 수식을 바로잡은 두 논문입니다. compute 예산이 정해져 있다면 모델을 키우는 속도만큼 데이터도 늘려야 합니다.
+@@ 4
+=
+@@ 5
+Test loss는 파라미터 수 N, 학습 token 수 D, compute C에 대해 매끄러운 power law로 감소하는데, Kaplan et al.은 자신들의 fit을 "추가 compute는 대부분 더 큰 모델에 쓰라"는 뜻으로 읽었고, Hoffmann et al.은 learning-rate schedule을 각 run에 맞춰 다시 측정한 끝에 N과 D를 같은 비율로, 대략 파라미터 하나당 token 20개꼴로 키워야 한다는 것을 알아냈습니다.
+@@ 6
+대회에 낼 아주 커다란 케이크를 굽는다고 해 봐요. 가진 돈은 딱 100달러예요. 이 돈은 더 큰 오븐(더 큰 두뇌)에 쓸 수도 있고, 더 많은 재료(더 많은 읽을거리)에 쓸 수도 있어요. 첫 번째 팀은 작은 케이크를 잔뜩 구워 보고 깔끔한 규칙을 찾았어요. 돈을 두 배로 늘릴 때마다 케이크가 일정하게, 미리 알 수 있는 만큼씩 좋아진다는 거예요. 깜짝 놀랄 일은 없었어요. 이 팀은 돈의 대부분을 오븐에 써야 한다는 결론도 내렸어요. 모두가 그 조언을 따라, 재료는 조금만 쌓아 두고 어마어마하게 큰 오븐을 지었어요. 2년 뒤, 두 번째 팀이 연습용 케이크를 400개나 구우면서 실험을 더 꼼꼼하게 다시 했어요. 이 팀이 찾은 규칙은 "돈을 반반씩 나눠라"였어요. 재료를 네 배로 넣은 중간 크기 오븐이, 절반은 비어 있는 거대한 오븐을 이긴다는 거죠. 이걸 증명하려고 "Chinchilla"라는 케이크를 구웠어요. 예전에 만든 거대한 케이크의 4분의 1 크기인데, 똑같은 100달러로 밀가루를 훨씬 많이 썼어요. 그리고 거의 모든 맛 평가에서 이겼어요. 그 뒤로 가장 뛰어난 모델들은 크기만 보고 짐작할 양보다 훨씬 많은 텍스트를 먹고 자라요. 그리고 "꾸준히 좋아진다"는 규칙 덕분에, 연구소들은 다음에 만들 더 큰 모델이 얼마나 잘할지 만들기도 전에 예측해요.
+@@ 7
+2020년 이전에는 언어 모델을 10배 키우면 얼마나 좋아지는지, 그 돈을 데이터에 쓰는 편이 더 나은지 아무도 말할 수 없었습니다. <a href="#p-gpt2">GPT-2</a>는 네 가지 크기에 걸쳐 깔끔한 향상을 보였고, 앞선 연구는 다른 분야에서 power-law 추세를 발견했습니다 <a class="src" href="https://arxiv.org/abs/1712.00409" target="_blank" rel="noopener">Hestness 2017</a>. 하지만 언어 모델에 대한 정량적 규칙은 없었고, 학습 예산을 계획할 방법도 없었습니다. Kaplan et al.은 cross-entropy loss가 모델 크기, 데이터셋 크기, compute에 어떻게 의존하는지를 여러 자릿수에 걸쳐 측정하고자 했습니다 <a class="src" href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Kaplan 2020</a>. Hoffmann et al.은 2년 뒤 그중 한 가지 결론을 다시 검토했습니다. 100B가 넘는 모델 한 세대가 GPT-3와 거의 같은 300B token으로 학습된 뒤였습니다 <a class="src" href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">Hoffmann 2022</a>.
+@@ 8 attr
+Compute, 데이터셋 크기, 파라미터 수에 따른 test loss
+@@ 9
+<a class="src" href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Figure 1, Kaplan et al. 2020</a> compute, 데이터, 파라미터를 늘리면 test loss는 log-log 축에서 직선을 그리며 내려갑니다. 이 축에서 직선은 power law를 뜻하며, fit으로 얻은 지수가 각 패널에 적혀 있습니다.
+@@ 10
+Kaplan: 작은 모델을 많이 학습시키고 <strong>power law</strong>를 fit합니다. Power law는 L = (N_c/N)^α 꼴의 곡선으로, log-log 축에서 직선으로 나타납니다. 논문은 세 가지 fit으로 요약됩니다. α_N ≈ 0.076인 L(N), α_D ≈ 0.095인 L(D), α_C ≈ 0.050인 L(C_min)입니다. 모양은 거의 중요하지 않고(파라미터 수가 같으면 depth와 width 중 어느 쪽을 키우든 loss는 거의 변하지 않습니다), 큰 모델일수록 sample-efficient하며, compute-optimal 전략은 아주 큰 모델을 학습시키다가 수렴하기 한참 전에 멈추는 것입니다. 이들이 유도한 배분 규칙은 N_opt ∝ C^0.73, D_opt ∝ C^0.27입니다. 새로 생긴 compute의 대부분을 크기에, 조금만 데이터에 쓰라는 뜻입니다.
+@@ 11
+Hoffmann: Kaplan의 실험은 모든 모델에 고정된 학습 token 수와 하나의 learning-rate schedule을 썼습니다. 이렇게 하면 짧은 run의 loss가 실제보다 높게 나오고, 따라서 데이터의 가치가 과소평가됩니다(Hoffmann 논문의 Section 2). Schedule 길이를 각 run의 token 수에 맞추자, 서로 독립적인 세 가지 방법이 모두 N과 D의 지수로 0.5에 가까운 값을 내놓았습니다. 세 방법은 training curve의 envelope, <strong>IsoFLOP profile</strong>(compute를 고정하고 모델 크기를 sweep), 그리고 parametric fit L(N,D) = E + A/N^α + B/D^β입니다. Fit으로 얻은 상수는 E = 1.69, A = 406.4, B = 410.7, α = 0.34, β = 0.28입니다.
+@@ 12 attr
+IsoFLOP 곡선
+@@ 13
+<a class="src" href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">Figure 3, Hoffmann et al. 2022</a> IsoFLOP 곡선. compute 예산을 고정했을 때, 각 곡선은 서로 다른 모델 크기가 도달한 loss를 보여 줍니다. 각 골짜기의 바닥이 그 예산에서 가장 좋은 크기이며, 이 최적점들은 오른쪽 그래프에서 깔끔한 직선 위에 놓입니다.
+@@ 14
+compute는 C ≈ 6·N·D FLOPs로 셉니다. 파라미터 하나, token 하나마다 forward pass에 약 2 FLOPs, backward pass에 4 FLOPs가 듭니다(Kaplan, Section 2.1; <a href="#d6">Day 6</a>에서 유도합니다).
+@@ 15
+여러 모델을 grid로 학습시킵니다. Kaplan: non-embedding 파라미터가 768개부터 1.5B개까지인 모델을 WebText2에서 1,024-token context로 학습했습니다. Hoffmann: 70M부터 16B 이상까지 400개가 넘는 모델을 5B부터 400B 이상까지의 token으로 학습했습니다.
+@@ 16
+log-log 축에서 loss를 N, D, C의 함수로 fit합니다.
+@@ 17
+예산을 나누는 최선의 방법을 구합니다. Kaplan의 Figure 3은 10억 배 늘어난 compute의 대부분을 모델 크기에 넣습니다. Hoffmann의 Figure 1은 새로운 fit 세 개를 Kaplan의 선과 겹쳐 그리는데, GPT-3 규모에서 둘은 큰 배수로 어긋납니다.
+@@ 18
+예측한 크기의 모델 하나를 학습시켜 새 규칙을 검증합니다. 그 모델이 Chinchilla로, 70B 파라미터를 1.4T token으로 학습했으며, 300B token으로 학습한 280B Gopher와 같은 compute를 썼습니다.
+@@ 19
+직접 해 보기: 아래 계산기에서 파라미터 수를 280B, token 수를 300B로 맞추고 학습 FLOPs를 적어 둔 다음, 70B와 1.4T로 바꿔 보세요. compute는 거의 같지만 파라미터당 token 비율은 약 1에서 20으로 바뀝니다.
+@@ 20
+log-log loss 곡선은 직선입니다. 그 곧음이야말로 "scaling laws"라는 말이 쓸모 있는 이유의 전부입니다. 파라미터당 token 20개라는 기준은 Chinchilla의 rule of thumb(경험칙)이지 자연법칙이 아닙니다.
+@@ 21 attr
+Compute-optimal 모델 크기 예측을 겹쳐 그린 그림
+@@ 22
+<a class="src" href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">Figure 1, Hoffmann et al. 2022</a> 세 가지 접근법 모두, Gopher와 GPT-3 같은 모델(별)이 각자의 예산에서 compute-optimal 선보다 훨씬 컸다고 말합니다. Chinchilla(70B, 초록 별)는 그 선 위에 있으며 280B Gopher를 이겼습니다.
+@@ 23
+compute에 따라 N과 D가 어떻게 커져야 하는지에 대한 추정
+@@ 24
+N 지수 a
+@@ 25
+D 지수 b
+@@ 26
+=
+@@ 27
+Hoffmann 접근법 1: training-curve envelope
+@@ 28
+Hoffmann 접근법 2: IsoFLOP profile
+@@ 29
+Hoffmann 접근법 3: parametric fit
+@@ 30
+학습 token
+@@ 31
+BIG-bench 평균
+@@ 32
+=
+@@ 33
+=
+@@ 34
+Hoffmann et al.의 Table 2, Table 1, Section 4.2와 Kaplan et al.의 Section 6에서 가져왔습니다 <a class="src" href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">Hoffmann 2022</a> <a class="src" href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Kaplan 2020</a>. Chinchilla는 MMLU 57개 과목 중 51개에서 Gopher를 이겼고, BIG-bench 62개 task 중 4개에서만 뒤졌습니다. 그러면서도 크기는 4분의 1이어서 돌리는 비용도 네 배 쌉니다(<a href="#d7">Day 7</a>). Hoffmann 논문의 Table 3은 사람들이 실제로 쓰는 계획표입니다. 175B 모델의 compute-optimal token 수는 약 3.7T로, GPT-3가 본 양의 12배입니다.
+@@ 35
+Scaling laws는 모델 학습을 기예에서 예산 짜기로 바꿔 놓았습니다. compute 예산을 정하고, N과 D를 읽어 내고, 돈을 쓰기 전에 loss를 예측합니다. Chinchilla는 연구소들이 만드는 모델을 바꿨습니다. LLaMA는 7B 모델을 1T token으로, 65B 모델을 1.4T token으로 학습했고, 작은 모델을 강하게 만들려고 rotary position을 비롯한 세부 설계를 골랐습니다 <a class="src" href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">Touvron 2023</a>. Inference 비용까지 계산에 넣으면 최적점은 Chinchilla가 제안하는 것보다 훨씬 많은 데이터로 학습한 작은 모델 쪽으로 더 옮겨 갑니다 <a class="src" href="https://arxiv.org/abs/2401.00448" target="_blank" rel="noopener">Sardana 2023</a>. 2023년 이후의 open model들이 20-token 규칙의 몇 배씩 학습하는 이유가 여기에 있습니다(<a href="#p-llama3">Llama 3 논문 리뷰</a>).
+@@ 36
+Loss는 능력이 아닙니다. 두 논문 모두 자기 데이터에 대한 cross-entropy를 fit했고, loss가 낮다고 해서 특정 downstream 능력이 보장되지는 않습니다(<a href="#d13">Day 13</a>). 상수들은 데이터셋, tokenizer, 아키텍처에 따라 달라지므로, 다른 설정으로 옮겨 갈 수 있는 것은 숫자가 아니라 형태입니다. 2024년의 한 재현 연구는 Hoffmann의 세 번째 접근법이 실제라고 보기에는 너무 좁은 신뢰구간을 보고했고, 추출한 데이터로는 그 결과를 재현할 수 없었다고 밝혔습니다. 다만 앞의 두 접근법과 전체 결론은 유효했습니다 <a class="src" href="https://arxiv.org/abs/2404.10102" target="_blank" rel="noopener">Besiroglu 2024</a>. 두 논문 모두 inference를 계산에 넣지 않으며, 텍스트가 바닥나는 상황도 고려하지 않습니다. 지금은 바로 이것이 가장 큰 학습 run들을 묶는 제약입니다. Hoffmann 논문 자체도 Gopher의 예산을 본문에서는 5.76×10²³ FLOPs, appendix에서는 6.3×10²³으로 적고 있어, FLOP 계산이 근사적이라는 점을 일깨워 줍니다.
+@@ 37
+Kaplan: Section 1.2 "Summary of findings"는 핵심 수식이 모두 담긴 한 쪽짜리 논문 요약입니다. 그다음 Figure 1, Figure 2(sample efficiency), 그리고 Figure 3이 있는 Section 6(배분)을 봅니다. Fit의 세부 사항이 궁금하지 않다면 Section 4와 5는 건너뛰세요. Hoffmann: Figure 1을 먼저 보고, Section 3(세 가지 접근법, Figure 2–4), Table 2(지수), Table 3(예산표), 그리고 Chinchilla의 결과를 다룬 Section 4.2를 읽습니다. Related Work인 Section 2에는 두 논문이 왜 어긋나는지에 대한 설명이 있습니다. 두 편을 합쳐 약 90분입니다.
+@@ 38
+Q1. Chinchilla 논문이 제시한 rule of thumb은 무엇일까요?
+@@ 39
+파라미터당 학습 token 약 20개
+@@ 40
+파라미터당 학습 token 약 2개
+@@ 41
+파라미터당 학습 token 약 2,000개
+@@ 42
+모델이 충분히 크면 token 수는 중요하지 않다
+@@ 43
+정답 1. Chinchilla는 70B에 1.4T token이므로 20 대 1이고, Gopher는 280B에 300B이므로 약 1 대 1이었습니다. 이후의 모델들은 일부러 20 대 1을 넘깁니다. 작은 모델일수록 inference가 싸기 때문입니다.
+@@ 44
+Q2. 파라미터가 N개인 모델을 token D개로 학습하려면 FLOPs가 대략 얼마나 들까요?
+@@ 45
+정답 3. 파라미터 하나, token 하나마다 forward에 2 FLOPs, backward에 4 FLOPs가 듭니다. 2·N·D는 forward pass만의 값으로, inference에 드는 비용이 이만큼입니다.
+@@ 46
+Q3. Kaplan et al.의 주장 가운데 Chinchilla가 뒤집은 것은 무엇일까요?
+@@ 47
+Loss가 compute에 대해 power law를 따른다는 것
+@@ 48
+Depth와 width의 차이는 별로 중요하지 않다는 것
+@@ 49
+큰 모델일수록 sample-efficient하다는 것
+@@ 50
+추가 compute의 대부분을 데이터가 아니라 모델 크기에 써야 한다는 것
+@@ 51
+정답 4. Power-law 형태, 모양의 영향이 약하다는 점, sample efficiency는 모두 살아남았습니다. 바뀐 것은 배분 지수로, 0.73에서 약 0.5가 되었습니다.
+@@ 52
+=
+@@ 53
+=
+@@ 54
+=
+@@ 55
+=
+@@ 56
+=
+@@ 57
+=
+@@ 58
+=
+@@ 59
+=

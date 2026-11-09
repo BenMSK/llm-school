@@ -1,0 +1,170 @@
+@@ 1
+<span class="eyebrow">2022 · Stanford University / University at Buffalo</span>
+@@ 2
+FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness
+@@ 3
+Made exact attention several times faster and far leaner by never writing the big attention matrix to GPU memory.
+@@ 4
+<a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">arXiv:2205.14135</a> · Dao, Fu, Ermon, Rudra, Ré · NeurIPS 2022
+@@ 5
+Attention on a GPU is slow because it moves the N×N score matrix in and out of slow memory, not because it does too many multiplications; FlashAttention splits Q, K and V into blocks that fit in the chip's small fast memory, computes the softmax incrementally, and recomputes instead of storing in the backward pass, so it returns exactly the same numbers with a fraction of the memory traffic.
+@@ 6
+Imagine doing a giant jigsaw at a tiny desk while the pieces are kept in boxes in the garage. The slow way: for every piece, walk to the garage, bring one piece, try it, walk back, put it away. Most of your time is walking, not puzzling. FlashAttention is the smart way: bring a whole tray of pieces to the desk, do everything you can with that tray, write down only a few short notes, then fetch the next tray. You never need to lay the whole puzzle out in the garage, so you save space, and you walk far less, so you finish much faster. The finished puzzle is exactly the same picture. The only hard part is that one step (working out how important each piece is compared with all the others) normally needs to see everything at once. The authors found a way to do that tray by tray, by keeping a small running total and fixing it up whenever a new tray arrives.
+@@ 7
+Self-attention (<a href="#d4">Day 4</a>) compares every token with every other token, so for a sequence of N tokens it builds an N×N matrix of scores. Time and memory grow with N². Many "efficient attention" papers approximated the matrix with sparsity or low-rank tricks, and most did not run faster on real hardware. <a class="src" href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">Dao 2022</a>
+@@ 8
+The authors' diagnosis: the bottleneck is <strong>memory IO</strong>, not arithmetic. An A100 GPU has 40 to 80 GB of high-bandwidth memory (HBM) at 1.5 to 2.0 TB/s, but each of its 108 compute units has only 192 KB of on-chip SRAM that runs at roughly 19 TB/s. The standard implementation computes S = Q·Kᵀ, writes S to HBM, reads it back for the softmax, writes P, reads it again to multiply by V: N×N round trips while the multipliers sit idle.
+@@ 9 attr
+GPU memory hierarchy, FlashAttention tiling, and speedup on GPT-2
+@@ 10
+<a class="src" href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">Figure 1, Dao et al. 2022</a> Left: the GPU memory pyramid, tiny but very fast SRAM at the top, large but slow HBM below. Middle: FlashAttention processes attention in small blocks that fit in SRAM and never writes the full N×N matrix to HBM. Right: the fused kernel is several times faster than PyTorch attention on GPT-2.
+@@ 11
+Count HBM reads and writes, and design the algorithm to minimize them. Two techniques do the work. <strong>Tiling</strong>: process K and V in blocks small enough to live in SRAM, and update the output one block at a time. The obstacle is softmax, which needs the maximum and the sum over a whole row; the fix is the <strong>online softmax</strong>, keeping a running max m and running sum ℓ per row and rescaling earlier partial results whenever a block raises the max. <a class="src" href="https://arxiv.org/abs/1805.02867" target="_blank" rel="noopener">Milakov 2018</a> <strong>Recomputation</strong>: in the backward pass, instead of storing the N×N probability matrix for the gradient, store only the output and the two per-row statistics (size N), and recompute attention blocks on the fly. Everything runs in one fused CUDA kernel. The result needs Θ(N²d²/M) HBM accesses instead of Θ(N·d + N²), where d is the head dimension (64 to 128) and M is SRAM size, a large reduction for realistic values.
+@@ 12 attr
+Standard attention writes the N by N score matrix to slow HBM several times; FlashAttention keeps blocks in fast SRAM and writes only the output
+@@ 13
+Standard attention
+@@ 14
+P = softmax(S)
+@@ 15
+HBM
+@@ 16
+1.5–2 TB/s
+@@ 17
+40–80 GB
+@@ 18
+write
+@@ 19
+read/write
+@@ 20
+FlashAttention
+@@ 21
+SRAM, ~19 TB/s
+@@ 22
+block of Q, K, V
+@@ 23
+scores, softmax, P·V
+@@ 24
+running max m, sum ℓ
+@@ 25
+loop over all blocks
+@@ 26
+in
+@@ 27
+O only
+@@ 28
+Left: the standard three-step attention makes several N×N round trips to slow HBM. Right: FlashAttention streams blocks through fast SRAM and writes only the N×d output. Bandwidth figures are the A100 numbers from Section 2.1 of the paper.
+@@ 29
+Split Q into blocks of rows and K, V into blocks of columns, sized so one block of each fits in SRAM.
+@@ 30
+Load one K/V block. For each Q block, compute the block of scores Q_i·K_jᵀ on-chip.
+@@ 31
+Update the running row max m and row sum ℓ. If the new block has a larger max, rescale the partial output accumulated so far (the online-softmax correction).
+@@ 32
+Accumulate O_i += P_ij·V_j in SRAM; never write S or P to HBM. After the last block, write O, m and ℓ.
+@@ 33
+Backward pass: load Q, K, V, O and the saved statistics; recompute each block of P from them to get gradients. Extra arithmetic, far less memory traffic.
+@@ 34
+The output is exact, so the paper measures speed, memory and what longer context buys. <a class="src" href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">Dao 2022</a>
+@@ 35
+Measurement
+@@ 36
+Baseline
+@@ 37
+BERT-large training to target accuracy (Table 1)
+@@ 38
+20.0 min (MLPerf 1.1 record)
+@@ 39
+17.4 min (15% faster)
+@@ 40
+GPT-2 small training, 8×A100 (Table 2)
+@@ 41
+9.5 days (Hugging Face)
+@@ 42
+2.7 days (3.5×)
+@@ 43
+GPT-2 medium training (Table 2)
+@@ 44
+21.0 days
+@@ 45
+6.9 days (3.0×)
+@@ 46
+GPT-2 perplexity (Table 4)
+@@ 47
+18.2 at 1K context
+@@ 48
+17.5 at 4K context, still ~30% faster
+@@ 49
+Path-X, 16K tokens (Table 6)
+@@ 50
+chance for all prior Transformers
+@@ 51
+Path-256, 64K tokens, block-sparse (Table 6)
+@@ 52
+chance
+@@ 53
+Attention memory
+@@ 54
+N² baseline
+@@ 55
+up to 20× smaller
+@@ 56
+The attention operation alone ran up to 7.6× faster than the PyTorch implementation on GPT-2 (Figure 1). The perplexity row is the one to remember: four times the context, less time, a better model.
+@@ 57
+FlashAttention is why long context became normal. Every serious training and serving stack adopted it or its descendants: it is one of the fused backends behind <code>torch.nn.functional.scaled_dot_product_attention</code> in PyTorch, <a class="src" href="https://docs.pytorch.org/docs/2.14/generated/torch.nn.functional.scaled_dot_product_attention.html" target="_blank" rel="noopener">PyTorch docs</a> and the official library is a dependency of most open-source training code. <a class="src" href="https://github.com/Dao-AILab/flash-attention" target="_blank" rel="noopener">Dao-AILab</a> It also changed how researchers think: the useful question is not "how many FLOPs" but "how many bytes move between memory levels", the same lens that explains why the KV cache dominates inference (<a href="#d7">Day 7</a>) and why <a href="#d11">Day 11</a> architectures like grouped-query attention exist.
+@@ 58
+The first version required hand-written CUDA kernels per GPU generation, and it was still far from the hardware ceiling: it reached only 25 to 40% of the A100's theoretical peak FLOPs. <a class="src" href="https://arxiv.org/abs/2307.08691" target="_blank" rel="noopener">Dao 2023</a> <strong>FlashAttention-2</strong> (2023) reorganized the work across GPU threads, cut non-matmul operations, and reached 50 to 73% of peak, about 2× faster again; end-to-end GPT training hit 225 TFLOPs/s per A100, or 72% model-FLOPs utilization. <strong>FlashAttention-3</strong> (2024) was rebuilt for the H100, overlapping matrix multiplies with softmax using the chip's asynchronous units and adding FP8 support: 1.5 to 2× faster than FA-2, up to 740 TFLOPs/s in FP16 (75% utilization) and close to 1.2 PFLOPs/s in FP8. <a class="src" href="https://arxiv.org/abs/2407.08608" target="_blank" rel="noopener">Shah 2024</a> Attention is still quadratic in N, only with a smaller constant, so as of October 2026 very long contexts also lean on sparse or linear-time variants.
+@@ 59
+Start with Section 2.1 (one page on GPU memory levels) and Figure 1. Then Section 3.1 with Algorithm 1, the core of the paper in about twenty lines, and read Theorem 2's statement in Section 3.2 without the proof. Section 4 is tables: Tables 1, 2 and 4 are the ones quoted above, Table 6 the long-sequence results. Skip Appendix B and C (proofs and the full backward algorithm) unless you plan to implement it. About an hour.
+@@ 60
+Q1. Why is FlashAttention called "exact"?
+@@ 61
+It uses 64-bit floats
+@@ 62
+It computes the same attention output as the standard algorithm; only the memory movement changes
+@@ 63
+It never drops any tokens from the context
+@@ 64
+It removes the softmax approximation used in earlier Transformers
+@@ 65
+Answer 2. Unlike sparse or low-rank approximations, the math is identical; tiling and recomputation reorder the work without changing the result.
+@@ 66
+Q2. Which object does FlashAttention avoid writing to GPU high-bandwidth memory?
+@@ 67
+The query matrix Q
+@@ 68
+The output O
+@@ 69
+The model weights
+@@ 70
+The N×N attention score and probability matrices
+@@ 71
+Answer 4. Q, K, V and O (all N×d) still live in HBM. The N×N intermediates stay in SRAM block by block.
+@@ 72
+Q3. How does the backward pass get the attention probabilities without storing them?
+@@ 73
+It recomputes them block by block from Q, K, V and the saved row statistics
+@@ 74
+It stores them in CPU memory
+@@ 75
+It uses a low-rank approximation of them
+@@ 76
+It skips the attention gradient entirely
+@@ 77
+Answer 1. Recomputation trades extra FLOPs for far fewer memory accesses, and the saved max and sum make the recomputed softmax exact.
+@@ 78
+<a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</a> — Dao, Fu, Ermon, Rudra, Ré, NeurIPS 2022. The paper; Algorithm 1 is the part to study.
+@@ 79
+<a href="https://proceedings.neurips.cc/paper_files/paper/2022/hash/67d57c32e20fd0a7a302cb81d36e40d5-Abstract-Conference.html" target="_blank" rel="noopener">NeurIPS 2022 proceedings entry</a> — NeurIPS, 2022. The published version.
+@@ 80
+<a href="https://arxiv.org/abs/2307.08691" target="_blank" rel="noopener">FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning</a> — Dao, 2023. The 2× follow-up; explains what the first version left on the table.
+@@ 81
+<a href="https://arxiv.org/abs/2407.08608" target="_blank" rel="noopener">FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision</a> — Shah, Bikshandi, Zhang, Thakkar, Ramani, Dao, 2024. The H100 and FP8 version.
+@@ 82
+<a href="https://tridao.me/blog/2024/flash3/" target="_blank" rel="noopener">FlashAttention-3 blog post</a> — Tri Dao, July 2024. Readable summary of the whole lineage with charts.
+@@ 83
+<a href="https://github.com/Dao-AILab/flash-attention" target="_blank" rel="noopener">Dao-AILab/flash-attention</a> — GitHub. The official library used by most training frameworks.
+@@ 84
+<a href="https://arxiv.org/abs/1805.02867" target="_blank" rel="noopener">Online normalizer calculation for softmax</a> — Milakov and Gimelshein, NVIDIA, 2018. The running-max trick that makes tiling possible.
+@@ 85
+<a href="https://arxiv.org/abs/2112.05682" target="_blank" rel="noopener">Self-attention Does Not Need O(n²) Memory</a> — Rabe and Staats, Google, 2021. The memory-saving idea FlashAttention turned into a wall-clock speedup.

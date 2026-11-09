@@ -1,0 +1,24 @@
+@@ bench
+"Benchmark data not available."
+==
+"벤치마크 데이터를 쓸 수 없습니다."
+@@ bench
+"Benchmarks get saturated, so new ones keep appearing"
+==
+"포화되는 벤치마크, 계속 등장하는 새 벤치마크"
+@@ bench
+"Best reported score on each benchmark over time. Hover or tap a dot for the model. Note how each line flattens near the top, which is when the field moves on to a harder test."
+==
+"각 벤치마크에서 보고된 최고 점수가 시간에 따라 어떻게 변했는지 보여 줍니다. 점 위에 마우스를 올리거나 점을 누르면 모델이 나옵니다. 선마다 꼭대기 근처에서 평평해지는 것을 눈여겨보세요. 그때가 이 분야가 더 어려운 시험으로 넘어가는 시점입니다."
+@@ bench
+label:"year"
+==
+label:"연도"
+@@ bench
+label:"score %"
+==
+label:"점수 %"
+@@ bench
+h("th",{},"Benchmark"),h("th",{},"Model"),h("th",{},"Date"),h("th",{},"Score"),h("th",{},"Source")
+==
+h("th",{},"벤치마크"),h("th",{},"모델"),h("th",{},"날짜"),h("th",{},"점수"),h("th",{},"출처")

@@ -1,0 +1,134 @@
+@@ 1
+=
+@@ 2
+=
+@@ 3
+텍스트 생성 모델에 검색 엔진을 달아 주었습니다. 질문이 들어올 때 관련 Wikipedia passage를 가져와 그 내용을 바탕으로 답하게 하므로, 지식을 갱신할 수 있고 출처도 추적할 수 있습니다.
+@@ 4
+=
+@@ 5
+Wikipedia chunk 21M개를 검색하는 dense retriever와 seq2seq generator를 짝지은 다음, 상위로 검색된 passage들에 대해 평균을 내는 방식으로 둘을 end-to-end로 학습합니다. 그러면 open-domain question answering에서 closed-book 모델을 앞서고, 더 구체적이면서 사실에 맞는 경우가 더 많은 텍스트를 생성합니다.
+@@ 6
+두 학생이 어려운 역사 시험을 봐요. 첫 번째 학생은 기억에만 기대서 답해야 해요. 책을 많이 읽어 둔 덕분에 꽤 잘 풀지만, 잘 모를 때는 자신 있는 말투로 답을 지어내기도 해요. 게다가 공부한 뒤에 사실이 바뀌었다면 그걸 알 방법이 없어요. 두 번째 학생은 도서관 카드를 가져올 수 있어요. 문제마다 먼저 핵심 단어를 적고, 책장으로 달려가 가장 쓸모 있는 다섯 쪽을 골라 와서 읽은 다음, 자기 말로 답을 써요. 이 학생은 더 자주 맞히고, 어느 쪽을 보고 답했는지도 짚어 줄 수 있어요. 내년에 도서관이 더 새로운 백과사전을 들여놓으면, 다시 공부하지 않아도 답이 저절로 새로워져요. 이 논문은 두 번째 학생을 프로그램 두 개로 만들었어요. 하나는 쪽을 잘 골라내는 '찾는 프로그램'이고, 다른 하나는 답을 잘 써 내는 '쓰는 프로그램'이에요. 그리고 둘을 함께 훈련해서, 어떤 쪽이 쓰는 프로그램에게 정말 도움이 되는지 찾는 프로그램이 배우게 했어요. 오늘날 회사 문서에 관한 질문에 답하는 챗봇은 거의 다 이런 방식으로 움직여요.
+@@ 7
+대규모 pre-trained 모델은 놀랄 만큼 많은 사실 지식을 가중치 안에 담고 있습니다. <a class="src" href="https://arxiv.org/abs/1909.01066" target="_blank" rel="noopener">Petroni 2019</a> 하지만 이 <strong>parametric memory</strong>에는 세 가지 문제가 있습니다. 재학습 없이는 갱신할 수 없고, 답이 어디서 왔는지 말해 주지 못하며, 믿을 만하지 않아서 모델이 사실을 지어냅니다. open-domain question answering 같은 knowledge-intensive task에서는 파라미터 11B개짜리 closed-book T5조차 문서를 검색해 span을 추출하는 시스템에 뒤졌습니다. 그런데 REALM을 비롯한 이런 retrieve-and-extract 시스템은 검색된 텍스트에서 답을 그대로 베껴 올 수만 있었습니다. <a class="src" href="https://arxiv.org/abs/2002.08909" target="_blank" rel="noopener">Guu 2020</a> 저자들은 검색한 뒤 자유롭게 생성할 수 있으면서, question–answer 쌍만으로 학습되는 모델을 원했습니다. <a class="src" href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Lewis 2020</a>
+@@ 8
+검색된 문서를 숨은 변수(latent variable)로 보고, 그 변수에 대해 marginalize합니다. 입력 x가 주어지면 retriever p_η(z|x)가 passage z에 점수를 매기고, generator p_θ(y|x, z)가 입력과 passage 하나를 받아 출력을 씁니다. 모델이 내는 답의 확률은 top-k passage에 대한 합이며, 각 항에는 그 passage의 retrieval score가 가중치로 곱해집니다. 두 가지 버전은 이 합을 어디에 두느냐가 다릅니다. <strong>RAG-Sequence</strong>는 출력 전체에 passage 하나를 쓰고, 맨 끝에서 passage들에 대해 합을 냅니다. <strong>RAG-Token</strong>은 출력 token마다 다른 passage를 참고할 수 있게 하고, token 단위로 합을 냅니다. 이 합은 미분 가능하므로 최종 답에 대한 loss만으로 generator와 query encoder가 함께 학습됩니다. 어느 passage가 맞는 것이었는지 알려 주는 label은 필요 없습니다. document encoder와 그 index는 freeze해 둡니다. update할 때마다 chunk 21M개를 다시 encoding하기에는 비용이 너무 크고, 해 보니 그럴 필요도 없었기 때문입니다.
+@@ 9 attr
+retrieval-augmented generation 개요
+@@ 10
+<a class="src" href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Figure 1, Lewis et al. 2020</a> 질문을 encoding하고, index에서 가장 가까운 문서를 찾습니다(MIPS, maximum inner product search). 그런 다음 seq2seq generator가 질문과 검색된 텍스트를 함께 읽으며 답을 씁니다. retriever와 generator는 함께 학습됩니다.
+@@ 11
+<strong>non-parametric memory</strong>를 만듭니다. 2018년 12월 Wikipedia dump를 서로 겹치지 않는 100단어 chunk로 나누면 약 21M개가 됩니다. 각 chunk를 Dense Passage Retrieval의 BERT-base document encoder로 embedding합니다. <a class="src" href="https://arxiv.org/abs/2004.04906" target="_blank" rel="noopener">Karpukhin 2020</a> 이 벡터들을 FAISS index에 저장해 maximum inner product search를 빠르게 수행합니다.
+@@ 12
+두 번째 BERT-base인 query encoder로 질문을 encoding하고 top-k chunk를 가져옵니다(학습 중 k는 5 또는 10).
+@@ 13
+질문을 각 chunk와 이어 붙여 generator에 넣습니다. generator는 파라미터 406M개짜리 seq2seq Transformer인 BART-large입니다.
+@@ 14
+결합: RAG-Sequence는 chunk마다 retrieval score에 sequence 전체의 likelihood를 곱한 뒤 더합니다. RAG-Token은 token step마다 chunk들에 대해 더합니다.
+@@ 15
+(question, answer) 쌍만으로 학습하며, 답의 negative log-likelihood를 최소화합니다. gradient는 BART와 query encoder까지 전달됩니다.
+@@ 16
+beam search로 decoding합니다. RAG-Sequence는 문서마다 beam을 따로 돌린 뒤 "thorough" 또는 "fast" 방식으로 합쳐야 합니다(Section 2.5).
+@@ 17 attr
+RAG pipeline: 질문을 encoding해 Wikipedia chunk의 vector index를 검색하고, 상위 passage를 질문과 함께 BART generator에 넣어 답을 쓰게 함
+@@ 18
+질문 x
+@@ 19
+=
+@@ 20
+=
+@@ 21
+=
+@@ 22
+100단어 chunk
+@@ 23
+=
+@@ 24
+=
+@@ 25
+z에 대한 Σ → 답 y
+@@ 26
+(x, y) 쌍만으로 end-to-end 학습; gradient는 query encoder와 BART까지 전달
+@@ 27
+논문 Figure 1의 RAG pipeline입니다. 각 passage의 retrieval score는 그 passage가 답에 기여하는 정도를 정하는 가중치가 됩니다. index 자체는 학습 중에 전혀 update되지 않습니다.
+@@ 28
+=
+@@ 29
+=
+@@ 30
+=
+@@ 31
+=
+@@ 32
+=
+@@ 33
+=
+@@ 34
+=
+@@ 35
+=
+@@ 36
+=
+@@ 37
+=
+@@ 38
+Table 1에서 가져왔습니다. <a class="src" href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Lewis 2020</a> 네 개 데이터셋 가운데 세 개에서 RAG는 어느 passage에 답이 들어 있는지 한 번도 듣지 못한 채로 새로운 state of the art를 세웠습니다. 생성 결과는 더 많은 것을 말해 줍니다. Jeopardy 스타일의 질문 작성에서 사람 평가자들은 452쌍 가운데 42.7%에서 RAG의 출력이 BART보다 더 사실에 맞다고 평가했고, 반대의 경우는 7.1%였습니다(Table 4). retriever를 freeze한 ablation에서는 Natural Questions 점수가 43.5에서 37.8로 떨어졌으니, 검색하는 법을 학습한 것이 중요했습니다. 그리고 Section 4.5의 hot-swap 테스트는 누구나 되풀이해 보여 주는 데모입니다. 2016년 index를 쓰면 모델은 2016년 세계 지도자에 관한 질문의 70%에 답했습니다. index를 2018년 것으로 바꾸자 재학습 없이도 2018년 질문은 68%로 올라갔고 2016년 질문은 4%로 떨어졌습니다.
+@@ 39
+이 논문은 이 패턴에 이름을 붙였습니다. 이제 "RAG"는 텍스트를 검색해 언어 모델의 context에 넣는 모든 시스템을 가리킵니다. 거의 모든 기업용 assistant가 비공개 문서에 관한 질문에 이렇게 답하며, <a href="#d12">Day 12</a>의 주제이기도 합니다. 이 논문은 이후에도 그대로 남은 설계 두 가지도 정착시켰습니다. 하나는 고정 크기의 작은 chunk 위에서, 학습된 bi-encoder로 수행하는 dense retrieval입니다(retriever 자체가 <a href="#p-bert">BERT</a> encoder 두 개입니다). 다른 하나는 사실을 두기에 알맞은 곳이 외부 메모리라는 주장입니다. 들여다보고, 인용하고, 교체할 수 있기 때문입니다.
+@@ 40
+generator는 이후의 어떤 기준으로 봐도 작고, 지식 출처는 Wikipedia뿐이며, chunk는 겹침 없는 100단어이고, 짧은 답에 대한 exact match는 좁은 잣대입니다. k개 passage에 대해 marginalize하는 방식은 k가 커질수록 감당하기 어려워집니다. Fusion-in-Decoder는 그 대신 각 passage를 따로 encoding하고 decoder가 그 전체에 걸쳐 attention하게 했고, 몇 달 뒤 같은 벤치마크에서 RAG를 앞섰습니다. <a class="src" href="https://arxiv.org/abs/2007.01282" target="_blank" rel="noopener">Izacard 2020</a> 요즘의 실무는 joint training을 아예 하지 않습니다. 기성 embedding 모델이 검색하고, 그 passage를 instruction-tuned 대형 모델의 prompt에 그대로 붙여 넣으며, 그 위에 reranker와 query rewriting을 얹습니다. <a class="src" href="https://arxiv.org/abs/2312.10997" target="_blank" rel="noopener">Gao 2023</a> 긴 context window(<a href="#d11">Day 11</a>)와 반복해서 검색하는 agent(<a href="#d12">Day 12</a>)는 이 아이디어와 경쟁하면서 이를 확장하기도 합니다. 그래도 retrieval 오류는 여전히 답으로 곧장 전파되고, RAG 시스템을 평가하는 일은 여전히 대부분 그 retriever를 평가하는 일입니다(<a href="#d13">Day 13</a>).
+@@ 41
+Figure 1, 그리고 marginalization 수식 두 개가 있는 Section 2.1이 방법의 전부입니다. Section 2.2–2.4는 retriever, generator, 그리고 document encoder를 freeze하기로 한 결정을 다루고, Section 2.5는 decoding을 다룹니다. Table 1과 Table 2가 결과이고, Table 4가 사람 평가입니다. Section 4.4(retriever를 freeze한 ablation과 k의 영향)와 4.5(index hot-swap)는 짧으니 건너뛰지 마세요. Appendix A에는 테스트 때 쓴 정확한 k 값이 있습니다. 약 60분.
+@@ 42
+Q1. 학습 중에 freeze해 둔 구성 요소는 무엇입니까?
+@@ 43
+BART generator
+@@ 44
+query encoder
+@@ 45
+document encoder와 그 index
+@@ 46
+없습니다. 전부 학습했습니다
+@@ 47
+정답 3. update할 때마다 chunk 21M개를 다시 encoding하는 것은 비용이 너무 크고, 저자들은 그럴 필요도 없다는 것을 확인했습니다. query encoder와 BART는 fine-tuning됩니다.
+@@ 48
+Q2. RAG-Sequence와 RAG-Token의 차이는 무엇입니까?
+@@ 49
+서로 다른 tokenizer를 씁니다
+@@ 50
+검색된 passage 하나를 답 전체에 쓰느냐, token마다 다른 passage를 참고할 수 있느냐의 차이입니다
+@@ 51
+RAG-Token은 한 번에 token 하나씩 검색합니다
+@@ 52
+서로 다른 데이터셋으로 학습됩니다
+@@ 53
+정답 2. passage에 대한 합이 RAG-Sequence에서는 sequence likelihood 바깥에, RAG-Token에서는 각 token step 안에 있습니다. 데이터도 tokenizer도 같습니다.
+@@ 54
+Q3. 2018년 Wikipedia index를 2016년 것으로 바꾸자 어떤 일이 일어났습니까?
+@@ 55
+아무것도 달라지지 않았습니다
+@@ 56
+모델을 다시 학습해야 했습니다
+@@ 57
+Natural Questions의 exact match가 두 배가 되었습니다
+@@ 58
+재학습 없이도 2016년 세계 지도자에 관한 질문은 대부분 맞히고 2018년 질문은 대부분 틀리게 되었습니다
+@@ 59
+정답 4. 2016년 질문의 정답률은 index에 따라 70% 대 4%였습니다. 사실을 가중치 바깥에 두어야 한다는 주장의 근거가 바로 이것입니다.
+@@ 60
+=
+@@ 61
+=
+@@ 62
+=
+@@ 63
+=
+@@ 64
+=
+@@ 65
+=
+@@ 66
+=
+@@ 67
+=

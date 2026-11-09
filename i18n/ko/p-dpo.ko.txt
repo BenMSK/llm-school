@@ -1,0 +1,128 @@
+@@ 1
+=
+@@ 2
+=
+@@ 3
+RLHF의 reward model과 강화학습 loop를 건너뛰고, 분류 문제처럼 생긴 loss 하나로 preference pair에서 바로 훈련할 수 있음을 보였습니다.
+@@ 4
+=
+@@ 5
+RLHF의 KL penalty가 붙은 목적 함수에서는 최적 policy가 closed form으로 주어지므로 reward를 policy 자체로 다시 쓸 수 있고, 이를 표준 preference model에 대입하면 sampling도 reward model도 PPO도 없이 (prompt, 선호된 답변, 탈락한 답변) triple로 언어 모델을 직접 훈련하는 loss가 나옵니다.
+@@ 6
+맛을 보면서 친구에게 케이크 굽는 법을 가르친다고 해 봐요. 예전 방법은 두 단계예요. 먼저 심사위원을 훈련해요. 여러분이 케이크를 두 개씩 맛보고 어느 쪽이 더 좋았는지 말해 주면, 심사위원은 모든 케이크에 점수를 매기는 법을 배워요. 그다음 친구가 연습용 케이크를 수백 개 굽고, 심사위원이 하나하나 점수를 매기고, 친구는 점수가 더 높아지도록 레시피를 조금씩 바꿔요. 되기는 하지만 느리고 번거로워요. 게다가 심사위원이 조금만 틀려도 친구는 케이크를 잘 굽는 대신 심사위원 마음에 드는 법을 배워 버려요. 이 논문은 멋진 사실을 알아챘어요. 심사위원이 아예 필요 없다는 거예요. 여러분이 "케이크 B보다 케이크 A가 더 좋았어"라고 말할 때마다, 친구의 레시피를 A 쪽으로 조금 당기고 B에서 조금 멀어지게 바로 고쳐 주면 돼요. 다만 친구가 원래 알던 레시피에서 너무 멀어지지 않게 해요. 연습용 케이크도, 심사위원도 필요 없어요. 이미 적어 둔 "A가 B를 이겼다" 쪽지 목록만 있으면 돼요. 수학으로 따져 보면 이건 사실 몰래 심사위원을 훈련하는 것과 똑같아요. 그래서 잃는 것은 없고 훨씬 간단해요.
+@@ 7
+<a href="#p-instructgpt">InstructGPT</a>의 RLHF 파이프라인(<a href="#d8">Day 8</a>)은 세 단계입니다. supervised fine-tuning을 하고, 사람의 preference pair에 reward model을 맞춘 다음, PPO로 policy를 최적화합니다. 이때 reward를 최대화하되 KL penalty로 policy가 SFT 모델에서 멀어지지 않게 붙잡아 둡니다. 비싸고 불안정한 것은 마지막 단계입니다. 메모리에 모델 네 개를 올려야 하고, 훈련 중에 completion을 수천 개 sampling해야 하며, PPO는 hyperparameter가 많고 불안정하기로 알려져 있습니다. <a class="src" href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Rafailov 2023</a> 저자들은 reward model을 아예 만들지 않고도 preference 데이터로 policy를 훈련할 수 있는지 물었습니다.
+@@ 8 attr
+RLHF 파이프라인 대 DPO
+@@ 9
+<a class="src" href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Figure 1, Rafailov et al. 2023</a> RLHF(왼쪽)는 먼저 별도의 reward model을 훈련한 다음, 강화학습으로 policy를 reward가 높은 쪽으로 밀어 줍니다. DPO(오른쪽)는 둘 다 건너뜁니다. preference pair에 대한 분류 방식의 loss 하나로 최종 모델을 직접 훈련합니다.
+@@ 10
+RLHF의 목적 함수에서 출발합니다. 기대 reward r(x, y)에서 reference policy π_ref와의 KL divergence에 β를 곱한 값을 뺀 것을 최대화하는 문제입니다. 이 문제의 정확한 해는 다음과 같이 알려져 있습니다.
+@@ 11
+=
+@@ 12
+여기서 Z(x)는 가능한 모든 답변에 대해 합을 구하는 정규화 항으로, 계산이 불가능합니다. 이제 이 식을 뒤집어 reward를 policy로 표현합니다: r(x, y) = β·log(π*(y|x)/π_ref(y|x)) + β·log Z(x). 사람의 선호는 <strong>Bradley–Terry model</strong>로 모델링합니다. 답변 A가 답변 B를 이길 확률이 두 reward의 <em>차이</em>에만 의존하는 1952년의 공식입니다. <a class="src" href="https://en.wikipedia.org/wiki/Bradley%E2%80%93Terry_model" target="_blank" rel="noopener">Wikipedia</a> 차이를 구하면 골칫거리였던 log Z(x)가 상쇄됩니다. 남는 것은 훈련 중인 policy만으로 쓴 다음 loss입니다.
+@@ 13
+=
+@@ 14
+여기서 y_w는 선호된 답변, y_l은 탈락한 답변, σ는 logistic 함수입니다. β·log(π/π_ref)라는 값이 <strong>implicit reward</strong> 역할을 합니다. 언어 모델이 "secretly a reward model"(알고 보면 reward model)이라는 말은 이런 뜻입니다.
+@@ 15
+SFT 모델을 가져와 그 복사본을 freeze해서 π_ref로 둡니다.
+@@ 16
+preference 데이터를 모읍니다. prompt x마다 선호된 completion y_w와 탈락한 completion y_l이 하나씩 있습니다. 기존 RLHF 데이터셋을 그대로 쓸 수 있습니다.
+@@ 17
+pair마다 두 completion을 policy와 reference에 각각 통과시켜 log-probability 네 개를 얻습니다.
+@@ 18
+위의 DPO loss를 계산합니다. β(보통 0.1에서 0.5)는 policy가 reference에서 얼마나 멀어져도 되는지를 조절합니다.
+@@ 19
+gradient step을 한 번 밟습니다. gradient는 y_w의 likelihood를 높이고 y_l의 likelihood를 낮추는데, 현재 implicit reward가 얼마나 틀렸는지에 따라 가중됩니다. 그래서 이미 맞게 판정한 pair는 거의 기여하지 않습니다.
+@@ 20
+반복합니다. sampling도 reward model도 없습니다. 예시 하나당 forward pass 두 번을 하는 평범한 지도학습 loop입니다.
+@@ 21
+이것이 알고리즘의 전부입니다. PPO에는 rollout loop, value head, advantage estimation, clipping이 필요합니다.
+@@ 22 attr
+reward 대 KL frontier와 요약 승률
+@@ 23
+<a class="src" href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Figure 2, Rafailov et al. 2023</a> 왼쪽: sentiment 생성에서 DPO(노란색)는 시작 모델로부터의 모든 KL 거리에서 PPO보다 높은 reward에 도달합니다. 오른쪽: 요약에서 사람이 쓴 reference를 상대로 한 DPO의 승률은 모든 sampling temperature에서 PPO를 앞섭니다.
+@@ 24
+작은 규모의 실험 세 가지이며, 답이 열려 있는 과제에서는 GPT-4를 심사자로 썼습니다. <a class="src" href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Rafailov 2023</a>
+@@ 25
+과제 (모델)
+@@ 26
+결과
+@@ 27
+IMDb controlled sentiment (GPT-2-large), Figure 2 왼쪽
+@@ 28
+DPO는 모든 KL 예산에서 PPO보다 높은 reward에 도달하며, ground-truth reward를 받은 PPO도 앞섭니다
+@@ 29
+TL;DR 요약 (GPT-J 6B), Figure 2 오른쪽
+@@ 30
+사람이 쓴 reference 요약 대비 승률: DPO는 temperature 0에서 약 61%, PPO는 가장 좋은 temperature에서 약 57%이며, DPO는 temperature가 높을 때 덜 나빠집니다
+@@ 31
+Anthropic HH single-turn 대화 (Pythia 2.8B), Figure 3
+@@ 32
+DPO는 데이터셋에서 선택된 응답을 이기는 유일한 효율적 방법이며, best-of-128 sampling과 비슷한 수준입니다
+@@ 33
+심사자로서의 GPT-4, Table 2
+@@ 34
+두 가지 비교에서 GPT-4는 사람과 67%, 85% 일치했고, 사람끼리의 일치율은 65%, 87%였습니다
+@@ 35
+마지막 행은 강한 모델이 사람 평가자를 대신할 만하다는 초기 증거였고, 이는 이제 표준 관행입니다(<a href="#d13">Day 13</a>).
+@@ 36
+DPO 덕분에 preference tuning은 한 사람이 혼자 돌릴 수 있는 일이 되었습니다. Hugging Face의 TRL 라이브러리에 <code>DPOTrainer</code>가 추가되었고, <a class="src" href="https://huggingface.co/docs/trl/dpo_trainer" target="_blank" rel="noopener">TRL docs</a> 몇 달 만에 AI가 생성한 preference로 DPO 훈련을 한 Zephyr-7B가 MT-Bench에서 70B Llama 2 chat 모델을 넘어섰습니다. <a class="src" href="https://arxiv.org/abs/2310.16944" target="_blank" rel="noopener">Tunstall 2023</a> 그리고 최상위 모델에도 쓰였습니다. Meta의 Llama 3 팀은 post-training에서 SFT, rejection sampling, DPO를 여섯 차례 반복했고, DPO가 PPO보다 compute가 덜 들고 instruction following에서 더 좋았다고 보고했습니다. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> <a href="#p-llama3">Llama 3 논문 리뷰</a>를 참고하세요.
+@@ 37
+DPO는 <strong>offline</strong>입니다. 이미 가진 pair에서만 배우므로, policy가 어떤 pair도 다루지 않는 영역으로 흘러가면 바로잡아 줄 것이 없습니다. 반면 RLHF는 새 completion을 sampling합니다. 이 loss는 격차만 벌어진다면 <em>두</em> 답변의 확률을 모두 낮춰서도 만족시킬 수 있는데, 그러면 품질이 나빠집니다. 또 더 긴 답변을 선호하는 경향이 있습니다. 한 이론적 비판은 preference가 거의 결정적일 때 logistic 변환이 overfitting한다고 주장하며 IPO를 제안했습니다. <a class="src" href="https://arxiv.org/abs/2310.12036" target="_blank" rel="noopener">Azar 2023</a> SimPO는 reference model을 없애고 길이로 정규화했습니다. <a class="src" href="https://arxiv.org/abs/2405.14734" target="_blank" rel="noopener">Meng 2024</a> 그리고 reasoning에서는 online RL이 돌아왔습니다. <a href="#p-r1">DeepSeek-R1</a>은 sampling한 rollout과 검증 가능한 reward를 쓰는데, 이는 DPO로는 표현할 수 없습니다. 2026년 10월 기준으로 실무에서는 이렇게 나뉩니다. 스타일과 preference에는 DPO 계열 loss를, 답을 확인할 수 있는 과제에는 RL을 씁니다.
+@@ 38
+Section 3은 RLHF를 한 페이지로 요약합니다. RLHF를 알더라도 읽으세요. 표기법을 여기서 정하기 때문입니다. Section 4는 유도 과정(Equation 4~7)으로, 펜을 들고 따라가면 15분쯤 걸립니다. 핵심은 Z(x)가 상쇄된다는 점을 알아채는 것입니다. 그다음 Figure 2, Figure 3, Table 2를 봅니다. Section 5.1은 제목의 뜻을 설명합니다. closed-form policy의 한 페이지짜리 증명이 궁금하면 Appendix A.1에 있습니다. appendix의 나머지는 건너뛰어도 됩니다. 약 45분이 걸립니다.
+@@ 39
+Q1. DPO는 RLHF 파이프라인에서 어느 부분을 없앱니까?
+@@ 40
+supervised fine-tuning 단계
+@@ 41
+별도의 reward model과 강화학습 sampling loop
+@@ 42
+사람의 preference 데이터가 있어야 한다는 조건
+@@ 43
+reference model
+@@ 44
+정답 2. DPO도 SFT 모델에서 출발하고, preference pair가 필요하며, freeze한 reference를 씁니다. 없애는 것은 reward model과 PPO입니다.
+@@ 45
+Q2. hyperparameter β는 무엇을 조절합니까?
+@@ 46
+learning rate
+@@ 47
+batch당 preference pair의 수
+@@ 48
+policy를 reference model 가까이에 얼마나 강하게 붙잡아 두는지
+@@ 49
+평가 때의 sampling temperature
+@@ 50
+정답 3. β는 원래 RLHF 목적 함수에서 KL penalty의 가중치입니다. β가 클수록 π_ref에서 벗어날 수 있는 폭이 작아집니다.
+@@ 51
+Q3. 왜 언어 모델이 "secretly a reward model"입니까?
+@@ 52
+β·log(π(y|x)/π_ref(y|x))가 reward 역할을 하므로, 훈련된 policy가 reward를 암묵적으로 정의하기 때문
+@@ 53
+모든 답변에 수치 점수를 출력하기 때문
+@@ 54
+reward 데이터로 pretraining되었기 때문
+@@ 55
+reward model이 policy와 가중치를 공유하기 때문
+@@ 56
+정답 1. closed-form 최적 policy를 뒤집으면 reward가 reference에 대한 policy의 log-ratio로 표현됩니다. DPO는 그 implicit reward를 preference에 맞춥니다.
+@@ 57
+=
+@@ 58
+=
+@@ 59
+=
+@@ 60
+=
+@@ 61
+=
+@@ 62
+=
+@@ 63
+=
+@@ 64
+=

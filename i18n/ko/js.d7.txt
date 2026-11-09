@@ -1,0 +1,72 @@
+@@ sampling
+"Picking the next token"
+==
+"다음 token 고르기"
+@@ sampling
+"Twelve candidate tokens with fixed scores (logits). Temperature reshapes the probabilities, top-k and top-p cut the tail, then one token is drawn at random. Try temperature 0.2, then 1.5."
+==
+"점수(logit)가 고정된 후보 token 12개입니다. Temperature가 확률의 모양을 바꾸고, top-k와 top-p가 꼬리를 자른 뒤, token 하나를 무작위로 뽑습니다. Temperature를 0.2로, 그다음 1.5로 바꿔 보세요."
+@@ sampling
+c.cut?"cut":(c.p*100)
+==
+c.cut?"제외":(c.p*100)
+@@ sampling
+keep.size+" of 12 candidates survive top-k = "+K+" and top-p = "+P.toFixed(2)+" at temperature "+T.toFixed(2)+". Cut candidates are shown with their pre-cut probability."
+==
+"temperature "+T.toFixed(2)+", top-k = "+K+", top-p = "+P.toFixed(2)+"에서 후보 12개 중 "+keep.size+"개가 남습니다. 제외된 후보는 잘리기 전 확률로 표시합니다."
+@@ sampling
+"Sample one token"
+==
+"token 1개 뽑기"
+@@ sampling
+"Sample 10"
+==
+"10개 뽑기"
+@@ sampling
+"Clear"
+==
+"지우기"
+@@ kvcache
+"How big is the KV cache?"
+==
+"KV cache는 얼마나 클까?"
+@@ kvcache
+"Every generated token stores its keys and values in every layer so they are not recomputed. The cache grows with context length and with the number of users served at once."
+==
+"생성된 token마다 key와 value를 모든 layer에 저장해 두어 다시 계산하지 않습니다. Cache는 context 길이에 따라, 그리고 동시에 서비스하는 사용자 수에 따라 커집니다."
+@@ kvcache
+stat("Per token"
+==
+stat("token당"
+@@ kvcache
+batch>1?"for "+batch+" concurrent requests":"one request"
+==
+batch>1?"동시 요청 "+batch+"개":"요청 1개"
+@@ kvcache
+"Weights (bf16)"
+==
+"가중치 (bf16)"
+@@ kvcache
+"Total"
+==
+"합계"
+@@ kvcache
+"fits one 80 GB GPU? "+((cache+w)<=80e9?"yes":"no")
+==
+"80 GB GPU 한 장에 들어가나? "+((cache+w)<=80e9?"예":"아니요")
+@@ kvcache
+["weights",w,"var(--c5)"]
+==
+["가중치",w,"var(--c5)"]
+@@ kvcache
+select("model"
+==
+select("모델"
+@@ kvcache
+range("context (tokens)"
+==
+range("context 길이 (tokens)"
+@@ kvcache
+range("concurrent requests"
+==
+range("동시 요청 수"

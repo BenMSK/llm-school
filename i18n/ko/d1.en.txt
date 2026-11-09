@@ -1,0 +1,274 @@
+@@ 1
+<span class="eyebrow">Week 1 · Day 1</span>
+@@ 2
+What is a language model?
+@@ 3
+After today you can explain, with a real example, what a language model computes, why it generates one token at a time, and how a next-word guesser ended up knowing facts and following instructions.
+@@ 4
+About 90 min · No prerequisites
+@@ 5
+A language model is a function that takes a sequence of text and returns a probability for every possible next piece of text. Everything else, from chatbots to code assistants, is built by calling that function over and over. Getting those probabilities right on the whole internet turns out to require grammar, facts, and a surprising amount of reasoning.
+@@ 6
+1. A machine that guesses the next word
+@@ 7
+Finish this sentence: "The cat sat on the ___." You probably thought "mat". Maybe "floor" or "sofa". You almost certainly did not think "photosynthesis". Your head just did what a language model does: it took the words so far and produced a ranked list of what could come next.
+@@ 8
+A <strong>language model</strong> is a program that assigns a probability to the next piece of text given the text so far. The "pieces" are called <strong>tokens</strong>: chunks of text, usually a word or part of a word, that the model treats as its atoms (<a href="#d2">Day 2</a> is entirely about them). So the model's job, stated precisely, is to compute
+@@ 9
+p(next token | all the tokens so far)
+@@ 10
+for every token in its vocabulary at once. If the vocabulary has 50,000 tokens, the model outputs 50,000 numbers that are all between 0 and 1 and add up to 1. That list of numbers is a <strong>probability distribution</strong>: a complete statement of how likely each candidate is. For "The cat sat on the", a good model might say "mat" 0.31, "floor" 0.12, "couch" 0.08, and tiny values for the other 49,997 tokens.
+@@ 11
+Notice what the model is not: a database of sentences, or a rulebook of grammar. It is a scoring function. You can score any sentence with it by multiplying the probability of each token given the ones before it. "The cat sat on the mat" gets a high score; "Mat the on sat cat the" gets a score close to zero. That multiplication is the <strong>chain rule of probability</strong>, and it is the reason a next-token predictor is also a judge of whole texts. <a class="src" href="https://web.stanford.edu/~jurafsky/slp3/3.pdf" target="_blank" rel="noopener">Jurafsky &amp; Martin 2025</a>
+@@ 12
+Think of your phone keyboard's autocomplete. It shows three suggested words above the keys, ranked by how likely each one is to come next. A large language model is autocomplete on steroids: the same idea, but it considers thousands of words of context instead of two, it ranks tens of thousands of candidates instead of three, and it has read far more text than any human could. The difference in scale is so large that it becomes a difference in kind.
+@@ 13
+2. Autoregressive generation: one token at a time
+@@ 14
+A model that only predicts one next token seems useless. How does it write a whole paragraph? By looping. The model predicts a distribution for the next token, one token is chosen from that distribution, it is glued onto the end of the text, and the longer text is fed back in. Then the model predicts again. This loop is called <strong>autoregressive generation</strong>: "auto" because the model's own output becomes its next input, "regressive" because it is predicting from the past.
+@@ 15
+Two consequences follow. First, the model never plans the whole answer in advance: every token is committed before the next is considered, which is why a model that starts a sentence badly often cannot recover. Second, how you choose from the distribution matters. Always picking the single most likely token (called <strong>greedy decoding</strong>) produces bland, repetitive text. Picking at random in proportion to the probabilities (<strong>sampling</strong>) gives livelier text and also lets the model say different things each time you ask. <a href="#d7">Day 7</a> covers temperature and the other knobs that control this choice.
+@@ 16 attr
+The autoregressive loop: context goes into the model, the model outputs a probability bar chart, one token is picked and appended, and the new context goes back in.
+@@ 17
+context
+@@ 18
+The cat sat on the
+@@ 19
+model
+@@ 20
+p(next token)
+@@ 21
+mat 0.31
+@@ 22
+floor 0.12
+@@ 23
+couch 0.08
+@@ 24
+pick one, append it
+@@ 25
+loop: "The cat sat on the mat" goes back in
+@@ 26
+One pass of the model yields a distribution over the next token. Generation is this picture repeated once per token.
+@@ 27
+3. Build one yourself: the n-gram model
+@@ 28
+The simplest language model that actually works is the <strong>n-gram model</strong>: it predicts the next word by counting what followed the previous n−1 words in a training text. A <strong>bigram</strong> model (n=2) looks at one previous word. If, in the training text, "sat" was followed by "on" 40 times and by "down" 10 times, the bigram model says p(on | sat) = 0.8 and p(down | sat) = 0.2. That is the whole model: a table of counts turned into fractions. <a class="src" href="https://web.stanford.edu/~jurafsky/slp3/3.pdf" target="_blank" rel="noopener">Jurafsky &amp; Martin 2025</a>
+@@ 29
+Try it: the widget below trains an n-gram model in your browser. Pick n, press generate, and watch the probability table it consults at each step.
+@@ 30
+Notice three things. With n=1 the output is word salad. With n=2 or 3 it starts to sound like the training text. With a large n it copies long passages verbatim, because most 5-word contexts occurred exactly once, so there is only one "choice". Every language model faces this tension: short context is too dumb, long context is too sparse.
+@@ 31
+N-gram models powered speech recognition and machine translation for three decades, from Frederick Jelinek's IBM group in the 1970s and 1980s through the 2000s, and they introduced <strong>perplexity</strong>, the standard measure of how surprised a model is by test text, which we still use today. <a class="src" href="https://en.wikipedia.org/wiki/Language_model" target="_blank" rel="noopener">Wikipedia 2026</a> Their fatal weakness is that counting cannot generalise. If the training text contains "the cat sat" but never "the dog sat", a bigram model thinks "dog sat" is impossible, even though cats and dogs are obviously similar. Fixing that weakness is the story of the next forty years.
+@@ 32
+Going deeper (optional): perplexity
+@@ 33
+Perplexity is the exponential of the average negative log-probability the model assigns to each real token in a test text. A perplexity of 20 means that, on average, the model was as uncertain as if it were choosing uniformly among 20 tokens. Lower is better. Shannon's 1951 experiment can be read as measuring the perplexity of humans: his subjects' guesses imply that English carries roughly 0.6 to 1.3 bits of information per letter, so a perfect letter predictor would be choosing among only about 2 equally likely letters on average. <a class="src" href="https://en.wikipedia.org/wiki/Entropy_(information_theory)" target="_blank" rel="noopener">Wikipedia 2026</a> <a href="#d3">Day 3</a> connects this number to the loss function used to train every modern model.
+@@ 34
+4. Why guessing words forces real knowledge: the compression view
+@@ 35
+Here is the question that makes the whole field make sense. If an LLM is "just" predicting the next token, why can it answer questions, translate, and write working code?
+@@ 36
+Because predicting well is hard. Consider the text "The capital of France is". To put high probability on "Paris", the model must, in some form, store that fact. Consider "17 × 23 =". To predict "391" instead of a random number, it must do the multiplication, or memorise the table, or learn a procedure that gets it right. Consider a detective novel whose last page reads "and so the murderer was". To predict the name, the model has to track the clues across the whole book. Each of these is a next-token prediction, and each one can only be done well by a system that has learned the underlying structure: grammar, facts, arithmetic, and reasoning. The training objective never mentions any of those things. They are forced into the model because they are the cheapest way to lower the prediction error on a huge, varied corpus.
+@@ 37
+The clean way to say this is through <strong>compression</strong>. Claude Shannon showed in 1948 that the best possible compression rate of a source equals its entropy, which depends on how predictable it is, and that a good predictor is therefore a good compressor. <a class="src" href="https://en.wikipedia.org/wiki/A_Mathematical_Theory_of_Communication" target="_blank" rel="noopener">Shannon 1948</a> A language model gives you exactly such a predictor: using it with an arithmetic coder, a text can be stored in about −log₂ p(text) bits, so the better the model's probabilities, the smaller the file. DeepMind researchers made this literal in 2023, using Chinchilla 70B as a compressor: trained only on text, it beat gzip on text and even compressed ImageNet image patches to 43.4% of their raw size (PNG: 58.5%) and LibriSpeech audio to 16.4% (FLAC: 30.3%), although the "compressor" itself is enormous. <a class="src" href="https://arxiv.org/abs/2309.10668" target="_blank" rel="noopener">Delétang 2023</a> Compression and understanding are two views of the same thing: to compress a physics textbook well you must, in some sense, know physics.
+@@ 38
+One caution. "In some form" is doing a lot of work above: nobody fully knows how facts and procedures are represented inside the network, and "learned because it helps prediction" does not mean reliable. It only has to be good enough to lower the average loss, and section 7 shows the failure modes.
+@@ 39
+Imagine a game: I read you a book one word at a time, and before each word you guess what it will be. At first you guess badly. After a million books you get good, because you learned how sentences work. But to guess well in a book about dinosaurs, you also had to learn dinosaur facts. To guess the ending of a maths problem, you had to learn maths. A language model is a computer playing this exact game on nearly everything ever written. It was never told to learn facts or maths. It learned them because that is the only way to win the guessing game.
+@@ 40
+5. A short history, with dates
+@@ 41
+Try it: the timeline below runs from 1948 to today. Tap a milestone to see what changed. The paragraphs after it give the story in order.
+@@ 42
+Notice the gaps. Statistical language modelling was a mature field for decades; the recent explosion came from three things landing together: a better architecture (2017), a recipe for scaling it (2018–2020), and a way to make it conversational (2022).
+@@ 43
+<strong>1948 and 1951: Shannon.</strong> Claude Shannon founded information theory and, in the same paper, built the first language models: letter and word n-grams of English, which he used to generate increasingly English-looking gibberish. <a class="src" href="https://people.math.harvard.edu/~ctm/home/text/others/shannon/entropy/entropy.pdf" target="_blank" rel="noopener">Shannon 1948</a> In 1951 he ran the guessing game on people: subjects predicted the next letter of a text, and from their guesses he estimated how much information each English letter carries. <a class="src" href="https://www.princeton.edu/~wbialek/rome/refs/shannon_51.pdf" target="_blank" rel="noopener">Shannon 1951</a> This is the origin of the idea that predicting text measures understanding of it.
+@@ 44
+<strong>1970s–2000s: n-grams.</strong> Jelinek's group at IBM turned word counting into working speech recognisers; n-grams with clever smoothing stayed state of the art for decades. <a class="src" href="https://en.wikipedia.org/wiki/Language_model" target="_blank" rel="noopener">Wikipedia 2026</a>
+@@ 45
+<strong>2003: the first neural language model.</strong> Yoshua Bengio and colleagues replaced the count table with a small neural network that first maps each word to a learned vector (the origin of <strong>embeddings</strong>, which <a href="#d2">Day 2</a> explains) and then predicts the next word from the vectors of the previous ones. Because similar words get similar vectors, "the dog sat" borrows strength from "the cat sat". <a class="src" href="https://www.jmlr.org/papers/volume3/bengio03a/bengio03a.pdf" target="_blank" rel="noopener">Bengio 2003</a> In 2010 Tomáš Mikolov showed that a <strong>recurrent neural network</strong> (RNN), which reads text one word at a time while carrying a memory vector, beat n-grams clearly. <a class="src" href="https://www.isca-archive.org/interspeech_2010/mikolov10_interspeech.html" target="_blank" rel="noopener">Mikolov 2010</a>
+@@ 46
+<strong>2013: word2vec.</strong> Mikolov's team at Google released a fast way to train word vectors on billions of words; the famous result was that vector arithmetic captured meaning, as in king − man + woman ≈ queen. <a class="src" href="https://arxiv.org/abs/1301.3781" target="_blank" rel="noopener">Mikolov 2013</a>
+@@ 47
+<strong>2014–2015: sequence to sequence and attention.</strong> Using <strong>LSTM</strong> networks, a kind of RNN invented in 1997 that keeps a memory over long spans, <a class="src" href="https://en.wikipedia.org/wiki/Long_short-term_memory" target="_blank" rel="noopener">Wikipedia 2026</a> Sutskever, Vinyals and Le showed that one network could read an English sentence into a vector and a second could write the French translation out of it. <a class="src" href="https://arxiv.org/abs/1409.3215" target="_blank" rel="noopener">Sutskever 2014</a> Bahdanau, Cho and Bengio then let the decoder look back at every input word while writing each output word, choosing where to look by a learned <strong>attention</strong> weight. <a class="src" href="https://arxiv.org/abs/1409.0473" target="_blank" rel="noopener">Bahdanau 2014</a> That trick is the seed of everything after.
+@@ 48
+<strong>2017: the Transformer.</strong> Vaswani and colleagues at Google removed the recurrence entirely and built a network out of attention alone, which made training parallel across all positions and therefore much faster on GPUs. <a class="src" href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Vaswani 2017</a> <a href="#d4">Day 4</a> and <a href="#d5">Day 5</a> build this architecture piece by piece; see also the <a href="#p-transformer">Transformer paper review</a>.
+@@ 49
+<strong>2018–2020: GPT-1, GPT-2, GPT-3.</strong> OpenAI applied the Transformer to plain next-token prediction and scaled it. GPT-1 (June 2018) showed that pretraining on books and then fine-tuning beat task-specific models; <a class="src" href="https://openai.com/index/language-unsupervised/" target="_blank" rel="noopener">OpenAI 2018</a> at 117M parameters it is the smallest row in the GPT-2 paper's size table. <a class="src" href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Radford 2019</a> GPT-2 (February 2019, 1.5B parameters, trained on 8 million web pages) could do tasks like summarisation and translation with no fine-tuning at all, just by being prompted. <a class="src" href="https://openai.com/index/better-language-models/" target="_blank" rel="noopener">OpenAI 2019</a> GPT-3 (May 2020, 175B parameters) made <strong>in-context learning</strong> the headline: give it a few examples in the prompt and it performs the task, with no change to its weights. <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a> The <a href="#p-gpt1">GPT-1</a>, <a href="#p-gpt2">GPT-2</a> and <a href="#p-gpt3">GPT-3</a> reviews cover each in depth.
+@@ 50
+<strong>November 2022: ChatGPT.</strong> OpenAI wrapped a GPT-3.5 model, tuned to follow instructions and hold a dialogue, in a free chat interface. <a class="src" href="https://openai.com/index/chatgpt/" target="_blank" rel="noopener">OpenAI 2022</a> The underlying model was not a leap; the packaging was, and it brought language models to the general public.
+@@ 51
+<strong>2023–2026 in one paragraph.</strong> GPT-4 (March 2023) added image input and much stronger reasoning. <a class="src" href="https://arxiv.org/abs/2303.08774" target="_blank" rel="noopener">OpenAI 2023</a> Meta's LLaMA (February 2023) started a wave of <strong>open-weights</strong> models that anyone can download and run. <a class="src" href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">Touvron 2023</a> OpenAI's o1 (September 2024) introduced <strong>reasoning models</strong> that write a long hidden chain of thought before answering, trained with reinforcement learning, <a class="src" href="https://openai.com/index/learning-to-reason-with-llms/" target="_blank" rel="noopener">OpenAI 2024</a> and DeepSeek-R1 (January 2025) showed the same recipe working in an open model. <a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek 2025</a> Since then the frontier has been about longer contexts, tool use and agents, multimodality, and cheaper inference. <a href="#d14">Day 14</a> tells this part of the story properly, with the 2025–2026 models.
+@@ 52
+6. What "large" means: parameters, data, compute
+@@ 53
+Three numbers describe the size of a language model.
+@@ 54
+<strong>Parameters</strong> are the learned numbers inside the network, the weights that <a href="#d3">Day 3</a> explains how to train. More parameters means more capacity to store patterns. <strong>Training data</strong> is measured in tokens; a token is roughly three quarters of an English word. <strong>Compute</strong> is the total number of arithmetic operations used in training, measured in floating-point operations (FLOPs). A useful rule of thumb is that training costs about 6 FLOPs per parameter per token, so compute ≈ 6 × parameters × tokens. <a class="src" href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Kaplan 2020</a> <a href="#d6">Day 6</a> turns this into a calculator.
+@@ 55
+Year
+@@ 56
+Training tokens
+@@ 57
+Training compute
+@@ 58
+GPT-2 (largest)
+@@ 59
+8M web pages, about 40 GB of text
+@@ 60
+not reported
+@@ 61
+GPT-3
+@@ 62
+3.14 × 10²³ FLOPs
+@@ 63
+Llama 3 405B
+@@ 64
+3.8 × 10²⁵ FLOPs, on up to 16,000 H100 GPUs
+@@ 65
+Sources: GPT-2 from OpenAI's paper, <a class="src" href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Radford 2019</a> GPT-3 from its paper's appendix, <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a> Llama 3 from Meta's report. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> Check the rule of thumb on Llama 3: 6 × 405 × 10⁹ × 15.6 × 10¹² ≈ 3.8 × 10²⁵. It matches.
+@@ 66
+To make the sizes concrete: each parameter is usually stored as a 16-bit number, which is 2 bytes. So a 7B-parameter model takes 14 GB of memory just to load, a 70B model takes 140 GB, and a 405B model takes 810 GB, which is why big models are split across many GPUs and why <a href="#d10">Day 10</a> is about shrinking them. "Large" is not a fixed threshold; GPT-2 was called large in 2019 and would be called tiny today. As of October 2026 the biggest frontier models are believed to be in the trillion-parameter range, but labs no longer publish exact sizes, so treat any such figure as an estimate.
+@@ 67
+7. What an LLM can and cannot do
+@@ 68
+Because the model is a next-token predictor trained on a snapshot of text, its strengths and weaknesses follow a pattern. Learn the pattern and most surprising behaviours stop being surprising.
+@@ 69
+<strong>What it is good at.</strong> Anything that looks like continuing a document in a style it has seen a lot of: drafting and editing prose, translating between common languages, writing and explaining code, summarising, answering questions whose answers appear in many places in the training data, and performing a task after seeing a few examples in the prompt. <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a> With long chains of thought, modern models also solve multi-step maths and reasoning problems that older models could not; <a href="#d9">Day 9</a> covers how and how far.
+@@ 70
+<strong>What it is bad at, and why.</strong>
+@@ 71
+<strong>Making things up.</strong> A model fills in the most plausible next tokens whether or not it has the underlying fact, so a confident-sounding wrong citation or a wrong date is a natural output, not a glitch. This is called <strong>hallucination</strong>. OpenAI's 2025 analysis argues that it is reinforced by training and evaluation that rewards guessing over saying "I don't know". <a class="src" href="https://openai.com/index/why-language-models-hallucinate/" target="_blank" rel="noopener">OpenAI 2025</a> <a href="#d12">Day 12</a> shows how retrieval reduces it.
+@@ 72
+<strong>Anything after its training cutoff.</strong> The weights are frozen after training. Without a search tool, the model does not know this morning's news, and it may not know that it does not know.
+@@ 73
+<strong>Counting letters, precise arithmetic, spelling backwards.</strong> The model sees tokens, not letters, so "how many r's in strawberry" is a question about something it cannot directly see. <a href="#d2">Day 2</a> explains this one fully.
+@@ 74
+<strong>Acting on the world.</strong> On its own, the model only emits text. Running code, browsing, sending email and checking its own work require tools wrapped around it, which is the subject of <a href="#d12">Day 12</a>.
+@@ 75
+<strong>Being consistent.</strong> Sampling means two runs of the same prompt can disagree, and a small change in wording can change the answer.
+@@ 76
+<strong>"It just looks up sentences it has seen."</strong> It cannot: a 70B-parameter model is a few hundred gigabytes, far smaller than its training text, and it produces sentences that never appeared anywhere. It stores compressed patterns, not a copy of the data. Pieces of memorised text do exist, but they are the exception.
+@@ 77
+<strong>"It understands nothing, it is only statistics."</strong> The compression argument cuts the other way: the only way to get these statistics right is to model the structure that generated the text. Whether that counts as understanding is a real debate, but "only statistics" is not a description of what the model has learned.
+@@ 78
+<strong>"It knows when it is wrong."</strong> The model's probabilities describe how plausible text is, not how true it is. Confidence in tone and confidence in fact are different things.
+@@ 79
+<strong>"A bigger model is always better."</strong> Size helps, but data, training recipe and post-training matter as much; <a href="#d6">Day 6</a> makes this quantitative.
+@@ 80
+8. Base model versus assistant
+@@ 81
+The thing that comes out of next-token training on raw internet text is called a <strong>base model</strong> (or pretrained model). Ask it a question and it will continue the document in whatever way the internet usually does: it might answer, but it might also produce five more questions in the same style, because a list of questions is a common kind of web page. An <strong>assistant model</strong> such as ChatGPT is a base model that has been further trained, with examples written by people and with feedback on its answers, so that it treats your text as an instruction and responds helpfully. OpenAI's 2022 InstructGPT paper describes this recipe, and it showed that a 1.3B-parameter model tuned this way was preferred by human raters over the 175B base GPT-3. <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a> The whole of <a href="#d8">Day 8</a> and the <a href="#p-instructgpt">InstructGPT review</a> are about this second stage; for today, just remember that "predicts the next token" describes both models, and that the assistant has simply been taught that the most likely next tokens after a question are a good answer.
+@@ 82
+Q1. What does a language model output when given the text "The cat sat on the"?
+@@ 83
+The single correct next word
+@@ 84
+A grammatical parse of the sentence
+@@ 85
+A probability for every token in its vocabulary
+@@ 86
+The sentence from its training data that matches best
+@@ 87
+Answer 3. The model returns a full probability distribution over the vocabulary; a single next word is only obtained afterwards by sampling or taking the maximum. It does not retrieve training sentences and it does not produce a parse.
+@@ 88
+Q2. Why is generation called "autoregressive"?
+@@ 89
+Because the model automatically corrects its own mistakes
+@@ 90
+Because each generated token is appended to the input and the model predicts again from its own output
+@@ 91
+Because the model was trained with regression instead of classification
+@@ 92
+Because the whole answer is planned first and then written out
+@@ 93
+Answer 2. The model's output becomes its next input, one token at a time. It does not plan the full answer in advance and it does not revise earlier tokens.
+@@ 94
+Q3. A bigram model trained on a text where "the dog" never appears but "the cat" appears often will assign to "dog" after "the"…
+@@ 95
+A probability similar to "cat", because dogs and cats are similar
+@@ 96
+A high probability, because "the" is common
+@@ 97
+Exactly the average probability of all words
+@@ 98
+Zero (without smoothing), because it only counts what it has seen
+@@ 99
+Answer 4. An n-gram model is a count table; unseen pairs get zero unless smoothing is added. Knowing that cats and dogs are similar requires learned word vectors, which is what Bengio's 2003 neural model introduced.
+@@ 100
+Q4. Which statement best captures the "compression view" of language modelling?
+@@ 101
+A model that predicts text well can compress it well, and doing so on diverse text requires learning the structure behind the text
+@@ 102
+Language models are trained by zipping the internet into their weights
+@@ 103
+Smaller models always compress better than larger ones
+@@ 104
+Compression is only a metaphor and has no measurable consequence
+@@ 105
+Answer 1. Prediction and compression are mathematically linked (Shannon), and Delétang et al. showed a 70B language model literally compressing text better than gzip. The model does not store a zipped copy of the data.
+@@ 106
+Q5. Llama 3 405B was trained on about 15.6 trillion tokens. Using the 6 × parameters × tokens rule, its training compute is roughly…
+@@ 107
+3.8 × 10¹⁵ FLOPs
+@@ 108
+3.8 × 10²⁰ FLOPs
+@@ 109
+3.8 × 10²⁵ FLOPs
+@@ 110
+3.8 × 10³⁰ FLOPs
+@@ 111
+Answer 3. 6 × 4.05 × 10¹¹ × 1.56 × 10¹³ ≈ 3.8 × 10²⁵, which is exactly the figure Meta reports. The other options are off by factors of at least 100,000.
+@@ 112
+Q6. What is the main difference between a base model and an assistant model?
+@@ 113
+The assistant has many more parameters
+@@ 114
+The assistant has had extra training so that it treats input as instructions and answers helpfully; both still predict the next token
+@@ 115
+The base model cannot generate text, only score it
+@@ 116
+The assistant no longer uses probabilities
+@@ 117
+Answer 2. Instruction tuning and feedback change what the model considers the likely continuation of a question; the mechanism is unchanged. InstructGPT showed a 1.3B tuned model beating a 175B base model in human preference, so size is not the difference.
+@@ 118
+A language model computes p(next token | context) for every token in its vocabulary; that distribution is its entire output.
+@@ 119
+Text is generated autoregressively: predict, pick one token, append, repeat. How you pick (greedy or sampling) changes the result.
+@@ 120
+N-gram models are count tables; they cannot generalise to unseen word combinations, which is why neural models with word vectors replaced them.
+@@ 121
+Predicting diverse text well forces the model to learn grammar, facts and procedures, because that is the cheapest way to reduce prediction error. Prediction and compression are the same problem.
+@@ 122
+"Large" means parameters, tokens and FLOPs together (GPT-2 1.5B, GPT-3 175B on 300B tokens, Llama 3 405B on 15.6T tokens); a base model becomes an assistant through extra training, not through size.
+@@ 123
+<a href="https://web.stanford.edu/~jurafsky/slp3/3.pdf" target="_blank" rel="noopener">Speech and Language Processing, Chapter 3: N-gram Language Models</a> — Jurafsky &amp; Martin, Stanford, 3rd edition draft, 2025. The clearest written introduction to n-grams, smoothing and perplexity; read sections 3.1–3.3 and 3.7.
+@@ 124
+<a href="https://people.math.harvard.edu/~ctm/home/text/others/shannon/entropy/entropy.pdf" target="_blank" rel="noopener">A Mathematical Theory of Communication</a> — Shannon, Bell System Technical Journal, 1948. Section 3 shows the first n-gram text generators; the rest founded information theory.
+@@ 125
+<a href="https://www.princeton.edu/~wbialek/rome/refs/shannon_51.pdf" target="_blank" rel="noopener">Prediction and Entropy of Printed English</a> — Shannon, Bell System Technical Journal, 1951. The human letter-guessing experiment; the first measurement of how predictable English is.
+@@ 126
+<a href="https://www.jmlr.org/papers/volume3/bengio03a/bengio03a.pdf" target="_blank" rel="noopener">A Neural Probabilistic Language Model</a> — Bengio, Ducharme, Vincent &amp; Jauvin, JMLR, 2003. The first neural language model and the origin of learned word embeddings.
+@@ 127
+<a href="https://arxiv.org/abs/1301.3781" target="_blank" rel="noopener">Efficient Estimation of Word Representations in Vector Space</a> — Mikolov et al., Google, 2013. The word2vec paper; short and readable.
+@@ 128
+<a href="https://arxiv.org/abs/1409.0473" target="_blank" rel="noopener">Neural Machine Translation by Jointly Learning to Align and Translate</a> — Bahdanau, Cho &amp; Bengio, ICLR 2015. Where attention was born; Figure 3's alignment maps are worth the visit alone.
+@@ 129
+<a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Attention Is All You Need</a> — Vaswani et al., Google, NeurIPS 2017. The Transformer. You will read it properly on Day 4.
+@@ 130
+<a href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Language Models are Few-Shot Learners</a> — Brown et al., OpenAI, NeurIPS 2020. GPT-3; Table 2.1 and Appendix D have the size and compute numbers quoted above.
+@@ 131
+<a href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">The Llama 3 Herd of Models</a> — Meta AI, 2024. The most detailed public account of how a frontier-scale model was trained; sections 1 and 3 give the numbers in today's table.
+@@ 132
+<a href="https://arxiv.org/abs/2309.10668" target="_blank" rel="noopener">Language Modeling Is Compression</a> — Delétang et al., Google DeepMind, 2023. Makes the compression view literal with experiments on text, images and audio.
+@@ 133
+<a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Training language models to follow instructions with human feedback</a> — Ouyang et al., OpenAI, 2022. The InstructGPT paper: how a base model becomes an assistant.
+@@ 134
+<a href="https://openai.com/index/why-language-models-hallucinate/" target="_blank" rel="noopener">Why language models hallucinate</a> — OpenAI, 2025. A short, honest explanation of why models guess instead of abstaining, with numbers.
+@@ 135
+<a href="https://www.youtube.com/watch?v=7xTGNNLPyMI" target="_blank" rel="noopener">Deep Dive into LLMs like ChatGPT</a> — Andrej Karpathy, YouTube, 2025. A 3.5-hour tour of the whole pipeline for a general audience; the first hour pairs well with today.
+@@ 136
+<a href="https://en.wikipedia.org/wiki/Language_model" target="_blank" rel="noopener">Language model</a> — Wikipedia. A compact history from Jelinek's n-grams to today, with pointers to the primary papers.
+@@ 137
+Next: Day 2 — Tokens and embeddings

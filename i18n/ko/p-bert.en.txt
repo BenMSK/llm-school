@@ -1,0 +1,104 @@
+@@ 1
+<span class="eyebrow">2018 · Google AI Language</span>
+@@ 2
+BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding
+@@ 3
+Made "pre-train once, fine-tune for everything" the default for language understanding by letting a Transformer encoder read in both directions.
+@@ 4
+<a href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">arXiv:1810.04805</a> · Devlin, Chang, Lee, Toutanova · NAACL 2019
+@@ 5
+Train a Transformer encoder to fill in randomly masked words using context from both sides, plus a next-sentence task, and a single added output layer then fine-tunes it to the top of eleven NLP benchmarks.
+@@ 6
+Picture a worksheet where a teacher has covered about one word in seven with little stickers, and your job is to guess what is under each one. "The ___ barked at the mail carrier" is easy, because you can look both left and right: "barked" and "mail carrier" practically shout "dog". Now imagine a friend who has to guess while holding a card over everything to the right of the sticker. He sees only "The ___" and must guess from nothing. You win every time, because you use the whole sentence. BERT is a computer program that played this sticker game on all of English Wikipedia and a big pile of books, millions of times, until it became excellent at working out what a sentence means from both directions. After that, teaching it a new job, like deciding whether a review is happy or angry, or finding the answer to a question inside a paragraph, took about an hour of extra practice. It was not built to write stories, but for understanding text it set new records on eleven tests at once.
+@@ 7
+By late 2018 pre-training clearly worked, but the two leading recipes were both one-directional. <a href="#p-gpt1">GPT</a> read left to right, so the representation of a word could only use what came before it. ELMo trained a left-to-right and a right-to-left LSTM separately and glued the outputs together, which is shallow: no layer ever saw both sides at once <a class="src" href="https://arxiv.org/abs/1802.05365" target="_blank" rel="noopener">Peters 2018</a>. The reason is a trap in the training objective. If you let a standard next-word model see the whole sentence, every word can indirectly see itself through the other direction and prediction becomes trivial. For token-level tasks such as finding an answer span, and for sentence-pair tasks such as entailment, the authors argued that both-sided context is exactly what matters <a class="src" href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">Devlin 2018</a>.
+@@ 8
+Change the objective so bidirectionality is safe. A <strong>masked language model</strong> (MLM) hides 15% of the input tokens and asks the network to recover them from everything else, the old "cloze" test. Because the hidden tokens are removed from the input, there is nothing to cheat with, so every layer can attend in both directions. A second task, <strong>next sentence prediction</strong> (NSP), feeds two segments and asks whether the second really followed the first, to teach sentence-pair relationships. The architecture is just the encoder half of the <a href="#p-transformer">Transformer</a>; the same network, with one new output layer, is fine-tuned for every task, using a <code>[CLS]</code> token whose final state represents the whole input and a <code>[SEP]</code> token between segments.
+@@ 9 attr
+BERT pre-training and fine-tuning procedures
+@@ 10
+<a class="src" href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">Figure 1, Devlin et al. 2018</a> The same BERT network is first pretrained (left) on masked words and next-sentence prediction, then fine-tuned (right) by adding a tiny output layer for each task, such as question answering (SQuAD) or named-entity recognition (NER).
+@@ 11 attr
+BERT input representation
+@@ 12
+<a class="src" href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">Figure 2, Devlin et al. 2018</a> What BERT actually reads. Each input position is the sum of three vectors: the token itself, which sentence it belongs to (A or B), and its position.
+@@ 13
+Input (Figure 2): WordPiece tokens, plus a learned position embedding and a segment embedding (A or B), with <code>[CLS]</code> at the front and <code>[SEP]</code> between segments. Sequences are up to 512 tokens.
+@@ 14
+Masking: pick 15% of tokens. Of those, 80% become <code>[MASK]</code>, 10% become a random token, and 10% are left unchanged. The 10/10 split exists because <code>[MASK]</code> never appears at fine-tuning time, and the model should not learn to ignore unmasked positions (Section 3.1).
+@@ 15
+NSP: half the time segment B is the real continuation, half the time a random one; the model reports IsNext or NotNext from the <code>[CLS]</code> state.
+@@ 16
+Two sizes: BERT-base with 12 layers, hidden size 768, 12 heads (110M parameters, matched to GPT for comparison) and BERT-large with 24 layers, hidden 1024, 16 heads (340M).
+@@ 17
+Pre-training data: BooksCorpus (800M words) plus English Wikipedia (2,500M words); batches of 256 sequences of 512 tokens for 1,000,000 steps; each run took 4 days on 4 (base) or 16 (large) Cloud TPUs.
+@@ 18
+Fine-tuning: all parameters are updated for a few epochs with one task-specific layer on top; the paper says every reported result can be reproduced in at most 1 hour on a single Cloud TPU (<a href="#d10">Day 10</a> covers cheaper ways to do this today).
+@@ 19
+OpenAI GPT (previous)
+@@ 20
+BERT-base
+@@ 21
+BERT-large
+@@ 22
+GLUE average (Table 1)
+@@ 23
+MNLI, matched (accuracy)
+@@ 24
+SQuAD v1.1 test F1 (Table 2)
+@@ 25
+93.2 (ensemble, vs. 91.2 human)
+@@ 26
+SQuAD v2.0 test F1 (Table 3)
+@@ 27
+From Tables 1–3 <a class="src" href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">Devlin 2018</a>. The abstract quotes a GLUE score of 80.5, which is the leaderboard's averaging; the table in the paper gives 82.1. Table 5 is the ablation that carries the argument: on BERT-base, dropping NSP cost half a point on MNLI, but switching to a left-to-right model with no NSP cost 2.3 points on MNLI and a full 10.7 F1 on SQuAD (88.5 → 77.8). Bidirectionality, not NSP, was the ingredient that mattered most.
+@@ 28
+For about two years BERT and its descendants were the default for anything that reads text without writing it: search ranking, classification, entity extraction, question answering. It made "download a checkpoint and fine-tune for an hour" a normal workflow, and it standardised the encoder with <code>[CLS]</code> pooling that embedding models still use. That matters today more than people expect: the dense retriever in the <a href="#p-rag">RAG paper</a> is a pair of BERT-base encoders, and the embedding models behind most retrieval systems in <a href="#d12">Day 12</a> are still encoders of this shape.
+@@ 29
+BERT cannot generate text, so it needs a separate fine-tuned copy for every task and cannot be prompted; <a href="#p-gpt3">GPT-3</a> removed that need for general tasks two years later. The <code>[MASK]</code> token creates a mismatch between pre-training and fine-tuning, and the fixed 512-token window is short. NSP turned out to be unnecessary: RoBERTa dropped it, trained longer on more data with bigger batches, and beat BERT with the same architecture <a class="src" href="https://arxiv.org/abs/1907.11692" target="_blank" rel="noopener">Liu 2019</a>. The encoder line kept improving quietly; ModernBERT in late 2024 rebuilt it with rotary positions, 8,192-token context and modern attention kernels <a class="src" href="https://arxiv.org/abs/2412.13663" target="_blank" rel="noopener">Warner 2024</a>. For comparison with the decoder family see <a href="#d11">Day 11</a>.
+@@ 30
+Sixteen pages with appendix. Read Figure 1 (pre-training versus fine-tuning) and Figure 2 (input representation) first, then Section 3.1 for the two objectives, including the 80/10/10 masking rule. Table 1 (GLUE) and Table 2 (SQuAD) are the headline numbers. The part that proves the thesis is Section 5.1 with Table 5; Section 5.2 shows bigger models help even on small datasets. Appendix C.2 has the masking-strategy ablation. Skip Section 2 (related work) and Appendix B. About 60 minutes.
+@@ 31
+Q1. Why can you not train a deeply bidirectional model with ordinary next-word prediction?
+@@ 32
+It would be too slow on TPUs
+@@ 33
+Each word could indirectly see itself through the other direction, making the prediction trivial
+@@ 34
+Transformers can only attend to the left
+@@ 35
+The vocabulary would be too large
+@@ 36
+Answer 2. That leak is why BERT masks tokens out of the input instead. Transformers can attend in any direction; speed and vocabulary are unrelated.
+@@ 37
+Q2. What fraction of input tokens does BERT select for masking?
+@@ 38
+Answer 3. 15% are selected; of those, 80% become [MASK], 10% a random token, 10% stay the same. 80% is the share replaced by [MASK], not the share selected.
+@@ 39
+Q3. In the Table 5 ablation, which change hurt SQuAD F1 the most?
+@@ 40
+Using a smaller batch size
+@@ 41
+Training for fewer steps
+@@ 42
+Removing next sentence prediction
+@@ 43
+Switching to a left-to-right-only model
+@@ 44
+Answer 4. Left-to-right without NSP dropped SQuAD F1 from 88.5 to 77.8; removing NSP alone cost only 0.6. Batch size and steps are not in that table.
+@@ 45
+<a href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding</a> — Devlin, Chang, Lee, Toutanova, NAACL, 2019. The paper; Table 5 is the part to argue about.
+@@ 46
+<a href="https://aclanthology.org/N19-1423/" target="_blank" rel="noopener">ACL Anthology entry (NAACL 2019)</a> — NAACL, 2019. The published version.
+@@ 47
+<a href="https://research.google/blog/open-sourcing-bert-state-of-the-art-pre-training-for-natural-language-processing/" target="_blank" rel="noopener">Open Sourcing BERT</a> — Google AI blog, 2018. The release note, with the one-hour fine-tuning claim.
+@@ 48
+<a href="https://github.com/google-research/bert" target="_blank" rel="noopener">google-research/bert</a> — Google, GitHub, 2018. Original TensorFlow code and checkpoints.
+@@ 49
+<a href="https://jalammar.github.io/illustrated-bert/" target="_blank" rel="noopener">The Illustrated BERT, ELMo, and co.</a> — Jay Alammar, blog, 2018. Pictures of masking, [CLS] and the fine-tuning heads.
+@@ 50
+<a href="https://huggingface.co/docs/transformers/model_doc/bert" target="_blank" rel="noopener">BERT in Hugging Face Transformers</a> — Hugging Face docs. How to load and fine-tune it in a few lines today.
+@@ 51
+<a href="https://arxiv.org/abs/1907.11692" target="_blank" rel="noopener">RoBERTa: A Robustly Optimized BERT Pretraining Approach</a> — Liu et al., Meta AI, 2019. Shows that NSP was unnecessary and that data and training length mattered more.
+@@ 52
+<a href="https://arxiv.org/abs/2412.13663" target="_blank" rel="noopener">ModernBERT</a> — Warner et al., 2024. What a BERT-style encoder looks like with six years of architecture improvements.

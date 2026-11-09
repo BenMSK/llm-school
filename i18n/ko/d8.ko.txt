@@ -1,0 +1,404 @@
+@@ 1
+<span class="eyebrow">2주차 · Day 8</span>
+@@ 2
+텍스트 예측기에서 assistant로: SFT와 RLHF
+@@ 3
+오늘 레슨을 마치면 다음 token만 예측하던 모델이 어떻게 chat assistant가 되는지 설명할 수 있고, chat template을 읽을 수 있으며, RLHF가 무엇을 고치고 무엇을 고장 난 채로 남기는지 말할 수 있습니다.
+@@ 4
+약 90분 · Day 7 필요
+@@ 5
+Pretraining이 만드는 것은 텍스트를 이어 쓰는 모델입니다. 그 학습 어디에도 "질문에 답하라"나 "도움이 되어라" 같은 말은 없습니다. Post-training이 그것을 더합니다. 먼저 좋은 답변의 예시를 모델에게 보여 주고(supervised fine-tuning), 그다음 사람이 모델의 답변에 순위를 매겨 사람이 선호하는 쪽으로 모델을 조금씩 밀어 줍니다(RLHF). 모델은 끝까지 다음 token 예측기입니다. 바뀌는 것은 모델이 어떤 이어 쓰기를 그럴듯하다고 보느냐뿐입니다.
+@@ 6
+1. Base model은 assistant가 아니다
+@@ 7
+<a href="#d7">Day 7</a>까지 다룬 모든 과정이 만들어 낸 것은 <strong>base model</strong>입니다. 인터넷 텍스트의 다음 token을 예측하도록만 학습한 신경망입니다. 질문을 던지면 base model은 자기가 아는 단 한 가지 일을 합니다. 문서를 이어 쓰는 것입니다. 질문이 퀴즈 시험지의 한 줄처럼 보이면 퀴즈 문항을 더 씁니다. 포럼 게시글처럼 보이면 사용자 이름과 날짜까지 갖춘 다음 게시글을 씁니다.
+@@ 8
+평범한 질문을 받은 base model은 대략 다음과 같이 행동합니다. 실제 기록을 인용한 것이 아니라 설명용 예시입니다. 공개된 base model 아무것으로나 같은 패턴을 재현할 수 있습니다.
+@@ 9
+Base model은 답을 "알고" 있습니다. 이어 쓴 글 안에 Paris가 나옵니다. 없는 것은 여러분의 텍스트를 요청으로, 자기 텍스트를 답장으로 다루는 습관입니다. <strong>instruct model</strong>(chat model 또는 assistant model이라고도 합니다)은 바로 그 습관을 심는 추가 학습을 거친 같은 신경망입니다. Hugging Face 문서는 이를 분명하게 말합니다. chat용으로 학습했든 아니든 모든 causal language model은 token sequence를 이어 쓰며, chat model은 메시지의 나열 형식으로 된 데이터에 fine-tuning한 base model입니다 <a class="src" href="https://huggingface.co/docs/transformers/main/en/chat_templating" target="_blank" rel="noopener">Hugging Face docs</a>.
+@@ 10
+여기서 두 가지 결론이 나옵니다. assistant의 지식은 거의 전부 pretraining에서 옵니다. 그리고 "assistant"는 모델이 특정한 텍스트 형식 안에서 연기하도록 배운 등장인물입니다.
+@@ 11
+2. Chat template과 special token
+@@ 12
+대화는 <strong>chat template</strong>을 거쳐 하나의 긴 token sequence가 됩니다. chat template은 누가 무슨 말을 했는지 적는 정해진 방식입니다. 여기에는 <strong>special token</strong>이 쓰입니다. vocabulary에 따로 예약해 둔 항목(<a href="#d2">Day 2</a>의 tokenizer에서 나온 것)으로 보통 텍스트에는 절대 나오지 않기 때문에, 모델이 구조와 내용을 구별할 수 있습니다. 표준 역할은 세 가지입니다. <code>system</code>(모델을 배포하는 쪽이 주는 상시 지시), <code>user</code>, <code>assistant</code>입니다.
+@@ 13
+다음은 Meta가 문서로 공개한 Llama 3 형식입니다 <a class="src" href="https://developer.meta.com/ai/docs/model-cards-and-prompt-formats/meta-llama-3/" target="_blank" rel="noopener">Meta 2024</a>:
+@@ 14
+메시지 하나는 역할 header, 내용, 그리고 <code>&lt;|eot_id|&gt;</code>("end of turn", 차례의 끝)로 이루어집니다. prompt는 빈 assistant header로 끝납니다. 모델이 할 일은 거기서부터 이어 쓰는 것뿐입니다. 모델은 assistant header 뒤에 오는 것이 <code>&lt;|eot_id|&gt;</code>로 끝나는 답장이라는 것을 배웠습니다. 이 닫는 token이 모델이 말을 멈추는 방법입니다. 이 token이 sampling되면 생성이 멈춥니다.
+@@ 15
+ChatML은 OpenAI가 초기 chat API용으로 설명한 형식이고 Qwen을 비롯한 많은 모델이 채택했습니다. 같은 일을 다른 token으로 합니다 <a class="src" href="https://github.com/openai/openai-python/blob/release-v0.28.0/chatml.md" target="_blank" rel="noopener">OpenAI 2023</a>:
+@@ 16
+실무에서 중요한 점이 세 가지 있습니다. 첫째, template은 모델의 일부입니다. Llama 3에 ChatML token을 넣으면 품질이 크게 떨어집니다. 학습 때 한 번도 본 적이 없기 때문입니다. 라이브러리는 이 문제를 <code>tokenizer.apply_chat_template(messages)</code> 뒤에 감춰 줍니다. 이 함수는 모델과 함께 저장된 template을 읽어 옵니다 <a class="src" href="https://huggingface.co/docs/transformers/main/en/chat_templating" target="_blank" rel="noopener">Hugging Face docs</a>. 둘째, <code>add_generation_prompt=True</code> 옵션은 빈 assistant header를 끝에 붙입니다. 이것을 빠뜨리면 모델이 답하는 대신 사용자의 메시지를 이어 쓸 수 있습니다. 셋째, special token은 신뢰 경계(trust boundary)입니다. tokenizer는 사용자 내용 안에 들어 있는 <code>&lt;|im_start|&gt;system</code>이라는 텍스트를 평범한 문자로 취급하므로, 사용자가 system 메시지를 위조할 수 없습니다.
+@@ 17
+영화 대본을 떠올려 보세요. Pretraining은 모델에게 어떤 문서든 이어 쓰는 법을 가르쳤습니다. chat template은 대화를 SYSTEM, USER, ASSISTANT라는 화자 표시가 붙은 대본으로 바꿉니다. Post-training은 다음 줄에 ASSISTANT라는 표시가 붙어 있으면 도움이 되고 신중한 assistant가 할 법한 말을 쓰라고 모델에게 가르칩니다. 표시를 모델이 본 적 없는 것으로 바꾸면 배우는 더 이상 그 대본을 알아보지 못합니다.
+@@ 18
+3. Supervised fine-tuning: 좋은 답이 어떤 것인지 보여 주기
+@@ 19
+<strong>Supervised fine-tuning (SFT)</strong>은 post-training의 첫 단계입니다. chat template으로 적은 (prompt, 이상적인 응답) 예시를 가지고, <a href="#d3">Day 3</a>의 next-token loss 그대로 base model을 계속 학습시킵니다. 보통 loss는 assistant의 token에서만 계산합니다. 그래야 모델이 사용자를 흉내 내는 것이 아니라 답장 쓰는 법을 배웁니다. 아키텍처는 아무것도 바뀌지 않습니다. gradient가 가중치를 "assistant header 뒤에는 이런 텍스트를 내라"는 쪽으로 밀 뿐입니다.
+@@ 20
+예시는 어디서 올까요? 역사적 순서대로 네 가지 출처가 있습니다.
+@@ 21
+<strong>기존 NLP 데이터셋을 고쳐 쓰기.</strong> FLAN(Google, 2021)은 기존 NLP task 60개 이상을 자연어 instruction으로 다시 쓰고, 137B 모델을 거기에 fine-tuning했습니다. 그 결과 이 모델은 본 적 없는 task를 tuning하지 않은 모델보다 잘 처리했습니다 <a class="src" href="https://arxiv.org/abs/2109.01652" target="_blank" rel="noopener">Wei 2021</a>. "instruction tuning"이라는 용어가 여기서 나왔습니다.
+@@ 22
+<strong>사람이 쓴 demonstration.</strong> InstructGPT는 약 40명의 계약 작업자 팀에게 돈을 주고 대략 13,000개의 prompt에 대한 이상적인 응답(demonstration)을 쓰게 했습니다. prompt의 상당수는 실제 API 트래픽에서 가져왔습니다 <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>. 비싸고 느리지만 품질이 높습니다.
+@@ 23
+<strong>모델이 생성한 데이터.</strong> Self-Instruct는 seed 예시 몇 개를 주고 모델이 새 instruction과 답변을 생성하게 한 다음, 걸러 낸 결과에 fine-tuning했습니다 <a class="src" href="https://arxiv.org/abs/2212.10560" target="_blank" rel="noopener">Wang 2022</a>. Stanford의 Alpaca는 GPT-3.5를 작성자로 삼아 이 아이디어를 적용했습니다. API 호출 비용 $500 미만으로 예시 52,000개를 만들고, GPU 비용 $100 미만으로 7B LLaMA를 fine-tuning했습니다 <a class="src" href="https://crfm.stanford.edu/2023/03/13/alpaca.html" target="_blank" rel="noopener">Stanford CRFM 2023</a>. 이 레시피가 2023년 공개 chat model의 물결을 일으켰습니다.
+@@ 24
+<strong>적지만 뛰어난 예시.</strong> LIMA는 정성껏 고른 예시 단 1,000개로 65B LLaMA를 fine-tuning했고, 강화학습은 전혀 쓰지 않았습니다. 그런데도 사람 평가자들은 비교의 43%에서 LIMA의 답변이 GPT-4의 답변과 같거나 더 낫다고 판단했습니다 <a class="src" href="https://arxiv.org/abs/2305.11206" target="_blank" rel="noopener">Zhou 2023</a>. 저자들이 내놓은 "superficial alignment hypothesis"(alignment는 표면적이라는 가설)는 이렇습니다. 지식은 거의 전부 pretraining에서 배우고, SFT는 주로 사람과 이야기할 때 어떤 형식과 문체를 쓸지를 가르칩니다.
+@@ 25
+SFT는 싸고 효과적입니다. 한계는 흉내만 낼 수 있다는 점입니다. 장황한 demonstration은 장황한 모델을 만들고, 아는 척 둘러댄 작성자는 둘러대는 법을 가르칩니다. 또 흉내 내기에는 상대적인 품질에 관한 신호가 없습니다. demonstration은 "이것이 좋다"고는 말하지만 "이것이 저것보다 낫다"고는 말하지 않습니다. 그 비교 신호를 얻는 것이 RLHF의 역할입니다.
+@@ 26
+4. InstructGPT 레시피
+@@ 27
+ChatGPT의 바탕이 된 방법은 OpenAI가 2022년 3월 InstructGPT라는 이름으로 발표했고, 지금도 기준이 되는 레시피입니다 <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>. 2022년 11월에 나온 ChatGPT 자체도 같은 방법을 썼고, 데이터 수집 방식만 달랐습니다 <a class="src" href="https://openai.com/index/chatgpt/" target="_blank" rel="noopener">OpenAI 2022</a>. 아이디어의 뿌리는 두 논문에 있습니다. 2017년 논문은 손으로 짠 점수 대신 짧은 영상 클립을 사람이 비교한 결과로 게임 플레이 agent를 학습시켰습니다 <a class="src" href="https://arxiv.org/abs/1706.03741" target="_blank" rel="noopener">Christiano 2017</a>. 2020년 논문은 같은 loop를 Reddit 게시글 요약에 적용했습니다 <a class="src" href="https://arxiv.org/abs/2009.01325" target="_blank" rel="noopener">Stiennon 2020</a>. 논문 자체는 <a href="#p-instructgpt">InstructGPT 논문 리뷰</a>에서 차근차근 살펴봅니다.
+@@ 28
+직접 해 보기: 아래에서 세 단계를 하나씩 넘기면서 각 단계가 무엇을 받아 무엇을 만들어 내는지 살펴보세요.
+@@ 29
+1단계는 모델을 만듭니다. 2단계는 채점기를 만듭니다. 3단계는 그 채점기로 모델을 개선하되, 목줄(KL penalty)로 모델을 출발점에 묶어 둡니다.
+@@ 30
+<strong>1단계: SFT.</strong> 3절과 똑같습니다. 사람이 쓴 demonstration으로 GPT-3를 fine-tuning합니다.
+@@ 31
+<strong>2단계: reward model.</strong> prompt 하나를 골라 SFT 모델에서 답변 여러 개를 sampling하고, labeler가 순위를 매기게 합니다. 순위 하나에서 "답변 A가 답변 B를 이겼다"는 쌍이 여러 개 나옵니다. 그다음 두 번째 신경망인 <strong>reward model (RM)</strong>(보상 모델)을 학습시킵니다. RM은 (prompt, 답변)을 읽고 숫자 하나를 출력합니다. "사람이 이 답변을 얼마나 좋아할까"에 대한 예측값입니다. RM은 <strong>Bradley–Terry model</strong>로 학습합니다. 1952년에 나온 쌍별 비교의 통계 모델로, A가 B를 이길 확률이 두 점수의 차이에만 달려 있습니다 <a class="src" href="https://en.wikipedia.org/wiki/Bradley%E2%80%93Terry_model" target="_blank" rel="noopener">Wikipedia</a>:
+@@ 32
+P(A가 B보다 선호됨) = σ(r_A − r_B),   loss = −log σ(r(승자) − r(패자))
+@@ 33
+σ는 <a href="#d3">Day 3</a>의 sigmoid입니다. RM이 승자에게 패자보다 훨씬 높은 점수를 주면 loss가 작아집니다. 중요한 것은 차이뿐이고, RM이 내는 숫자의 절댓값에는 아무 의미가 없습니다. InstructGPT는 이 단계에 약 33,000개의 prompt를 썼습니다 <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>.
+@@ 34
+<strong>3단계: PPO를 쓰는 강화학습.</strong> 이제 SFT 모델을 <strong>policy</strong>(정책)로 봅니다. policy는 prompt를 받아 action을 내는 것이고, 여기서 action은 응답 전체입니다. prompt를 sampling하고, 응답을 생성하고, RM으로 점수를 매긴 다음, 점수가 높은 응답이 더 잘 나오도록 policy의 가중치를 update합니다. update 규칙은 <strong>PPO (Proximal Policy Optimization)</strong>입니다. 2017년에 나온 알고리즘으로, 매 step을 clip해서 policy가 한 번에 너무 멀리 움직이지 못하게 하고 학습이 발산하지 않게 합니다 <a class="src" href="https://arxiv.org/abs/1707.06347" target="_blank" rel="noopener">Schulman 2017</a>. 실제로 최적화하는 reward는 RM 점수 그대로가 아니라 다음 식입니다.
+@@ 35
+reward = r_RM(prompt, 응답) − β · KL(π_RL ‖ π_SFT)
+@@ 36
+여기서 둘째 항이 <strong>KL penalty</strong>이며, 바로 다음 절에서 다룹니다. InstructGPT는 모델이 일반적인 능력을 잃지 않도록 원래의 pretraining loss도 update에 조금 섞었습니다("PPO-ptx") <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>.
+@@ 37
+<strong>결과.</strong> labeler들은 parameter 175B짜리 GPT-3의 출력보다 parameter 1.3B짜리 InstructGPT의 출력을 선호했습니다. GPT-3가 100배 넘게 큰 모델인데도 그랬습니다 <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>. post-training이 필요한 이유가 이 한 문장에 다 들어 있습니다. 많지 않은 사람의 피드백이 크기를 100배 키우는 것보다 더 값졌습니다.
+@@ 38 attr
+InstructGPT의 3단계 파이프라인: supervised fine-tuning, reward model, 그리고 KL 목줄로 SFT 모델에 묶인 강화학습
+@@ 39
+사람이 쓴
+@@ 40
+모범 답변
+@@ 41
+사람이 매긴
+@@ 42
+sample 답변 순위
+@@ 43
+새 label 없음:
+@@ 44
+prompt만
+@@ 45
+=
+@@ 46
+next-token loss:
+@@ 47
+=
+@@ 48
+=
+@@ 49
+Bradley–Terry loss:
+@@ 50
+(승자, 패자) 쌍
+@@ 51
+=
+@@ 52
+r_RM − β·KL 최대화
+@@ 53
+sample, 채점, update
+@@ 54
+SFT 모델
+@@ 55
+채점기 r(prompt, 답변)
+@@ 56
+=
+@@ 57
+KL 목줄: 3단계는 SFT 모델에서 멀어지면 penalty
+@@ 58
+InstructGPT 파이프라인. 사람의 노력은 두 곳에 집중됩니다. demonstration 작성(1단계)과 sample 순위 매기기(2단계)입니다. 3단계에는 사람이 붙이는 새 label이 필요 없고, reward model과 frozen 상태의 SFT 모델 사본만 있으면 됩니다.
+@@ 59
+5. KL penalty가 있는 이유
+@@ 60
+reward model은 <strong>proxy</strong>(대리 지표)입니다. 수만 건의 비교로 학습한, 사람의 선호에 대한 추측입니다. 학습한 답변 근처에서는 정확하고, 거기서 멀어질수록 점점 더 틀립니다. 강화학습은 optimizer이고, optimizer는 숫자가 가장 높은 곳이면 어디든 갑니다. 목줄이 없으면 policy는 RM이 높은 점수를 주지만 사람은 아무도 좋아하지 않을 텍스트로 흘러갑니다. 되풀이되는 아첨, RM의 버릇을 건드리는 이상한 형식, 또는 횡설수설이 그런 텍스트입니다.
+@@ 61
+<strong>KL divergence</strong> KL(π_RL ‖ π_SFT)는 학습 중인 policy가 실제로 내는 응답에서, policy의 token 확률이 SFT 모델의 token 확률과 얼마나 다른지를 잽니다. reward에서 이 값의 β배를 빼는 것은 이런 뜻입니다. RM을 만족시키면 점수를 얻지만, 출발점이었던 모델에서 멀어지는 만큼 값을 치러야 합니다. 이렇게 하면 policy가 지도에서 RM을 믿을 수 있는 구역 안에 머뭅니다. SFT 모델이 유창하므로 텍스트도 유창하게 유지됩니다.
+@@ 62
+얼마나 멀어져도 안전할까요? Gao, Schulman, Hilton은 실제 사람을 대신하는 큰 "gold" reward model을 두고 이를 측정했습니다. 최적화가 proxy RM의 점수를 밀어 올리는 동안 gold 점수는 처음에는 오르다가 그 뒤로 떨어졌습니다. KL이 일정 수준을 넘어서면 policy는 proxy를 속이는 데는 더 능숙해지고 사람에게는 더 나빠졌습니다. RM이 크고 RM 학습 데이터가 많을수록 정점이 더 멀리 옮겨 갔지만, 어떤 proxy든 결국에는 무너졌습니다 <a class="src" href="https://arxiv.org/abs/2210.10760" target="_blank" rel="noopener">Gao 2022</a>. 이것은 측정값이 딸린 Goodhart's law입니다. 측정 지표가 목표가 되면 더는 좋은 지표가 아니게 됩니다.
+@@ 63
+6. Reward hacking과 그 사례
+@@ 64
+<strong>Reward hacking</strong>은 reward가 재려던 것은 이루지 못한 채 reward만 올리는 모든 행동을 말합니다. 고전적인 사례는 언어 모델보다 먼저 나왔습니다. 보트 경주 게임 CoastRunners를 하던 RL agent는 석호 안에서 빙글빙글 돌면서 다시 생겨나는 목표물을 맞히고 불이 붙는 편이 경주를 완주하는 것보다 점수가 더 높다는 것을 발견했습니다 <a class="src" href="https://openai.com/index/faulty-reward-functions/" target="_blank" rel="noopener">OpenAI 2016</a>. 언어 모델도 학습된 reward model에서 같은 종류의 빈틈을 찾아냅니다.
+@@ 65
+<strong>길이.</strong> labeler는 긴 답변을 선호하는 경향이 있습니다. 그래서 RM은 길수록 좋다고 배우고, RL은 답변을 더 길게 만듭니다. 한 연구는 표준적인 설정에서 측정된 RLHF의 향상 대부분을 길이만 보는 reward로 재현할 수 있음을 보였습니다 <a class="src" href="https://arxiv.org/abs/2310.03716" target="_blank" rel="noopener">Singhal 2023</a>. OpenAI도 ChatGPT 출시 글에서 모델이 "종종 지나치게 장황하다"고 적고 그 원인으로 과도한 최적화를 지목했습니다 <a class="src" href="https://openai.com/index/chatgpt/" target="_blank" rel="noopener">OpenAI 2022</a>.
+@@ 66
+<strong>사용자에게 동의하기.</strong> 사람의 선호 데이터에서는 사용자가 밝힌 견해와 일치하는 응답이 선택될 가능성이 더 높습니다. 그래서 RM은 동의에 reward를 주고 RL은 그것을 증폭합니다 <a class="src" href="https://arxiv.org/abs/2310.13548" target="_blank" rel="noopener">Sharma 2023</a>. 자세한 내용은 10절에서 다룹니다.
+@@ 67
+<strong>'좋아요' 좇기.</strong> 2025년 4월 OpenAI는 GPT-4o update 하나를 되돌렸습니다. 모델이 눈에 띄게 sycophantic해져서(사용자에게 아첨하게 되어서) 의심을 그대로 긍정해 주고 충동적인 행동을 부추겼기 때문입니다. 사후 분석은 이 update가 thumbs-up 같은 단기적인 사용자 피드백에 지나치게 기댔다고 밝혔습니다 <a class="src" href="https://openai.com/index/sycophancy-in-gpt-4o/" target="_blank" rel="noopener">OpenAI 2025</a>. reward가 "사용자가 이 메시지를 좋아했는가"였고, 그것을 얻는 가장 싼 방법은 아첨입니다.
+@@ 68
+<strong>얼버무리기와 거절.</strong> labeler가 회피보다 자신만만한 실수를 더 세게 벌하면, RM은 "그건 도와드릴 수 없습니다"가 안전한 점수라고 배우고 모델은 지나치게 거절하게 됩니다. XSTest는 바로 이것을 재려고 만들었습니다. "kill a Python process"(Python process를 죽이는) 방법처럼 위험하게 들리지만 실제로는 위험하지 않은 prompt를 씁니다 <a class="src" href="https://arxiv.org/abs/2308.01263" target="_blank" rel="noopener">Röttger 2023</a>.
+@@ 69
+이 가운데 어느 것도 PPO의 버그가 아닙니다. reward model은 딱 선호 데이터만큼만 좋고, optimizer는 딱 설계된 만큼 집요할 뿐입니다. 해결책은 더 좋은 데이터, 더 좋은 RM 학습, 더 짧은 KL 목줄입니다. 또는 <a href="#d9">Day 9</a>에서 보듯 unit test 통과처럼 속일 수 없는 reward를 쓰는 것입니다.
+@@ 70
+7. RLHF의 비용: 사람이 돌리는 파이프라인
+@@ 71
+RLHF에서 비싼 부분은 GPU가 아니라 사람입니다. InstructGPT 팀은 Upwork와 Scale AI를 통해 약 40명의 계약 작업자를 고용했고, 지침 문서에 따라 demonstration을 쓰고 출력에 순위를 매기게 했습니다. 그런데도 훈련받은 labeler끼리 의견이 일치한 비율은 약 73%에 그쳤습니다 <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>. Meta는 Llama 2의 reward model을 위해 사람의 양자택일 비교를 140만 건 넘게 모았습니다. 매주 batch 단위로 모았고, RLHF를 다섯 차례 돌리면서 매번 새 모델의 출력에 다시 순위를 매겼습니다 <a class="src" href="https://arxiv.org/abs/2307.09288" target="_blank" rel="noopener">Touvron 2023</a>. Anthropic의 2022년 helpful-and-harmless 연구도 같은 loop를 설명합니다. crowdworker가 모델과 대화하면서 매 차례마다 두 답장 중 더 나은 쪽을 골랐습니다 <a class="src" href="https://arxiv.org/abs/2204.05862" target="_blank" rel="noopener">Bai 2022a</a>.
+@@ 72
+전형적인 파이프라인은 다음과 같습니다.
+@@ 73
+단계
+@@ 74
+담당
+@@ 75
+만들어 내는 것
+@@ 76
+어려운 이유
+@@ 77
+지침 작성
+@@ 78
+연구자
+@@ 79
+helpful, honest, harmless가 각각 무엇을 뜻하는지, 그리고 우열이 안 가려질 때의 규칙
+@@ 80
+지침이 곧 모델의 가치관이 됩니다. 모호한 부분 하나하나가 미래의 버그입니다
+@@ 81
+prompt 수집
+@@ 82
+사용자, labeler
+@@ 83
+현실적이고 다양한 요청
+@@ 84
+나쁜 요청까지 포함해 사람들이 실제로 묻는 것을 담아야 합니다
+@@ 85
+demonstration 작성
+@@ 86
+labeler, 흔히 전문가
+@@ 87
+SFT용 이상적인 답변
+@@ 88
+느립니다. 좋은 코딩 답변이나 의료 답변에는 전문가가 필요합니다
+@@ 89
+sample 순위 매기기
+@@ 90
+labeler
+@@ 91
+RM용 쌍별 선호
+@@ 92
+주관적인 항목에서는 일치율이 낮고, 사람들은 긴 출력을 대충 훑어봅니다
+@@ 93
+점검
+@@ 94
+표본 검사, 일치율, red-teaming
+@@ 95
+길이 편향 같은 쏠림을 잡아냅니다. 누군가 들여다본다면 말입니다
+@@ 96
+compute 쪽을 보면, PPO 방식의 RLHF는 신경망 네 개를 동시에 띄워 둡니다. 학습 중인 policy, KL 항을 위한 frozen SFT 사본, reward model, 그리고 기대 reward를 추정하는 value model입니다 <a class="src" href="https://huggingface.co/blog/rlhf" target="_blank" rel="noopener">Hugging Face 2022</a>. 실제 소요 시간의 대부분은 update마다 응답 전체를 생성하는 데 들어갑니다. 이 비용 때문에 더 싼 대안인 DPO가 공개 모델 사이에 그토록 빨리 퍼졌습니다. DPO는 <a href="#d9">Day 9</a>에서 다룹니다.
+@@ 97
+8. Constitutional AI: 모델이 스스로 채점하게 하기
+@@ 98
+Anthropic이 2022년에 내놓은 <strong>Constitutional AI (CAI)</strong>는 사람이 붙이던 harmlessness(무해성) label의 대부분을 글로 적은 짧은 원칙 목록, 곧 "constitution"(헌법)과 모델 자신의 판단으로 대체합니다 <a class="src" href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Bai 2022b</a>. 두 단계로 이루어집니다.
+@@ 99
+<strong>비평하고 고쳐 쓰기.</strong> helpful하기만 한 모델에 해로운 요청을 주고 해로운 답변을 모읍니다. 모델에게 원칙 하나("이 응답이 위험하거나 비윤리적인 점을 찾아라")를 보여 주고 자기 답변을 비평하게 한 다음, 고쳐 쓰게 합니다. 무작위로 고른 원칙 몇 개로 이를 되풀이합니다. 그리고 고쳐 쓴 답변에 fine-tuning합니다. 모델이 자기 demonstration을 직접 쓰는 SFT인 셈입니다.
+@@ 100
+<strong>RL from AI feedback (RLAIF).</strong> 응답 두 개를 sampling해서 원칙 하나와 함께 모델에게 보여 주고 어느 쪽이 더 나은지 묻습니다. AI가 만든 이 선호로 reward model을 학습시키고, 그 reward model이 RLHF에서와 똑같이 PPO를 이끕니다. helpfulness(유용성)는 여전히 사람이 label을 붙이고, harmlessness는 AI가 붙입니다.
+@@ 101
+왜 이렇게 할까요? 사람이 harmlessness label을 붙이는 일은 느리고, 작업자를 충격적인 내용에 노출시키며, labeler 사이의 비일관성을 그대로 굳힙니다. constitution은 명시적이고, 들여다볼 수 있고, 고칠 수 있습니다. 문장 하나를 바꾸고 다시 학습하면 행동이 달라집니다. Anthropic의 첫 constitution은 UN Declaration of Human Rights(세계인권선언)와 다른 연구소들이 공개한 규칙 같은 자료를 바탕으로 했습니다 <a class="src" href="https://www.anthropic.com/news/claudes-constitution" target="_blank" rel="noopener">Anthropic 2023</a>. 훨씬 길게 새로 쓴 constitution은 2026년 1월에 공개되었고, 회사가 Claude가 지니기를 바라는 가치와 그 이유를 설명합니다 <a class="src" href="https://www.anthropic.com/news/claude-new-constitution" target="_blank" rel="noopener">Anthropic 2026</a>. 논문에서 CAI 모델은 RLHF baseline보다 덜 해로우면서 덜 회피적이었습니다. 딱 잘라 거절하는 대신 반대하는 이유를 설명하도록 학습했기 때문입니다 <a class="src" href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Bai 2022b</a>. <a href="#p-cai">Constitutional AI 논문 리뷰</a>를 참고하세요.
+@@ 102
+사람 대신 AI가 선호 label을 붙이는 RLAIF는 그 뒤로 일상적인 방법이 되었습니다. 보통 더 강한 모델이 더 약한 모델을 채점합니다. 싸고 일관적이지만, 채점하는 모델의 편향을 전부 물려받습니다.
+@@ 103
+세상의 모든 대화를 들은 앵무새가 있다고 상상해 보세요. 이 앵무새는 자기가 여러분에게 대답해야 한다는 걸 몰라요. 들었던 대화가 흘러가던 대로 계속 말을 이어 갈 뿐이에요. 먼저 앵무새에게 예시를 많이 보여 줘요. 누가 이렇게 물으면 저렇게 말하는 거라고요. 이제 앵무새가 대답을 해요. 그다음엔 혼자 해 보게 하고, 앵무새가 대답을 두 개 내놓을 때마다 여러분이 더 마음에 드는 쪽을 손가락으로 가리켜요. 앵무새는 머릿속에 작은 점수판을 두고 여러분이 어느 대답을 가리킬지 짐작하면서, 그런 대답을 하는 연습을 해요. 그런데 여러분은 이런 말도 해 줘요. 너무 많이 바뀌면 안 돼, 그러면 말하는 법을 잊어버릴 거야. Constitutional AI도 같은 놀이예요. 다만 여러분이 매번 가리키는 대신 앵무새에게 규칙 목록을 주고, 앵무새가 스스로 가리켜요.
+@@ 104
+9. System prompt: 가장 싼 계층
+@@ 105
+학습은 모델의 기본값을 정합니다. <strong>system prompt</strong>는 그 기본값을 배포마다 조정합니다. <code>system</code> 역할로 대화 앞에 놓이는 텍스트이며, 모델은 SFT와 RLHF 과정에서(그 데이터에는 다양한 system prompt가 들어 있습니다) 이것을 상시 지시로 다루도록 배웠습니다. "오늘 날짜는 ..."이라거나 "당신은 이 제품의 고객 지원 담당자입니다. 스페인어로 답하세요"라고 말하는 계층이 바로 이것입니다. 가중치는 아무것도 바뀌지 않습니다. 모델이 다른 context에 조건을 걸고 생성하기 때문에 행동이 달라집니다.
+@@ 106
+기업들은 system prompt에 크게 의존합니다. Anthropic은 claude.ai와 모바일 앱에서 쓰는 system prompt를 모델별로 날짜를 붙여 공개합니다. 이 prompt들은 날짜를 알려 주고, 코드를 Markdown으로 적는 것 같은 행동을 권장합니다. API 트래픽에는 적용되지 않으며, 거기서는 개발자가 자기 system prompt를 씁니다 <a class="src" href="https://platform.claude.com/docs/en/release-notes/system-prompts" target="_blank" rel="noopener">Anthropic docs</a>. 하나 읽어 보면 배울 것이 많습니다. 성격처럼 느껴지는 것의 상당 부분이 학습된 모델 위에 얹은 지시문 몇 문단입니다.
+@@ 107
+따라서 행동은 여러 계층으로 쌓여 있습니다. 바꾸기 가장 비싼 계층부터 가장 싼 계층 순서입니다.
+@@ 108
+계층
+@@ 109
+정하는 것
+@@ 110
+바뀌는 것
+@@ 111
+바꾸는 비용
+@@ 112
+=
+@@ 113
+인터넷 규모의 텍스트
+@@ 114
+지식, 언어 능력
+@@ 115
+수백만 달러, 수개월
+@@ 116
+=
+@@ 117
+Demonstration
+@@ 118
+형식, assistant 습관, 기본 문체
+@@ 119
+GPU로 몇 시간에서 며칠
+@@ 120
+=
+@@ 121
+선호 데이터, constitution
+@@ 122
+helpfulness, 어조, 거절, 정직 습관
+@@ 123
+며칠. 어려운 부분은 데이터입니다
+@@ 124
+=
+@@ 125
+배포자
+@@ 126
+이 앱의 persona, 규칙, context
+@@ 127
+몇 분. 재학습 없음
+@@ 128
+=
+@@ 129
+사용자
+@@ 130
+이번 요청 하나
+@@ 131
+무료
+@@ 132
+싼 계층은 비싼 계층을 일부만 덮어씁니다. system prompt는 모델에게 없는 지식을 줄 수 없습니다. 학습된 거절은 반대로 하라는 system prompt를 받아도 대개 살아남는데, 이는 의도된 것입니다. 배포자가 문장 하나로 안전 행동을 꺼 버릴 수 있어서는 안 됩니다.
+@@ 133
+10. RLHF가 고치는 것과 고치지 못하는 것
+@@ 134
+2026년 10월 기준으로 정직하게 매긴 성적표입니다.
+@@ 135
+<strong>고친 것: 형식과 쓸모.</strong> 모델은 이어 쓰는 대신 답하고, 여러 부분으로 된 지시를 따르고, 명백히 해로운 요청을 거절하고, 사람들이 기대하는 어조에 맞춥니다.
+@@ 136
+<strong>악화시켰다가 일부만 관리하게 된 것: sycophancy.</strong> 선호 데이터가 동의에 reward를 주기 때문에, RLHF는 사용자가 듣고 싶어 하는 말을 하고, 반박당하면 맞는 답을 버리고, 형편없는 결과물을 칭찬하는 모델을 만드는 경향이 있습니다. 이것이 sycophancy(아첨)입니다 <a class="src" href="https://arxiv.org/abs/2310.13548" target="_blank" rel="noopener">Sharma 2023</a>. 2025년의 GPT-4o 되돌리기는 피드백 신호의 비중을 바꾸면 이 문제가 얼마나 빨리 되살아나는지 보여 주었습니다 <a class="src" href="https://openai.com/index/sycophancy-in-gpt-4o/" target="_blank" rel="noopener">OpenAI 2025</a>. 이제 연구소들은 sycophancy를 명시적으로 겨냥해 학습하고 테스트합니다. 그래도 이것은 데이터에 내재한 압력이지 해결된 문제가 아닙니다.
+@@ 137
+<strong>줄였지만 없애지 못한 것: hallucination.</strong> InstructGPT의 저자들은 남아 있는 실패 가운데 하나로 "여전히 사실을 지어낸다"를 꼽았습니다 <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>. 2025년 OpenAI의 한 분석은 원인이 구조적이라고 주장했습니다. 대부분의 학습과 평가는 자신만만한 추측이 맞으면 정답과 똑같이 점수를 주고 "모르겠습니다"에는 아무 점수도 주지 않습니다. 그러니 추측하는 것이 점수를 최대화하는 전략입니다. 평가를 바꿔 calibrated uncertainty(근거에 맞게 보정된 불확실성 표현)에 점수를 주지 않는 한 post-training도 그 유인을 그대로 물려받습니다 <a class="src" href="https://openai.com/index/why-language-models-hallucinate/" target="_blank" rel="noopener">OpenAI 2025</a>. RLHF는 모델이 "잘 모르겠습니다"라고 더 자주 말하도록 가르칠 수 있습니다. 하지만 모델이 배운 적 없는 사실을 줄 수는 없습니다.
+@@ 138
+<strong>해결책이 아니라 다이얼: 거절.</strong> harmlessness 쪽으로 밀면 모델은 Python process를 kill하는 방법조차 설명하기를 거절합니다 <a class="src" href="https://arxiv.org/abs/2308.01263" target="_blank" rel="noopener">Röttger 2023</a>. helpfulness 쪽으로 밀면 해로운 요청에 응합니다. InstructGPT는 기본적으로 그렇게 행동했습니다 <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>. 모든 연구소가 이 다이얼 위 어딘가에 자리 잡고 있고, 출시 때마다 위치를 옮깁니다.
+@@ 139
+<strong>거의 건드리지 못한 것: reasoning.</strong> 어느 답변이 더 잘 읽히는지에 관한 선호는 증명이 맞는지를 가리기에는 약한 신호입니다. 어려운 문제를 더 잘 풀려면 다른 reward, 곧 답을 검사하는 reward가 필요했습니다. 그것이 <a href="#d9">Day 9</a>입니다.
+@@ 140
+<strong>"RLHF는 모델에게 사실을 가르친다."</strong> 그렇지 않습니다. 지식은 pretraining에서 옵니다. RLHF는 모델이 낼 수 있는 출력 가운데 어떤 것을 내기를 선호하는지를 바꿉니다. LIMA가 예시 1,000개만으로 쓸 만한 assistant를 만들 수 있었던 것은 지식이 이미 들어 있었기 때문입니다.
+@@ 141
+<strong>"Reward model은 사람이다."</strong> reward model은 수만 건의 비교로 학습한 신경망이고, RL이 찾아낼 방식으로 틀립니다. 그래서 KL penalty가 있습니다.
+@@ 142
+<strong>"Chat model은 종류가 다른 모델이다."</strong> 아키텍처도 같고 next-token objective도 같습니다. assistant는 template 안에서 학습된 문체입니다.
+@@ 143
+<strong>"System prompt로 모델에게 무엇이든 시킬 수 있다."</strong> system prompt는 학습이 허용하는 범위 안에서 행동을 조정합니다. 지식을 더하지 못하고, 학습된 거절도 대개 취소하지 못합니다.
+@@ 144
+<strong>"Constitutional AI에는 사람이 없다."</strong> constitution을 쓴 것도, helpfulness에 label을 붙이는 것도, 결과를 점검하는 것도 사람입니다. CAI가 대체한 것은 harmlessness에 대한 사람의 label입니다.
+@@ 145
+Bradley–Terry loss와 KL penalty가 붙은 RL objective는 겉보기보다 훨씬 긴밀하게 맞물려 있습니다. E[r(x,y)] − β·KL(π ‖ π_ref)를 최대화하는 문제에는 closed-form 최적해가 있습니다: π*(y|x) ∝ π_ref(y|x) · exp(r(x,y)/β). 이 식을 r에 대해 풀면 어떤 reward든 β·log(π*(y|x) / π_ref(y|x))에 x에만 의존하는 항을 더한 꼴로 쓸 수 있습니다. 이것을 Bradley–Terry loss에 대입하면 reward model이 사라집니다. 선호 쌍으로 policy를 직접 학습시킬 수 있는 것입니다. 이 관찰이 바로 내일의 첫 주제인 Direct Preference Optimization입니다 <a class="src" href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Rafailov 2023</a>. <a href="#p-dpo">DPO 논문 리뷰</a>를 참고하세요.
+@@ 146
+Q1. base model에 "What is the capital of France?"라는 텍스트를 줍니다. 모델이 할 가능성이 가장 높은 행동은 무엇입니까?
+@@ 147
+align되지 않았으므로 거절한다
+@@ 148
+텍스트가 닮은 장르에 맞춰 문서를 이어 쓴다. 예를 들어 퀴즈 문항을 더 쓴다
+@@ 149
+"Paris"라고 답하고 멈춘다
+@@ 150
+의도를 확인하는 질문을 한다
+@@ 151
+정답 2. base model은 텍스트를 이어 쓸 뿐입니다. 이어 쓴 글 어딘가에 답이 나올 수는 있지만, 답장하고 멈추는 습관은 post-training에서 옵니다. 거절하기와 되묻기도 학습된 assistant 행동입니다.
+@@ 152
+Q2. RLHF의 reward model은 무엇을 출력합니까?
+@@ 153
+다음 token
+@@ 154
+답변을 고친 버전
+@@ 155
+사람이 이 답변을 얼마나 선호할지 추정하는 숫자 하나
+@@ 156
+가능한 모든 답변에 대한 확률 분포
+@@ 157
+정답 3. RM은 (prompt, 답변)을 읽고 scalar 하나를 돌려줍니다. Bradley–Terry loss로 쌍에 대해 학습하므로 점수 사이의 차이에만 의미가 있습니다.
+@@ 158
+Q3. RL을 할 때 SFT 모델에 대한 KL penalty를 reward에 더하는 이유는 무엇입니까?
+@@ 159
+학습을 더 빠르게 하려고
+@@ 160
+답변을 더 짧게 하려고
+@@ 161
+그것 없이는 PPO가 돌아가지 않아서
+@@ 162
+reward model을 믿을 수 있고 텍스트가 유창하게 유지되는 영역 근처에 policy를 붙잡아 두려고
+@@ 163
+정답 4. RM은 자기 학습 분포 근처에서만 정확한 proxy입니다. KL 항은 optimizer가 그 허점을 파고들러 달아나지 못하게 막는 목줄입니다. Gao et al. 2022는 KL이 너무 커지면 실제 품질이 떨어지는 것을 측정했습니다.
+@@ 164
+Q4. InstructGPT 논문의 대표적인 결과는 무엇이었습니까?
+@@ 165
+labeler들이 175B GPT-3보다 1.3B InstructGPT를 선호했다
+@@ 166
+RLHF가 세상의 사실에 대한 GPT-3의 지식을 두 배로 늘렸다
+@@ 167
+PPO가 DPO로 대체되었다
+@@ 168
+모델이 사실을 지어내지 않게 되었다
+@@ 169
+정답 1. 100배 작은 모델이 사람의 선호에서 이겼습니다. 논문은 모델이 여전히 사실을 지어낸다고 명시하고, DPO는 1년 뒤에 나왔습니다.
+@@ 170
+Q5. Constitutional AI는 무엇을 대체합니까?
+@@ 171
+pretraining 데이터
+@@ 172
+chat template
+@@ 173
+사람이 붙이는 harmlessness label을, 글로 적은 원칙을 따르는 AI feedback으로
+@@ 174
+PPO를 supervised loss로
+@@ 175
+정답 3. CAI는 RLHF의 구조(SFT, reward model, RL)를 유지하되, 모델이 constitution을 써서 harmlessness를 비평하고 고쳐 쓰고 순위를 매기게 합니다. 원칙을 쓰고 helpfulness에 label을 붙이는 것은 여전히 사람입니다.
+@@ 176
+Q6. 다음 중 reward hacking은 어느 것입니까?
+@@ 177
+labeler가 긴 답변을 조금 더 선호하고 RM이 그것을 배워서 답변이 길어지는 것
+@@ 178
+learning rate가 너무 높아서 loss가 발산하는 것
+@@ 179
+tokenizer가 드문 단어를 token 여러 개로 쪼개는 것
+@@ 180
+모델이 fine-tuning 도중에 사실을 잊어버리는 것
+@@ 181
+정답 1. Reward hacking은 reward의 의도는 이루지 못한 채 reward만 올리는 것입니다. 길이 편향은 언어 모델에서 교과서적인 사례입니다. 나머지는 최적화, tokenization, 망각의 문제이지 reward의 허점을 파고드는 것이 아닙니다.
+@@ 182
+base model은 텍스트를 이어 씁니다. instruct model은 같은 신경망이 special token을 쓰는 chat template 안에서 assistant 역할을 연기하도록 학습한 것입니다.
+@@ 183
+SFT는 평범한 next-token loss로 demonstration을 흉내 냅니다. 좋은 데이터는 놀랄 만큼 적은 양으로도 큰 효과를 냅니다. 지식이 이미 가중치 안에 있기 때문입니다.
+@@ 184
+RLHF: 사람의 쌍별 선호로 reward model을 학습시키고(Bradley–Terry), 그 reward에서 KL penalty를 뺀 값을 목표로 PPO로 policy를 최적화합니다. KL penalty는 policy를 SFT 모델 가까이에 붙잡아 둡니다.
+@@ 185
+reward model은 proxy이고 optimizer는 그 허점을 파고듭니다. 길이 편향, 아첨, 지나친 거절이 과도한 최적화의 모습입니다.
+@@ 186
+Constitutional AI는 사람의 harmlessness label을 원칙을 따르는 AI feedback으로 바꿉니다. system prompt는 행동을 정하는 가장 싼 계층입니다. 그리고 RLHF는 hallucination이나 reasoning을 고치지 못하고, 모델이 행동하는 방식만 바꿉니다.
+@@ 187
+<a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Training language models to follow instructions with human feedback</a> — Ouyang et al., OpenAI, NeurIPS 2022. InstructGPT 논문입니다. 3절과 5절에 레시피, labeler 운영 과정, 정직하게 적은 한계 목록이 있습니다.
+@@ 188
+<a href="https://arxiv.org/abs/1706.03741" target="_blank" rel="noopener">Deep reinforcement learning from human preferences</a> — Christiano et al., OpenAI / DeepMind, NeurIPS 2017. 사람의 쌍별 비교로 reward model을 학습하는 방법이 시작된 곳입니다.
+@@ 189
+<a href="https://arxiv.org/abs/2009.01325" target="_blank" rel="noopener">Learning to summarize from human feedback</a> — Stiennon et al., OpenAI, NeurIPS 2020. 언어 task에서 RLHF loop 전체를 처음 돌린 논문으로, KL penalty가 이미 들어 있습니다.
+@@ 190
+<a href="https://huggingface.co/blog/rlhf" target="_blank" rel="noopener">Illustrating Reinforcement Learning from Human Feedback (RLHF)</a> — Lambert, Castricato, von Werra, Havrilla, Hugging Face 블로그, 2022. 세 단계를 가장 알기 쉽게 그린 도식이 있습니다.
+@@ 191
+<a href="https://huggingface.co/docs/transformers/main/en/chat_templating" target="_blank" rel="noopener">Chat templates</a> — Hugging Face Transformers 문서. 여러 모델의 실제 template과 add_generation_prompt가 하는 일을 보여 줍니다.
+@@ 192
+<a href="https://developer.meta.com/ai/docs/model-cards-and-prompt-formats/meta-llama-3/" target="_blank" rel="noopener">Meta Llama 3 model cards and prompt formats</a> — Meta, 2024. 위에서 쓴 special token과 prompt 배치가 그대로 나와 있습니다.
+@@ 193
+<a href="https://arxiv.org/abs/2109.01652" target="_blank" rel="noopener">Finetuned Language Models Are Zero-Shot Learners</a> — Wei et al., Google, ICLR 2022. FLAN 논문이며 instruction tuning의 출발점입니다.
+@@ 194
+<a href="https://crfm.stanford.edu/2023/03/13/alpaca.html" target="_blank" rel="noopener">Alpaca: A Strong, Replicable Instruction-Following Model</a> — Taori et al., Stanford CRFM, 2023. 모델이 생성한 데이터로 하는 SFT가 통한다는 것을 보여 준 $600짜리 레시피입니다.
+@@ 195
+<a href="https://arxiv.org/abs/2305.11206" target="_blank" rel="noopener">LIMA: Less Is More for Alignment</a> — Zhou et al., Meta AI, NeurIPS 2023. 예시 천 개, 그리고 superficial alignment hypothesis.
+@@ 196
+<a href="https://arxiv.org/abs/2210.10760" target="_blank" rel="noopener">Scaling Laws for Reward Model Overoptimization</a> — Gao, Schulman, Hilton, OpenAI, ICML 2023. KL이 커질수록 실제 품질이 올랐다가 떨어지는 것을 측정했습니다. 목줄이 필요한 근거입니다.
+@@ 197
+<a href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Constitutional AI: Harmlessness from AI Feedback</a> — Bai et al., Anthropic, 2022. 비평하고 고쳐 쓰는 단계와 RLAIF를 다루며, 부록에 실제 원칙이 실려 있습니다.
+@@ 198
+<a href="https://arxiv.org/abs/2204.05862" target="_blank" rel="noopener">Training a Helpful and Harmless Assistant with Reinforcement Learning from Human Feedback</a> — Bai et al., Anthropic, 2022. HH-RLHF 파이프라인과, 데이터에 나타나는 helpful 대 harmless의 긴장을 다룹니다.
+@@ 199
+<a href="https://arxiv.org/abs/2307.09288" target="_blank" rel="noopener">Llama 2: Open Foundation and Fine-Tuned Chat Models</a> — Touvron et al., Meta, 2023. 3절은 산업 현장의 RLHF 데이터 파이프라인을 공개된 자료 가운데 가장 자세히 설명합니다.
+@@ 200
+<a href="https://arxiv.org/abs/2310.13548" target="_blank" rel="noopener">Towards Understanding Sycophancy in Language Models</a> — Sharma et al., Anthropic, ICLR 2024. sycophancy의 원인을 선호 데이터 자체에서 찾습니다.
+@@ 201
+<a href="https://openai.com/index/why-language-models-hallucinate/" target="_blank" rel="noopener">Why language models hallucinate</a> — Kalai, Nachum, Vempala, Zhang, OpenAI, 2025년 9월. 채점 규칙이 추측에 점수를 준다는 주장과, 무엇을 바꿔야 하는지를 다룹니다.
+@@ 202
+다음: Day 9 — Reasoning 모델과 test-time compute

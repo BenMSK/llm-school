@@ -1,0 +1,297 @@
+@@ 1
+<span class="eyebrow">2주차 · Day 12</span>
+@@ 2
+LLM 잘 쓰기: prompting, RAG, tool, agent
+@@ 3
+오늘 레슨을 마치면 제대로 통하는 prompt를 쓰고, retrieval로 모델을 내 문서에 연결하고, 모델에 tool을 쥐여 줄 수 있습니다. 그리고 "agent"라는 말에 현혹되지 않고 agent loop를 읽을 수 있습니다.
+@@ 4
+약 90분 · Day 11 필요
+@@ 5
+모델은 텍스트를 받아 텍스트를 내놓는 함수입니다. 이 레슨의 모든 내용은 무엇을 넣을지 조절하는 방법입니다. 더 나은 지시(prompting), 새로운 사실(retrieval), 행동의 결과(tool), 그리고 모델 자신의 출력을 다시 입력으로 넣는 loop(agent)가 그것입니다. 어느 것도 가중치를 바꾸지 않습니다. 모두 context를 바꿉니다.
+@@ 6
+1. 제대로 통하는 prompting
+@@ 7
+<strong>prompt</strong>(프롬프트)는 모델이 글을 쓰기 전에 보는 모든 것입니다. system message, 사용자의 요청, 예시, 붙여 넣은 문서가 전부 포함됩니다. 모델은 여러분이 무엇을 뜻했는지 모릅니다. 여러분이 쓴 글만 알고, 그 텍스트 뒤에 올 가능성이 가장 높은 내용을 예측할 뿐입니다(<a href="#d7">Day 7</a>). 그래서 "나쁜 답변"의 대부분은 설명이 부족한 prompt에서 나옵니다. 다섯 가지 재료만 챙기면 대부분 해결됩니다.
+@@ 8
+재료
+@@ 9
+수정 전
+@@ 10
+수정 후
+@@ 11
+명확한 과제
+@@ 12
+"이 이메일 고쳐 줘."
+@@ 13
+"이 이메일을 정중하게, 120단어 이내로, 금요일까지 답장을 요청하는 내용으로 다시 써 줘."
+@@ 14
+"이거 괜찮은 가격이야?"
+@@ 15
+"Berlin에서 2019년식 중고 전기자전거를 사려고 해. 매물 정보: 900 EUR, 주행 거리 4,000 km, 배터리는 새것. 괜찮은 가격이야? 이유도 알려 줘."
+@@ 16
+예시
+@@ 17
+"이 리뷰들을 분류해 줘."
+@@ 18
+"각 리뷰에 POS, NEG, MIXED 중 하나를 붙여 줘. 예시: '정말 마음에 들어요' → POS. '일주일 만에 고장 났어요' → NEG. '화면은 훌륭한데 배터리가 형편없어요' → MIXED."
+@@ 19
+출력 형식
+@@ 20
+"위험 요소를 나열해 줘."
+@@ 21
+"<code>risk</code>와 <code>severity</code>(low/medium/high)를 key로 갖는 객체의 JSON 배열을 반환해 줘. 설명 문장은 쓰지 마."
+@@ 22
+역할 / 독자
+@@ 23
+"인플레이션을 설명해 줘."
+@@ 24
+"너는 참을성 있는 과외 선생님이야. 12살 아이에게 인플레이션을 짧은 문단 세 개로, 일상 속 예시 하나를 들어 설명해 줘."
+@@ 25
+역할을 정해 주는 한 줄은 왜 도움이 될까요? 마법이 아닙니다. pretraining corpus에는 과외 선생님도, 변호사도, 코미디언도 들어 있습니다. 역할 문장은 모델을 자기 분포 중에서 그런 글이 모여 있는 영역으로 옮겨 줍니다. Anthropic과 OpenAI의 공식 가이드도 표현만 다를 뿐 같은 말을 합니다. 명시적으로 쓰고, context를 주고, 예시를 보여 주고, 확신이 없을 때 어떻게 할지 알려 주라는 것입니다 <a class="src" href="https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview" target="_blank" rel="noopener">Anthropic docs 2026</a>.
+@@ 26
+자주 생기는 실패 유형과 각각의 해결책:
+@@ 27
+<strong>모호함.</strong> "이거 요약해 줘"는 한 줄을 뜻할 수도, 한 페이지를 뜻할 수도 있습니다. 분량과 독자를 말해 주세요.
+@@ 28
+<strong>파묻힌 지시.</strong> 30페이지짜리 붙여 넣기 한가운데에 있는 규칙은 놓치기 쉽습니다. 지시는 맨 위나 맨 아래에 두고, 핵심 제약은 끝에서 한 번 더 반복하세요.
+@@ 29
+<strong>부정형 지시만 주기.</strong> "장황하게 쓰지 마"는 "최대 세 문장으로 답해"보다 약합니다.
+@@ 30
+<strong>모델이 알 수 없는 사실을 묻기.</strong> training cutoff 이후의 일이나 비공개 정보는 직접 붙여 넣거나 retrieval로 가져와야 합니다(5절).
+@@ 31
+<strong>추측하게 내버려 두기.</strong> "답이 본문에 없으면 '찾을 수 없음'이라고 말해"를 덧붙이세요. 이 한 줄만으로 지어낸 답변이 놀랄 만큼 많이 사라집니다.
+@@ 32
+2. Few-shot과 chain-of-thought
+@@ 33
+<strong>Few-shot prompting</strong>은 풀이가 끝난 예시 몇 개를 prompt 안에 넣어 주는 방법입니다. GPT-3의 2020년 논문은 175B 모델이 가중치 update가 전혀 없이도 예시 몇 개만으로 새로운 형식 맞추기나 분류 과제를 배울 수 있음을 보였고, 저자들은 이 동작을 in-context learning이라고 불렀습니다 <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a>. 예시는 두 가지 일을 합니다. 지시문보다 과제를 더 정확하게 정의하고, 출력 형식을 고정합니다. 좋은 예시 세 개에서 다섯 개가 대개 엉성한 예시 스무 개보다 낫습니다. 예시는 다양하게 고르고, label 비율이 치우쳐서 "항상 POS라고 답하라"고 가르치는 일이 없게 하세요.
+@@ 34
+<strong>Chain-of-thought (CoT) prompting</strong>은 최종 답을 내기 전에 중간 단계를 글로 적게 하는 방법입니다. Wei 등은 2022년에 이 방법이 여러 단계의 산술과 논리 문제에서 정확도를 크게 끌어올린다는 것을 보였습니다. 다만 모델이 충분히 클 때만 그랬습니다(당시 기준 약 100B 파라미터) <a class="src" href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noopener">Wei 2022</a>. 가장 간단한 버전은 두 단어입니다. prompt에 "Let's think step by step"(단계별로 생각해 봅시다)을 덧붙이자, 2022년의 한 모델이 예시가 하나도 없는 상태에서 초등 수학 벤치마크 점수가 17.7%에서 78.7%로 올랐습니다 <a class="src" href="https://arxiv.org/abs/2205.11916" target="_blank" rel="noopener">Kojima 2022</a>. 왜 통하는지는 <a href="#d9">Day 9</a>에서 다룹니다. 글로 적은 단계 하나하나가 추가 계산이고, 뒤에 오는 모든 token이 그 단계에 attention을 줄 수 있기 때문입니다. 자세한 내용과 한계는 <a href="#p-cot">chain-of-thought 논문 리뷰</a>에 있습니다.
+@@ 35
+2026년 10월 기준, 대부분의 frontier 모델은 <strong>reasoning 모델</strong>입니다. 숨겨져 있거나 겉으로 보이는 chain of thought를 스스로 만들어 내고, 요청마다 설정하는 "effort" 조절 손잡이가 있습니다(<a href="#d9">Day 9</a> 참고). 이런 모델에게 "think step by step"은 불필요합니다. 여전히 중요한 것은 얼마나 깊이 생각할지와 무엇을 확인할지 알려 주는 일입니다.
+@@ 36
+3. Structured output과 constrained decoding
+@@ 37
+앱은 줄글을 원하지 않습니다. 코드가 parse할 수 있는 JSON 객체를 원합니다. 방법은 두 가지입니다. <strong>JSON mode</strong>는 prompt 수준의 약속입니다. 모델이 유효한 JSON을 내놓도록 학습되고 지시받습니다. <strong>Constrained decoding</strong>(제약 디코딩)은 더 강합니다. 매 step마다 sampler가 문법이나 schema를 깨뜨릴 token을 모두 mask하므로, 잘못된 출력은 드문 정도가 아니라 아예 불가능합니다. 2023년의 한 논문은 정규 표현식이나 JSON schema를 finite-state machine으로 컴파일하는 방법을 보였습니다. 이 기계가 다음에 허용되는 token을 sampler에 알려 주며, overhead는 거의 없습니다 <a class="src" href="https://arxiv.org/abs/2307.09702" target="_blank" rel="noopener">Willard 2023</a>. OpenAI는 2024년 8월에 schema를 강제하는 "Structured Outputs"를 출시했습니다. 자체 eval에서 schema 준수율이 100%였고, 예전 모델에 prompting만 썼을 때는 40% 미만이었다고 보고했습니다 <a class="src" href="https://openai.com/index/introducing-structured-outputs-in-the-api/" target="_blank" rel="noopener">OpenAI 2024</a>.
+@@ 38
+실전 규칙: schema는 평평하고 작게 유지하세요. 모든 필드는 필수로 하거나 기본값을 주세요. 모델이 먼저 추론하게 하고 싶다면 <code>explanation</code> 필드를 답 필드보다 <em>앞에</em> 두세요. token은 왼쪽에서 오른쪽으로 생성되기 때문입니다.
+@@ 39
+4. 검색을 위한 embedding: cosine similarity, chunking, reranking
+@@ 40
+<strong>embedding 모델</strong>(임베딩 모델)은 텍스트 조각을 숫자 벡터(보통 768개에서 3,072개의 숫자)로 바꿉니다. 뜻이 비슷한 텍스트끼리 서로 가까이 놓이도록 만듭니다(<a href="#d2">Day 2</a>). 비슷한 정도는 보통 <strong>cosine similarity</strong>(코사인 유사도)로 잽니다. 두 벡터 사이 각도의 cosine입니다.
+@@ 41
+cos(a, b) = (a · b) / (‖a‖ · ‖b‖), 범위는 −1(정반대 방향)부터 1(같은 방향)까지
+@@ 42
+환불 정책을 다룬 두 문장은 0.82가 나올 수 있고, 환불 문장과 등산 문장은 0.11이 나올 수 있습니다. 최신 embedding 모델은 contrastive objective로 학습해서, 질문과 그 질문에 답하는 passage가 서로 가까워지게 합니다. 이 방식은 2019–2020년에 Sentence-BERT와 dense passage retrieval이 확립했습니다 <a class="src" href="https://arxiv.org/abs/1908.10084" target="_blank" rel="noopener">Reimers 2019</a> <a class="src" href="https://arxiv.org/abs/2004.04906" target="_blank" rel="noopener">Karpukhin 2020</a>. MTEB 벤치마크는 수십 개의 embedding 모델을 retrieval, clustering, classification에서 비교합니다 <a class="src" href="https://arxiv.org/abs/2210.07316" target="_blank" rel="noopener">Muennighoff 2022</a>.
+@@ 43
+<strong>vector database</strong>(벡터 데이터베이스)는 이런 벡터 수백만 개를 저장하고 가장 가까운 것들을 빠르게 찾습니다. 1,024차원 벡터 1,000만 개를 정확하게 검색하려면 query 하나에 곱셈이 100억 번 필요합니다. 그래서 데이터베이스는 근사 index를 씁니다. HNSW는 여러 층으로 된 그래프로, query를 향해 greedy하게 걸어가며 찾습니다 <a class="src" href="https://arxiv.org/abs/1603.09320" target="_blank" rel="noopener">Malkov 2016</a>. FAISS의 압축 index도 있습니다 <a class="src" href="https://arxiv.org/abs/1702.08734" target="_blank" rel="noopener">Johnson 2017</a>. 작은 프로젝트라면 pgvector 확장을 설치한 Postgres 테이블 하나로 충분합니다 <a class="src" href="https://github.com/pgvector/pgvector" target="_blank" rel="noopener">pgvector</a>.
+@@ 44
+<strong>Chunking</strong>(청킹)은 embedding하기 전에 문서를 조각으로 나누는 일입니다. 40페이지짜리 매뉴얼 전체를 벡터 하나로 embedding하면 흐릿한 평균이 됩니다. 300 token짜리 절 하나는 구체적입니다. chunk는 보통 200–800 token이고 서로 조금씩 겹칩니다. 고정된 글자 수가 아니라 제목이나 문단을 기준으로 나누고, chunk마다 출처(파일, 페이지, 절)를 달아 두어 답변이 인용할 수 있게 합니다.
+@@ 45
+<strong>Reranking</strong>(재순위화)은 embedding의 약점을 보완합니다. embedding은 텍스트를 하나씩 따로 압축하므로, 질문과 passage 사이의 세밀한 상호작용을 놓칩니다. <strong>cross-encoder reranker</strong>는 질문과 후보 passage를 함께 읽고 그 쌍에 점수를 매깁니다. passage 100만 개에 돌리기에는 너무 느리지만, 벡터 검색이 골라 낸 상위 50개에는 문제없습니다. 이 2단계 설계는 2019년의 BERT 기반 passage reranking에서 시작됐고 <a class="src" href="https://arxiv.org/abs/1901.04085" target="_blank" rel="noopener">Nogueira 2019</a>, 지금은 호스팅형 reranker가 평범한 API 호출 하나입니다 <a class="src" href="https://docs.cohere.com/docs/rerank-overview" target="_blank" rel="noopener">Cohere docs</a>.
+@@ 46
+단계
+@@ 47
+입력 → 출력
+@@ 48
+query당 일반적인 비용
+@@ 49
+query embedding
+@@ 50
+텍스트 → 벡터 1개
+@@ 51
+수 밀리초
+@@ 52
+벡터 검색 (ANN)
+@@ 53
+벡터 1개 → 상위 chunk 50개
+@@ 54
+Rerank (cross-encoder)
+@@ 55
+50쌍 → 가장 좋은 5개
+@@ 56
+수십 밀리초
+@@ 57
+생성
+@@ 58
+prompt + chunk 5개 → 답변
+@@ 59
+수 초
+@@ 60
+5. RAG 파이프라인
+@@ 61
+<strong>Retrieval-augmented generation (RAG)</strong>(검색 증강 생성)은 관련 있는 텍스트를 먼저 찾고, 모델이 그것을 읽으면서 답하게 하는 방법입니다. 이 이름은 Facebook AI Research의 2020년 논문에서 왔습니다. 그 논문은 dense retriever와 seq2seq generator를 짝지어 end-to-end로 학습시켰습니다. open-domain question answering에서 순수 parametric 모델을 앞섰고, 재학습 없이 index만 교체해서 지식을 갱신할 수 있게 했습니다 <a class="src" href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Lewis 2020</a>. <a href="#p-rag">RAG 논문 리뷰</a>가 그 원래 설계를 차근차근 설명합니다. 요즘 실무에서는 아이디어는 유지하되 공동 학습은 뺍니다. retriever와 LLM은 기성품을 그대로 쓰고, prompt로 둘을 이어 붙입니다.
+@@ 62
+직접 해 보기: 아래 위젯은 아주 작은 문서 집합에서 요즘 방식의 파이프라인을 실행합니다. 한 단계씩 넘기면서 모델이 실제로 무엇을 받는지 지켜보세요.
+@@ 63
+눈여겨볼 점: 모델은 아무것도 "검색"하지 않습니다. 검색은 여러분의 앱이 합니다. 앱은 상위 chunk를 출처와 함께 prompt에 붙여 넣고, 그 chunk만 근거로 답하고 사용한 chunk를 인용하라고 모델에 요청합니다. 모델이 할 일은 "모든 것을 알기"에서 "이 다섯 문단을 주의 깊게 읽기"로 줄어듭니다.
+@@ 64
+요즘 방식의 파이프라인을 한 줄로 쓰면 <strong>chunk → embed → retrieve → rerank → 인용을 요구하는 prompt</strong>입니다. 변형은 많습니다(query rewriting, 키워드 + 벡터 hybrid 검색, 반복 retrieval). 기본 loop가 돌아가기 시작하면 이를 정리한 survey 논문이 좋은 지도가 됩니다 <a class="src" href="https://arxiv.org/abs/2312.10997" target="_blank" rel="noopener">Gao 2023</a>.
+@@ 65
+RAG는 책을 덮고 보는 시험을 오픈북 시험으로 바꿉니다. 학생(모델)은 그대로입니다. 다만 기억에만 의존하는 대신 사서(retriever)가 붙습니다. 사서는 가장 관련 있는 세 페이지를 찾아 와서 포스트잇을 붙여 줍니다. 답이 더 좋아지고, 그만큼 중요한 점으로, 어느 페이지에서 나온 답인지 말할 수 있습니다.
+@@ 66
+<strong>RAG가 long context보다 나을 때와 그 반대.</strong> 2024년부터 frontier 모델은 1M token window를 받습니다 <a class="src" href="https://arxiv.org/abs/2403.05530" target="_blank" rel="noopener">Gemini team 2024</a>. 그렇다면 전부 붙여 넣으면 되지 않을까요? 그러지 않는 이유가 세 가지 있습니다. 비용: Opus 5.5의 정가는 input token 100만 개당 4 USD이므로, 1M token prompt는 caching을 적용하기 전 기준으로 질문 하나에 4 USD입니다 <a class="src" href="https://www.anthropic.com/news/claude-opus-5-5" target="_blank" rel="noopener">Anthropic 2026</a>. Latency: token 100만 개를 읽는 데는 수 초에서 수십 초가 걸립니다. 정확도: 관련 passage가 긴 context의 한가운데에 있으면 모델은 답을 더 못합니다. "lost in the middle"(중간에서 길을 잃음) 효과입니다 <a class="src" href="https://arxiv.org/abs/2307.03172" target="_blank" rel="noopener">Liu 2023</a>. 두 방식을 비교한 2024년의 한 연구는 세 가지를 발견했습니다. 예산에 제한이 없으면 평균적으로 long context가 이깁니다. RAG는 훨씬 쌉니다. 그리고 쉬운 질문은 RAG로, 어려운 질문은 long context로 보내는 간단한 router를 쓰면 훨씬 적은 비용으로 정확도 대부분을 지킬 수 있습니다 <a class="src" href="https://arxiv.org/abs/2407.16833" target="_blank" rel="noopener">Li 2024</a>. 경험칙: corpus가 window보다 크거나, 자주 바뀌거나, 반드시 인용이 필요하다 → RAG. 문서 하나를 한 번 꼼꼼히 읽으면 된다 → long context.
+@@ 67
+<strong>RAG 평가.</strong> 두 부분을 따로 평가하세요. retrieval은 recall@k로 잽니다. 사람이 필요하다고 표시한 chunk 가운데 상위 k개 안에 들어온 비율입니다. generation은 faithfulness(모든 주장이 retrieval로 가져온 텍스트로 뒷받침되는가?)와 answer relevance로 잽니다. RAGAS 프레임워크는 LLM을 채점자로 써서 이 점수들을 자동으로 매깁니다 <a class="src" href="https://arxiv.org/abs/2309.15217" target="_blank" rel="noopener">Es 2023</a>. LLM-as-judge는 편리하고, 열린 형식의 과제에서 사람 평가자와 80%가 넘는 일치율을 보입니다. 하지만 알려진 편향이 있으므로(더 긴 답변과 자기 문체를 선호합니다) 일부를 뽑아 직접 확인하세요 <a class="src" href="https://arxiv.org/abs/2306.05685" target="_blank" rel="noopener">Zheng 2023</a>. 무엇이든 튜닝하기 전에, 출처를 아는 실제 질문 50개로 테스트 세트부터 만드세요.
+@@ 68
+6. Tool use와 function calling
+@@ 69
+모델은 날씨를 확인할 수도, 코드를 실행할 수도, 여러분의 캘린더를 읽을 수도 없습니다. 하지만 그렇게 해 달라는 <em>요청을 쓸</em> 수는 있습니다. <strong>Function calling</strong>(함수 호출, "tool use"라고도 함)은 이렇게 동작합니다. 앱이 쓸 수 있는 tool을 JSON schema(이름, 설명, 파라미터)로 prompt 안에 적어 둡니다. 모델은 tool이 필요하다고 판단하면 줄글 대신 구조화된 호출을 내놓습니다. 앱은 그 호출을 보고 실제 함수를 실행한 뒤, 결과를 tool message로 대화에 덧붙입니다. 그러면 모델이 이어서 씁니다. 모델은 아무것도 실행하지 않습니다. 양식을 채울 뿐입니다.
+@@ 70
+OpenAI는 2023년 6월에 자사 API에 function calling을 추가했고 <a class="src" href="https://openai.com/index/function-calling-and-other-api-updates/" target="_blank" rel="noopener">OpenAI 2023</a>, 지금은 주요 API가 모두 같은 형태를 제공합니다 <a class="src" href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview" target="_blank" rel="noopener">Anthropic docs 2026</a> <a class="src" href="https://platform.openai.com/docs/guides/function-calling" target="_blank" rel="noopener">OpenAI docs 2026</a>. 내부적으로는 post-training입니다. 모델은 "tool이 맞는 상황이면 정확히 이 형식을 내놓아라"는 예시를 많이 보며 fine-tuning됩니다. 대화하는 법을 배운 방식과 같습니다(<a href="#d8">Day 8</a>). 2023년의 Toolformer 논문은 모델이 API 호출을 언제 끼워 넣을지 스스로 배울 수도 있음을 보였습니다. 그 호출이 자신의 loss를 낮추는지 확인하는 방식입니다 <a class="src" href="https://arxiv.org/abs/2302.04761" target="_blank" rel="noopener">Schick 2023</a>. 좋은 tool 설명은 좋은 prompt만큼 중요합니다. tool이 무엇을 반환하는지, 언제 쓰고 언제 쓰지 말아야 하는지 적으세요.
+@@ 71
+7. Agent: loop, planning, memory, coding agent, MCP
+@@ 72
+<strong>agent</strong>(에이전트)는 tool을 가지고 loop 안에서 도는 모델입니다. 생각하고, tool을 호출하고, 결과를 관찰하고, 다시 생각하기를 과제가 끝날 때까지 반복합니다. 이 패턴에는 2022년에 <strong>ReAct</strong>(Reason + Act)라는 이름이 붙었습니다. reasoning trace와 행동을 번갈아 끼워 넣는 방식은 question answering과 텍스트 기반 게임에서 둘 중 하나만 쓸 때보다 성능이 좋았고, 사람이 검토할 수 있는 trajectory를 남겼습니다 <a class="src" href="https://arxiv.org/abs/2210.03629" target="_blank" rel="noopener">Yao 2022</a>. 직접 해 보기: 아래 위젯은 agent 과제 하나를 한 step씩 보여 줍니다.
+@@ 73
+loop를 한 바퀴 돌 때마다 모델을 새로 호출하고, 그때까지의 기록 전체를 context에 넣습니다. agent의 "기억"은 말 그대로 대화 기록입니다. 대화 기록이 길어지면 앱이 요약하거나 잘라 내는데, 많은 agent가 바로 여기서 조용히 흐름을 놓칩니다.
+@@ 74
+장난감 loop와 쓸모 있는 loop를 가르는 재료는 세 가지입니다. <strong>Planning</strong>(계획): 모델에게 짧은 계획을 먼저 쓰게 하고, 한 단계씩 실행하다가 예상 밖의 일이 생기면 계획을 고치게 합니다. <strong>Memory</strong>(기억): 단기 기억은 context window입니다. 장기 기억은 agent가 읽고 쓸 수 있는 파일이나 데이터베이스이고, 흔히 자기 메모에 RAG를 걸어 씁니다. Reflexion은 agent가 왜 실패했는지 한 문장으로 적게 하고 그것을 다음 시도에 다시 넣어 주면, 학습을 전혀 하지 않고도 성공률이 오른다는 것을 보였습니다 <a class="src" href="https://arxiv.org/abs/2303.11366" target="_blank" rel="noopener">Shinn 2023</a>. <strong>종료 규칙</strong>: 최대 step 수, token 예산, 그리고 "완료"의 명확한 정의입니다. Anthropic의 엔지니어링 가이드는 같은 이야기를 반대 방향에서 합니다. 실제 서비스 시스템의 대부분은 끝이 열린 agent가 아니라 고정된 workflow(prompt chain, router, 병렬 호출)이고, 필요한 곳에만 agent다운 step이 하나 들어갑니다 <a class="src" href="https://www.anthropic.com/engineering/building-effective-agents" target="_blank" rel="noopener">Anthropic 2024</a>.
+@@ 75
+2026년 10월 기준으로 이 방식이 가장 잘 통하는 곳은 <strong>coding agent</strong>(코딩 에이전트)입니다. 코드는 agent에게 진실을 말해 주는 tool을 주기 때문입니다. 테스트는 통과하거나 통과하지 못하거나 둘 중 하나입니다. SWE-bench가 정확히 이것을 측정합니다. 실제 저장소의 실제 GitHub issue를 해결하는 과제입니다 <a class="src" href="https://arxiv.org/abs/2310.06770" target="_blank" rel="noopener">Jimenez 2023</a>. 이 벤치마크를 위한 첫 agent scaffold인 SWE-agent는 2024년에 12.5%를 기록했고 <a class="src" href="https://arxiv.org/abs/2405.15793" target="_blank" rel="noopener">Yang 2024</a>, 2026년 9월에는 Verified 리더보드 1위가 97%였습니다 <a class="src" href="https://www.vals.ai/benchmarks/swebench" target="_blank" rel="noopener">Vals.ai 2026</a>. 제품으로는 다음이 있습니다. Claude Code는 저장소를 읽고, 파일을 고치고, 명령을 실행하는 터미널 agent입니다 <a class="src" href="https://code.claude.com/docs/en/overview" target="_blank" rel="noopener">Anthropic docs 2026</a>. OpenAI Codex는 클라우드 sandbox와 CLI에서 과제를 실행합니다 <a class="src" href="https://openai.com/codex/" target="_blank" rel="noopener">OpenAI 2026</a>. Cursor는 agent mode가 있는 에디터입니다 <a class="src" href="https://cursor.com/docs" target="_blank" rel="noopener">Cursor docs 2026</a>. Gemini CLI도 있습니다 <a class="src" href="https://blog.google/technology/developers/introducing-gemini-cli-open-source-ai-agent/" target="_blank" rel="noopener">Google 2025</a>.
+그리고 GitHub Copilot의 coding agent는 issue를 받아 pull request를 엽니다 <a class="src" href="https://github.blog/news-insights/product-news/github-copilot-meet-the-new-coding-agent/" target="_blank" rel="noopener">GitHub 2025</a>. 같은 loop가 이제 <strong>computer use</strong>도 움직입니다. 여기서는 스크린샷, 클릭, 키 입력이 tool입니다. Anthropic이 2024년 10월에 public beta로 처음 내놓았고 <a class="src" href="https://www.anthropic.com/news/3-5-models-and-computer-use" target="_blank" rel="noopener">Anthropic 2024</a>, OpenAI의 Operator가 2025년 1월에 뒤따랐습니다 <a class="src" href="https://openai.com/index/introducing-operator/" target="_blank" rel="noopener">OpenAI 2025</a>.
+@@ 76
+Anthropic이 2024년 11월에 공개한 <strong>Model Context Protocol (MCP)</strong>은 플러그 표준입니다. 그전에는 앱마다 tool마다 연결 코드를 따로 짜야 했습니다. MCP는 "server"(여러분의 데이터베이스, Slack, 파일 시스템, 브라우저)가 자기 tool과 데이터를 알리는 방법 하나와, 어떤 모델 앱("client")이든 그것을 호출하는 방법 하나를 정의합니다 <a class="src" href="https://www.anthropic.com/news/model-context-protocol" target="_blank" rel="noopener">Anthropic 2024</a>. tool을 위한 USB라고 생각하면 됩니다. server를 한 번만 만들면 Claude Code, Cursor, ChatGPT, 그리고 직접 만든 agent까지 모두 쓸 수 있습니다 <a class="src" href="https://modelcontextprotocol.io/" target="_blank" rel="noopener">MCP docs</a>. MCP 자체에는 지능이 없습니다. 배관일 뿐이고, 바로 그 점이 핵심입니다.
+@@ 77
+아주 똑똑한 친구가 우편물 투입구가 달린 방에 갇혀 있다고 상상해 봐요. 친구는 여러분이 밀어 넣는 쪽지를 뭐든 읽고 답장을 써 줄 수 있지만, 방 밖으로 나올 수는 없어요. Prompting은 쪽지를 알아보기 쉽게 쓰는 거예요. RAG는 질문하기 전에 책에서 딱 맞는 페이지를 투입구로 밀어 넣어 주는 거예요. Tool은 친구가 쪽지에 "날씨 좀 확인해 줘"라고 쓰게 해 주는 거예요. 그러면 여러분이 가서 확인하고 답을 다시 밀어 넣어요. Agent는 그걸 계속 반복하는 것뿐이에요. 쪽지가 나오고, 들어가고, 또 나오고, 또 들어가고, 일이 끝날 때까지요. 친구는 한 번도 방을 나가지 않아요. 마법은 전부 투입구를 오가는 것 안에 있어요.
+@@ 78
+8. 풀어 보는 작은 예제: agent 하나, tool call 두 번
+@@ 79
+agent에게 준 과제: "<code>invoices.csv</code>에서 지난달 청구서 합계를 구해서 재무팀에 이메일로 보내 줘." 쓸 수 있는 tool: <code>run_python(code)</code>와 <code>send_email(to, subject, body)</code>.
+@@ 80
+눈여겨볼 점이 세 가지 있습니다. 모델은 머릿속으로 산술을 하지 않고 코드를 썼습니다. 올바른 본능입니다. tool은 모델이 못하는 일을 위해 있습니다. 두 번째 호출은 첫 번째 결과에 의존했으므로 loop가 순차적으로 돌아야 했습니다. 그리고 마지막 메시지는 의도한 일이 아니라 <em>관찰한</em> 일(tool이 "sent"라고 답했다는 것)을 보고합니다. 잘 만든 agent는 되돌릴 수 없는 행동을 하기 전에 물어보기도 합니다. 많은 앱이 <code>send_email</code>을 실행하기 전에 사람의 클릭을 요구합니다.
+@@ 81
+9. 신뢰성과 비용: latency, caching, guardrail, eval
+@@ 82
+<strong>Latency</strong>(지연 시간)는 두 부분으로 나뉩니다. 첫 token까지 걸리는 시간(prompt를 읽는 시간이 대부분입니다)과 그 뒤의 초당 token 수입니다(<a href="#d7">Day 7</a>). 50,000 token짜리 system prompt는 모든 요청을 느리고 비싸게 만듭니다. <strong>Prompt caching</strong>은 반복되는 부분을 해결합니다. 여러분이 재사용하는 prefix의 KV cache를 제공자가 저장해 두고, cache hit에는 일부 요금만 받습니다. Anthropic의 cached read는 일반 input의 약 10분의 1 가격이고 <a class="src" href="https://www.anthropic.com/news/prompt-caching" target="_blank" rel="noopener">Anthropic 2024</a>, OpenAI는 반복되는 prefix에 caching을 자동으로 적용해 절반 가격을 받습니다 <a class="src" href="https://openai.com/index/api-prompt-caching/" target="_blank" rel="noopener">OpenAI 2024</a>. 바뀌지 않는 부분(지시문, tool 정의, 참고 문서)을 앞에, 바뀌는 부분(사용자의 메시지)을 맨 뒤에 두세요. 그래야 prefix가 일치합니다.
+@@ 83
+<strong>비용</strong>은 들어가는 token과 나오는 token의 합이고, 모델마다 가격이 크게 다릅니다. 2026년 10월 기준 token 100만 개당 정가는 Claude Haiku 5.5 같은 작은 모델의 input 0.10 USD / output 0.50 USD부터 <a class="src" href="https://www.anthropic.com/news/claude-haiku-5-5" target="_blank" rel="noopener">Anthropic 2026</a>, 공개된 가장 큰 등급인 Claude Fable 5.1의 10 USD / 50 USD까지 걸쳐 있습니다 <a class="src" href="https://www.anthropic.com/claude-fable-and-mythos-5-1" target="_blank" rel="noopener">Anthropic 2026</a>. GPT-5.6의 세 가지 크기는 1/6, 2.5/15, 5/30입니다 <a class="src" href="https://openai.com/index/gpt-5-6/" target="_blank" rel="noopener">OpenAI 2026</a>. 100×의 차이입니다. 표준적인 대응은 routing입니다. 싼 모델이 분류하거나 초안을 쓰고, 비싼 모델이 어려운 10%를 맡습니다. reasoning 모델에는 숨은 승수가 붙습니다. thinking token이 output으로 과금되기 때문입니다. effort 수준은 과제마다 설정하세요.
+@@ 84
+<strong>Guardrail</strong>(가드레일)은 모델 바깥에서 하는 검사입니다. prompt injection과 주제를 벗어난 요청을 걸러 내는 입력 필터, 유출된 비밀이나 허용되지 않는 내용을 걸러 내는 출력 필터, structured output의 schema 검사, 그리고 agent가 사람 없이 호출해도 되는 tool의 허용 목록이 있습니다. NeMo Guardrails 같은 프레임워크는 prompt가 버텨 주기를 바라는 대신, 이런 검사를 모델을 둘러싼 규칙으로 표현합니다 <a class="src" href="https://arxiv.org/abs/2310.10501" target="_blank" rel="noopener">Rebedea 2023</a>. guardrail이 막으려는 공격은 <a href="#d13">Day 13</a>에서 다룹니다.
+@@ 85
+<strong>앱을 위한 eval</strong>은 대부분의 팀이 건너뛰고 나서 후회하는 일입니다. 기대 출력이 딸린 실제 입력을 50–200개 모으고, prompt를 바꿀 때마다 전부 돌려 보고, 점수를 unit test처럼 추적하세요 <a class="src" href="https://platform.openai.com/docs/guides/evals" target="_blank" rel="noopener">OpenAI docs 2026</a>. 가능한 곳은 exact match로, 안 되는 곳은 LLM judge로 채점하고, 일부 sample은 사람이 채점하세요. 이것이 없으면 prompt를 손볼 때마다 추측이 되고, 한 사례를 고친 그 추측이 다른 세 사례를 소리 없이 망가뜨립니다. <em>context engineering</em>에 관한 Anthropic의 글은 agent에 대해서도 같은 주장을 합니다. 설계하고 테스트할 단위는 prompt 문자열 하나가 아니라, 매 step에서 모델이 보는 context 전체라는 것입니다 <a class="src" href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents" target="_blank" rel="noopener">Anthropic 2025</a>.
+@@ 86
+Hybrid retrieval은 키워드 검색(BM25)과 벡터를 함께 씁니다. 오류 코드나 부품 번호 같은 정확한 식별자는 embedding이 잘되지 않기 때문입니다. ColBERT 같은 late-interaction 모델은 token마다 벡터를 하나씩 유지하고 값싼 max-sim으로 점수를 매깁니다. 비용과 품질 면에서 bi-encoder와 cross-encoder의 중간에 있습니다 <a class="src" href="https://arxiv.org/abs/2004.12832" target="_blank" rel="noopener">Khattab 2020</a>. agent 쪽에서는 METR의 측정이 참고할 만합니다. 모델이 50% 성공률로 끝내는 소프트웨어 과제의 길이가 2019년 이후 대략 7개월마다 두 배가 되어 왔다는 것입니다. 내년의 agent가 무엇을 할 수 있을지 가늠할 때 쓸모 있는 숫자입니다 <a class="src" href="https://arxiv.org/abs/2503.14499" target="_blank" rel="noopener">Kwa 2025</a>.
+@@ 87
+<strong>"RAG는 모델에게 새로운 사실을 가르친다."</strong> RAG는 가중치를 건드리지 않습니다. query가 들어오는 시점에 prompt에 텍스트를 붙여 넣을 뿐입니다. retriever를 떼어 내면 모델은 전에 알던 것만 정확히 그대로 압니다.
+@@ 88
+<strong>"모델이 tool을 실행한다."</strong> 모델은 JSON 요청을 씁니다. 함수는 여러분의 코드가 실행합니다. 모델에게 무엇을 허용할지도 여러분의 코드가 정한다는 뜻입니다.
+@@ 89
+<strong>"agent는 다른 종류의 모델이다."</strong> agent는 평범한 코드가 loop 안에서 호출하는 평범한 모델입니다. loop, tool, 종료 규칙이 곧 엔지니어링입니다.
+@@ 90
+<strong>"prompt는 길수록 항상 좋다."</strong> 관련 있는 내용을 넘어선 텍스트는 비용을 늘리고, latency를 늘리고, 정작 중요한 지시를 파묻을 수 있습니다.
+@@ 91
+<strong>"예시 세 개에서 됐으면 되는 것이다."</strong> 예시 세 개는 데모입니다. 제품은 eval set입니다.
+@@ 92
+Q1. RAG 시스템에서 retrieval로 가져온 텍스트는 결국 어디에 들어갈까요?
+@@ 93
+짧은 fine-tuning을 거쳐 모델의 가중치 안에
+@@ 94
+embedding 모델 안에
+@@ 95
+그 query 하나를 위해 모델에 보내는 prompt 안에
+@@ 96
+vector database의 답변 cache 안에
+@@ 97
+정답 3. RAG는 prompt 시점에 일어납니다. 앱이 검색한 뒤 상위 chunk를 context에 붙여 넣습니다. 아무것도 학습되지 않고, vector database는 답변이 아니라 chunk를 저장합니다.
+@@ 98
+Q2. cross-encoder reranker는 왜 벡터 검색의 상위 50개 결과에만 돌릴까요?
+@@ 99
+query와 passage를 함께 읽기 때문에 passage 벡터를 미리 계산해 둘 수 없고, passage 수백만 개에 쓰기에는 너무 느리다
+@@ 100
+점수를 50개까지만 출력할 수 있다
+@@ 101
+벡터 검색이 이미 완벽한 순서로 결과를 돌려준다
+@@ 102
+reranker는 영어 텍스트에서만 동작한다
+@@ 103
+정답 1. cross-encoder는 (query, passage) 쌍마다 처음부터 점수를 계산합니다. 정확하지만 후보 수에 비례해 시간이 듭니다. 벡터 검색이 빠른 이유는 passage 벡터를 한 번만 미리 계산해 두기 때문입니다.
+@@ 104
+Q3. function calling에서 모델 자신이 하는 일은 무엇일까요?
+@@ 105
+sandbox 안에서 함수를 실행한다
+@@ 106
+인터넷에 직접 질의한다
+@@ 107
+결과로 자신의 가중치를 update한다
+@@ 108
+구조화된 호출(이름과 인자)을 내놓고, 실행은 애플리케이션이 한다
+@@ 109
+정답 4. 모델은 정해진 형식으로 요청을 쓰기만 합니다. 앱이 실제 함수를 실행하고 결과를 새 메시지로 돌려줍니다.
+@@ 110
+Q4. 다음 중 RAG보다 long context가 유리한 상황은 무엇일까요?
+@@ 111
+매일 바뀌는 고객 지원 티켓 200만 건의 corpus
+@@ 112
+한 번 꼼꼼히 읽어야 하는 80페이지짜리 계약서 한 건
+@@ 113
+특정 출처 문단을 반드시 인용해야 하는 답변
+@@ 114
+시간당 10,000건의 값싼 query를 처리하는 챗봇
+@@ 115
+정답 2. 문서 하나를 한 번 꼼꼼히 읽는 경우라면 붙여 넣으세요. 거대하거나 계속 바뀌는 corpus, 엄격한 인용, 비용에 민감한 대량 처리는 모두 retrieval 쪽입니다.
+@@ 116
+Q5. 단순한 ReAct 방식 agent에서 step과 step 사이의 "기억"은 무엇일까요?
+@@ 117
+모델 안에 보관되는 hidden state 벡터
+@@ 118
+행동할 때마다 update되는 모델의 가중치
+@@ 119
+이전의 생각, 호출, 결과를 담은 대화 기록. 매 턴마다 context에 다시 넣어 보낸다
+@@ 120
+vector database
+@@ 121
+정답 3. 매 턴은 그때까지의 기록 전체를 넣은 새 모델 호출입니다. 호출 사이에 이어지는 hidden state는 없습니다. 장기 기억은 파일이나 데이터베이스로 따로 붙여야 합니다.
+@@ 122
+Q6. Prompt caching이 비용을 줄여 주는 이유는…
+@@ 123
+제공자가 반복되는 prompt prefix의 KV cache를 다시 계산하지 않고 재사용하기 때문이다
+@@ 124
+모델이 이전 답변을 외워 두기 때문이다
+@@ 125
+cache된 prompt는 더 작은 모델로 보내지기 때문이다
+@@ 126
+prompt를 BPE로 한 번 더 압축하기 때문이다
+@@ 127
+정답 1. 긴 prompt에서 비싼 부분은 모든 token의 key와 value를 계산하는 일입니다. caching은 바뀌지 않는 prefix에 대해 그 결과를 저장해 둡니다. 모델과 답변은 달라지지 않습니다.
+@@ 128
+prompt는 설명이 부족할 때 실패합니다. 과제, context, 예시, 형식, 그리고 확신이 없을 때 할 일을 알려 주세요.
+@@ 129
+Chain-of-thought는 token을 써서 정확도를 삽니다. reasoning 모델은 이를 스스로 하므로, 대신 effort를 설정하세요.
+@@ 130
+RAG = chunk → embed → retrieve → rerank → 인용을 요구하는 prompt. context를 바꿀 뿐, 가중치는 절대 바꾸지 않습니다.
+@@ 131
+Tool use는 모델이 JSON 양식을 채우는 일이고, 실행은 앱이 합니다. agent는 이것을 종료 규칙과 함께 loop로 돌리는 것입니다.
+@@ 132
+신뢰성은 모델 바깥에서 나옵니다. caching, routing, guardrail, 그리고 바꿀 때마다 돌리는 eval set입니다.
+@@ 133
+<a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</a> — Lewis et al., Facebook AI Research, NeurIPS 2020. RAG라는 용어와 end-to-end retriever + generator 설계의 출발점.
+@@ 134
+<a href="https://arxiv.org/abs/2210.03629" target="_blank" rel="noopener">ReAct: Synergizing Reasoning and Acting in Language Models</a> — Yao et al., Princeton / Google, ICLR 2023 (arXiv 2022). 모든 agent 프레임워크가 따라 하는 생각–행동–관찰 loop.
+@@ 135
+<a href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noopener">Chain-of-Thought Prompting Elicits Reasoning in Large Language Models</a> — Wei et al., Google, NeurIPS 2022. "풀이 과정을 보여 주기"가 왜 도움이 되는지, 그리고 왜 큰 모델에서만 그런지.
+@@ 136
+<a href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Language Models are Few-Shot Learners</a> — Brown et al., OpenAI, NeurIPS 2020. In-context learning: prompt 안의 예시가 애초에 통하는 이유.
+@@ 137
+<a href="https://arxiv.org/abs/2307.09702" target="_blank" rel="noopener">Efficient Guided Generation for Large Language Models</a> — Willard and Louf, 2023. finite-state machine을 이용한 constrained decoding. schema를 강제하는 출력의 기반.
+@@ 138
+<a href="https://arxiv.org/abs/2004.04906" target="_blank" rel="noopener">Dense Passage Retrieval for Open-Domain Question Answering</a> — Karpukhin et al., Facebook AI, EMNLP 2020. 질문 encoder와 passage encoder가 서로 맞아떨어지도록 학습하는 방법.
+@@ 139
+<a href="https://arxiv.org/abs/1603.09320" target="_blank" rel="noopener">Efficient and robust approximate nearest neighbor search using HNSW graphs</a> — Malkov and Yashunin, 2016. 대부분의 vector database 안에 들어 있는 index.
+@@ 140
+<a href="https://arxiv.org/abs/2307.03172" target="_blank" rel="noopener">Lost in the Middle: How Language Models Use Long Contexts</a> — Liu et al., Stanford, TACL 2024. U자 모양의 정확도 곡선. window가 커도 retrieval이 필요하다는 근거.
+@@ 141
+<a href="https://arxiv.org/abs/2407.16833" target="_blank" rel="noopener">Retrieval Augmented Generation or Long-Context LLMs? A Comprehensive Study and Hybrid Approach</a> — Li et al., Google DeepMind, 2024. 비용 대 정확도 비교와 간단한 router.
+@@ 142
+<a href="https://arxiv.org/abs/2309.15217" target="_blank" rel="noopener">RAGAS: Automated Evaluation of Retrieval Augmented Generation</a> — Es et al., 2023. label 없이 돌릴 수 있는 faithfulness와 relevance metric.
+@@ 143
+<a href="https://openai.com/index/function-calling-and-other-api-updates/" target="_blank" rel="noopener">Function calling and other API updates</a> — OpenAI, 2023년 6월. 업계 전체에서 tool use의 형태를 굳힌 발표.
+@@ 144
+<a href="https://www.anthropic.com/news/model-context-protocol" target="_blank" rel="noopener">Introducing the Model Context Protocol</a> — Anthropic, 2024년 11월. tool 표준이 왜 필요했는지를 짧고 쉽게 설명한 글.
+@@ 145
+<a href="https://www.anthropic.com/engineering/building-effective-agents" target="_blank" rel="noopener">Building effective agents</a> — Anthropic, 2024년 12월. workflow를 먼저 쓰고 agent는 필요한 곳에만 쓰라는 가장 명쾌한 주장.
+@@ 146
+<a href="https://arxiv.org/abs/2405.15793" target="_blank" rel="noopener">SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering</a> — Yang et al., Princeton, NeurIPS 2024. 모델만이 아니라 tool interface가 agent의 성공을 얼마나 좌우하는지 보여 줍니다.
+@@ 147
+<a href="https://arxiv.org/abs/2306.05685" target="_blank" rel="noopener">Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena</a> — Zheng et al., LMSYS, NeurIPS 2023. LLM 채점자가 무엇을 맞히고 무엇을 틀리는지. 믿고 쓰기 전에 읽어 보세요.
+@@ 148
+다음: Day 13 — LLM 평가, safety, 그리고 LLM이 틀리는 것들

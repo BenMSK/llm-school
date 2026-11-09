@@ -1,0 +1,406 @@
+@@ 1
+<span class="eyebrow">Week 2 · Day 10</span>
+@@ 2
+Fine-tuning and shrinking models
+@@ 3
+After today you can decide whether a task needs a better prompt, a retriever, or a fine-tune; explain why LoRA and QLoRA make fine-tuning cheap; and read a model name like <code>Q4_K_M</code>, GPTQ or AWQ and know what you are trading away.
+@@ 4
+About 90 min · Builds on Day 9
+@@ 5
+A pretrained model is a frozen block of expensive knowledge. Everything today is a trick for changing or shrinking that block without paying the pretraining bill again: train two thin matrices instead of the whole network (LoRA), store each weight in four bits instead of sixteen (quantization), or teach a small model to imitate a big one (distillation). The memory arithmetic is simple, and it predicts what fits on which GPU.
+@@ 6
+1. Prompt, retrieve, or fine-tune?
+@@ 7
+Most problems are solved by a better prompt, which changes nothing inside the model and can be undone in a second. <strong>Retrieval-augmented generation (RAG)</strong>, covered on <a href="#d12">Day 12</a>, looks up relevant documents at run time and pastes them into the prompt, so the model reads your facts instead of remembering them. <strong>Fine-tuning</strong> continues training on your own examples so the weights themselves change: the most powerful option and the easiest to get wrong, so it comes last.
+@@ 8
+One finding keeps coming up: fine-tuning is good at teaching <em>form</em> (a format, a tone, a skill) and surprisingly bad at teaching <em>facts</em>. Ovadia and colleagues compared fine-tuning with RAG for injecting new knowledge and found RAG consistently won, both for facts the model had seen in pretraining and for brand-new ones; the model struggled to learn new facts from fine-tuning unless it was shown many paraphrases of each. <a class="src" href="https://arxiv.org/abs/2312.05934" target="_blank" rel="noopener">Ovadia 2023</a>
+@@ 9
+You need…
+@@ 10
+Start with
+@@ 11
+Why
+@@ 12
+A specific tone, format or length
+@@ 13
+Prompt
+@@ 14
+A system prompt plus two examples usually does it. Fine-tune only when the prompt grows past a page and you call it millions of times.
+@@ 15
+Facts that change (prices, tickets, your documents)
+@@ 16
+Retrieve
+@@ 17
+Weights are frozen at training time; a retriever is updated by copying a file.
+@@ 18
+Facts the model never saw and that rarely change
+@@ 19
+Retrieve, then maybe fine-tune on top
+@@ 20
+RAG beat unsupervised fine-tuning for knowledge injection in controlled tests.
+@@ 21
+A new skill: strict JSON output, a house style, a domain dialect, a tool protocol
+@@ 22
+Fine-tune (LoRA)
+@@ 23
+Thousands of examples of the behaviour teach it more reliably than instructions do.
+@@ 24
+Lower latency or cost on a fixed task
+@@ 25
+Fine-tune a small model
+@@ 26
+A fine-tuned 3B model with a short prompt can replace a 70B model with a 2,000-token prompt.
+@@ 27
+To run on a laptop or phone
+@@ 28
+Quantize, distil, or pick a small model
+@@ 29
+Size, not skill, is the constraint; see sections 7 to 9.
+@@ 30
+2. Full fine-tuning and what it costs
+@@ 31
+<strong>Full fine-tuning</strong> means running the same gradient descent you met on <a href="#d3">Day 3</a> over every weight in the model, on your data. The compute per token is the same ≈6·N FLOPs as pretraining (<a href="#d6">Day 6</a>), but your dataset is thousands of times smaller, so compute is rarely the problem. Memory is.
+@@ 32
+Count the bytes per parameter with the standard mixed-precision Adam recipe. The forward and backward passes run in 16-bit floats: 2 bytes for the weight, 2 bytes for its gradient. The optimizer keeps an fp32 master copy of the weight (4 bytes) so that tiny updates are not rounded away, plus Adam's two running statistics, the momentum and the variance (4 + 4 bytes). <a class="src" href="https://arxiv.org/abs/1710.03740" target="_blank" rel="noopener">Micikevicius 2017</a> <a class="src" href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Kingma 2014</a>
+@@ 33
+training memory ≈ (2 + 2 + 4 + 4 + 4) bytes × N = 16 bytes × N, plus activations
+@@ 34
+That 16-bytes-per-parameter figure is the one the ZeRO paper used to motivate sharding optimizer state across GPUs. <a class="src" href="https://arxiv.org/abs/1910.02054" target="_blank" rel="noopener">Rajbhandari 2019</a> Worked example: a 7B model needs 7 × 10⁹ × 16 bytes ≈ 112 GB before a single activation is stored. That does not fit on one 80 GB GPU. Activations add more: Hugging Face's memory guide estimates roughly 85 GB to train a 4B model at batch size 16 in mixed precision. <a class="src" href="https://huggingface.co/docs/transformers/model_memory_anatomy" target="_blank" rel="noopener">Hugging Face docs</a> A 70B model needs about 1.1 TB of weights, gradients and optimizer state alone, so full fine-tuning at that scale means a multi-GPU cluster with sharded optimizers, exactly the machinery used for pretraining.
+@@ 35
+Notice where the bytes go: 12 of the 16 exist only because we are <em>training</em> those weights. Train fewer weights and that cost vanishes for the frozen ones. That is the whole idea behind parameter-efficient fine-tuning.
+@@ 36
+3. LoRA: train a thin detour, not the whole road
+@@ 37
+Fine-tuning changes a weight matrix W into W + ΔW. The LoRA authors asked whether ΔW really needs as many degrees of freedom as W. Their bet, confirmed empirically, was that the useful change has a low <strong>rank</strong>, meaning it can be written as the product of two thin matrices. So <strong>LoRA (Low-Rank Adaptation)</strong> freezes W and learns only the detour. <a class="src" href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">Hu 2021</a>
+@@ 38
+h = W·x + (α/r)·B·A·x, with B of shape d×r and A of shape r×d, r ≪ d
+@@ 39
+A d×d matrix has d² weights; the pair B, A has only 2·d·r. For d = 4096 and r = 8 that is 65,536 trainable numbers in place of 16.8 million, about 0.4%. Four details matter in practice:
+@@ 40
+<strong>Initialization.</strong> A starts random and B starts at zero, so B·A = 0 and the model begins exactly as the pretrained one. Training can only move it away gradually.
+@@ 41
+<strong>Rank r and alpha α.</strong> r sets the capacity of the detour; the update is scaled by α/r, so α acts like a learning-rate knob for the adapter. The paper found a rank of 1 to 8 enough when adapting the attention query and value matrices; common 2026 defaults are r = 8 to 64 with α = 2r. <a class="src" href="https://huggingface.co/docs/peft/main/en/conceptual_guides/lora" target="_blank" rel="noopener">Hugging Face docs</a>
+@@ 42
+<strong>Which matrices.</strong> Under a fixed budget the paper did best adapting W<sub>q</sub> and W<sub>v</sub> together. Most recipes today attach LoRA to every linear layer, attention and MLP alike, because the extra parameters are still cheap.
+@@ 43
+<strong>Merging.</strong> After training, compute W′ = W + (α/r)·B·A once and save it: inference costs exactly what the base model costs. Or keep the adapter separate (a few tens of megabytes) and serve many adapters on one base model, swapping per customer.
+@@ 44
+Now the 7B arithmetic, using Mistral 7B's published shapes: 32 layers, model width 4,096, MLP width 14,336, and 8 key/value heads so the k and v projections are 4,096×1,024. <a class="src" href="https://arxiv.org/abs/2310.06825" target="_blank" rel="noopener">Jiang 2023</a> With r = 16 on all seven linear matrices per layer (q, k, v, o, gate, up, down), one layer holds 16 × [(4096+4096)·2 + (4096+1024)·2 + (4096+14336)·3] = 1,310,720 adapter weights; times 32 layers is about 41.9 million, roughly 0.6% of the 7.2 billion base weights. With r = 8 on q and v only, the classic paper setting, it is 3.4 million, about 0.05%. The optimizer state for 42M parameters is under 1 GB; the frozen base still sits in memory at 14 GB in bf16, but carries no gradients or Adam moments. For GPT-3 175B the paper reported 10,000× fewer trainable parameters and about 3× less GPU memory, at equal or better quality. <a class="src" href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">Hu 2021</a>
+@@ 45
+Try it: drag the rank slider and watch the trainable count and the percentage of full fine-tuning.
+@@ 46
+The big square is the frozen W. The two thin strips are the adapter. Their area, not W's, is what you train, and it grows linearly with the rank while W's cost stays fixed.
+@@ 47
+Full fine-tuning rewrites the textbook. LoRA leaves the book untouched and clips a thin stack of sticky notes onto the pages that matter; a reader sees book plus notes, and the notes can be peeled off and swapped for another set. Quantization, later today, is printing the same book in a smaller font: every sentence is still there, some fine detail is lost, and it fits in your pocket.
+@@ 48
+One honest caveat. Biderman and colleagues compared LoRA with full fine-tuning on large code and math datasets and found that at typical ranks LoRA learns less, but also forgets less of the base model's other abilities; full fine-tuning's weight changes had ranks 10 to 100× higher than common LoRA settings. <a class="src" href="https://arxiv.org/abs/2405.09673" target="_blank" rel="noopener">Biderman 2024</a> For most product fine-tunes that trade is exactly what you want. See the <a href="#p-lora">LoRA paper review</a> for the experiments.
+@@ 49
+4. QLoRA: a 65B fine-tune on one GPU
+@@ 50
+LoRA removes the optimizer bytes but the frozen base still costs 2 bytes per weight: 130 GB for a 65B model, before activations. <strong>QLoRA</strong> stores that frozen base in 4 bits and trains bf16 LoRA adapters on top of it, backpropagating through the quantized weights (they are dequantized on the fly for each matrix multiply). The result: fine-tuning a 65B model dropped from more than 780 GB of GPU memory to under 48 GB, and the authors' Guanaco models reached 99.3% of ChatGPT's score on the Vicuna benchmark, as judged by GPT-4, after about 24 hours on a single GPU. <a class="src" href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener">Dettmers 2023</a> Three inventions make it work:
+@@ 51
+<strong>NF4 (4-bit NormalFloat).</strong> Trained weights are roughly bell-shaped around zero. Instead of 16 evenly spaced levels, NF4 places its 16 levels at the quantiles of a normal distribution, so each level is used about equally often and the rounding error is smaller for the same 4 bits. Weights are quantized in blocks of 64, each block with its own scale.
+@@ 52
+<strong>Double quantization.</strong> Those per-block scales are themselves 32-bit numbers, and one per 64 weights adds half a bit per weight. Quantizing the scales to 8 bits (in blocks of 256) saves about 0.37 bits per parameter, around 3 GB on a 65B model.
+@@ 53
+<strong>Paged optimizers.</strong> Memory spikes, for example from one long sequence, used to crash runs. QLoRA uses NVIDIA unified memory so optimizer states are paged out to CPU RAM when the GPU fills and paged back when needed.
+@@ 54
+At hobby scale, a 7B base in NF4 is about 3.5 to 4 GB; with adapters and activations at a modest sequence length the run fits a 16 GB consumer card or a free Colab GPU. The implementation lives in the <code>bitsandbytes</code> library, which also ships 8-bit optimizers and LLM.int8() inference. <a class="src" href="https://huggingface.co/docs/bitsandbytes/index" target="_blank" rel="noopener">Hugging Face docs</a> The <a href="#p-qlora">QLoRA paper review</a> walks through the numbers.
+@@ 55
+5. Adapters, prefix tuning, prompt tuning
+@@ 56
+LoRA was not the first parameter-efficient method, and knowing its cousins explains why it won.
+@@ 57
+Method
+@@ 58
+What is trained
+@@ 59
+Trainable share
+@@ 60
+Catch
+@@ 61
+Adapters <a class="src" href="https://arxiv.org/abs/1902.00751" target="_blank" rel="noopener">Houlsby 2019</a>
+@@ 62
+Small bottleneck layers inserted after attention and MLP
+@@ 63
+≈3.6% per task, within 0.4 points of full fine-tuning on GLUE
+@@ 64
+Extra layers add inference latency; cannot be merged away.
+@@ 65
+Prefix tuning <a class="src" href="https://arxiv.org/abs/2101.00190" target="_blank" rel="noopener">Li 2021</a>
+@@ 66
+Learned vectors prepended to the keys and values of every layer
+@@ 67
+Eats context length; harder to optimize.
+@@ 68
+Prompt tuning <a class="src" href="https://arxiv.org/abs/2104.08691" target="_blank" rel="noopener">Lester 2021</a>
+@@ 69
+A few learned "soft tokens" at the input only
+@@ 70
+Tiny
+@@ 71
+Only matches full fine-tuning once models reach billions of parameters.
+@@ 72
+LoRA <a class="src" href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">Hu 2021</a>
+@@ 73
+Low-rank detour on chosen weight matrices
+@@ 74
+0.01 to 1%
+@@ 75
+Merges into W: zero latency; works on any linear layer.
+@@ 76
+Soft prompts are worth remembering for one reason: they show that a frozen model already contains the skill, and training only finds an input that unlocks it, few-shot prompting (<a href="#d8">Day 8</a>) with gradient descent choosing the examples.
+@@ 77
+6. Catastrophic forgetting
+@@ 78
+<strong>Catastrophic forgetting</strong> is when training on new data overwrites what the network knew before. The term comes from a 1989 study of small networks and was treated as a curiosity for decades. <a class="src" href="https://en.wikipedia.org/wiki/Catastrophic_interference" target="_blank" rel="noopener">Wikipedia</a> It is not a curiosity for LLMs: Luo and colleagues fine-tuned 1B to 7B models in sequence on new tasks and saw general abilities, reasoning and reading comprehension decay, with the effect growing with model size in that range. <a class="src" href="https://arxiv.org/abs/2308.08747" target="_blank" rel="noopener">Luo 2023</a>
+@@ 79
+The reason is mechanical: gradient descent only cares about your loss. If your 5,000 support transcripts never contain Python, nothing protects the weights that write Python, and the updates drift them. Defences, cheapest first: fewer steps at a lower learning rate; a small adapter (LoRA forgets less); a slice of general instruction data mixed back in so the loss still rewards old skills; and a general benchmark run before and after, so you see the damage before users do (<a href="#d13">Day 13</a> covers evaluation).
+@@ 80
+Imagine a friend who has read every book in the library. You want them to answer phone calls for your lemonade stand in your exact style. You could make them re-read everything with your style in mind (full fine-tuning: slow, and it needs a giant desk). Or you could hand them a short cheat sheet (LoRA: quick, tiny, and each stand can get its own). If they practise only lemonade calls for a month they may start forgetting their maths; that is catastrophic forgetting, and the fix is to keep a few maths problems in the practice pile. And if the friend has to fit in a small car, you print their notes in a smaller font (quantization): still readable, a little blurrier.
+@@ 81
+7. Quantization: fewer bits per weight
+@@ 82
+Every weight is a number stored in some format. The format decides the file size, and because decoding is limited by how fast weights stream from memory (<a href="#d7">Day 7</a>), it also decides the speed.
+@@ 83
+Format
+@@ 84
+Bits (sign / exponent / fraction)
+@@ 85
+Bytes per weight
+@@ 86
+7B model
+@@ 87
+Notes
+@@ 88
+fp32
+@@ 89
+28 GB
+@@ 90
+Training master copy.
+@@ 91
+fp16
+@@ 92
+14 GB
+@@ 93
+Precise but narrow range; overflows above 65,504.
+@@ 94
+bf16
+@@ 95
+Same range as fp32, less precision; the default for LLM training and inference. <a class="src" href="https://cloud.google.com/blog/products/ai-machine-learning/bfloat16-the-secret-to-high-performance-on-cloud-tpus" target="_blank" rel="noopener">Google 2019</a>
+@@ 96
+int8
+@@ 97
+7 GB
+@@ 98
+256 levels; needs a scale per tensor or per group.
+@@ 99
+int4 / NF4
+@@ 100
+0.5 (plus scales)
+@@ 101
+≈3.5 to 4 GB
+@@ 102
+16 levels; the sweet spot for local inference.
+@@ 103
+Integer quantization is rounding with a ruler. Take a group of weights, find the largest magnitude m, set a scale s = m / 7 (for symmetric 4-bit, levels −8 to 7), store each weight as the integer round(w / s), and reconstruct it later as q·s. The error is at most s/2 per weight. Where the ruler is shared decides the damage. <strong>Per-tensor scaling</strong> uses one s for a whole matrix, so a single outlier weight of 50 among thousands near 0.01 stretches the ruler and rounds almost everything to zero. <strong>Per-group scaling</strong> gives every 32 to 128 consecutive weights their own scale: the outlier only ruins its own group, at the cost of storing more scales. That overhead is why a "4-bit" GGUF file like <code>Q4_K_M</code> actually spends about 4.9 bits per weight. <a class="src" href="https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md" target="_blank" rel="noopener">llama.cpp docs</a> Outliers are real: LLM.int8() found that models beyond a few billion parameters develop a few feature dimensions with huge magnitudes; keeping just those in 16-bit while 99.9% of the multiply runs in int8 preserved full quality at 175B. <a class="src" href="https://arxiv.org/abs/2208.07339" target="_blank" rel="noopener">Dettmers 2022</a>
+@@ 104
+Try it: the widget below quantizes a row of fp16 weights onto an int4 grid. Watch the rounding error per weight and the memory saved.
+@@ 105
+The grid has only 16 rungs. Weights that fall between rungs get pushed to the nearest one; the bigger the group's largest value, the coarser the rungs for everyone in the group.
+@@ 106
+Post-training methods try to be smarter than plain rounding, using a few hundred calibration examples and no retraining:
+@@ 107
+<strong>GPTQ</strong> quantizes one column at a time and uses approximate second-order information to nudge the remaining weights to compensate for each rounding error. It quantized 175B-parameter models in about four GPU-hours. On OPT-175B, WikiText perplexity went from 8.34 in fp16 to 8.37 at 4-bit and 8.68 at 3-bit, where naive rounding gave 10.54 and about 7,300 respectively. <a class="src" href="https://arxiv.org/abs/2210.17323" target="_blank" rel="noopener">Frantar 2022</a>
+@@ 108
+<strong>AWQ</strong> (activation-aware weight quantization) observes that about 1% of weight channels, the ones that multiply large activations, matter far more than the rest. Instead of keeping them in higher precision, it scales those channels up before rounding, which provably lowers their error, and it ships with a 4-bit kernel more than 3× faster than fp16 Hugging Face inference on desktop and mobile GPUs. <a class="src" href="https://arxiv.org/abs/2306.00978" target="_blank" rel="noopener">Lin 2023</a>
+@@ 109
+<strong>GGUF and llama.cpp</strong> are the format and runtime most people use on laptops. GGUF is a single, memory-mappable file carrying weights, tokenizer and hyperparameters as typed metadata; <a class="src" href="https://github.com/ggml-org/ggml/blob/master/docs/gguf.md" target="_blank" rel="noopener">ggml docs</a> llama.cpp runs it on CPUs and on Apple, NVIDIA, AMD and Intel GPUs with quantization from 1.5 to 8 bits. <a class="src" href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener">llama.cpp</a> The names encode the recipe: <code>Q4_K_M</code> is a 4-bit "k-quant" that keeps the most sensitive tensors at somewhat higher precision; <code>Q8_0</code> is plain 8-bit with per-block scales.
+@@ 110
+Real numbers, from the llama.cpp k-quants benchmark on the original LLaMA 7B and 13B (perplexity on WikiText; lower is better): <a class="src" href="https://github.com/ggml-org/llama.cpp/pull/1684" target="_blank" rel="noopener">llama.cpp 2023</a>
+@@ 111
+Quant
+@@ 112
+7B size
+@@ 113
+7B perplexity
+@@ 114
+13B size
+@@ 115
+13B perplexity
+@@ 116
+13.0 GB
+@@ 117
+25.0 GB
+@@ 118
+5.15 GB
+@@ 119
+9.95 GB
+@@ 120
+4.45 GB
+@@ 121
+8.60 GB
+@@ 122
+3.80 GB
+@@ 123
+7.32 GB
+@@ 124
+3.06 GB
+@@ 125
+5.88 GB
+@@ 126
+2.67 GB
+@@ 127
+5.13 GB
+@@ 128
+Read it twice. First, 6-bit and 5-bit are essentially free, 4-bit costs about 1% in perplexity, 3-bit about 4%, and 2-bit about 15%. Second, the 13B model at Q4_K_M (7.3 GB, perplexity 5.30) beats the 7B model in fp16 (13 GB, perplexity 5.91) at half the memory: for a fixed budget, a bigger model quantized harder usually wins, down to about 4 bits. Downstream tasks agree: Llama-2-7B scored 54.3 on the Open LLM Leaderboard average in fp16 and about 53.3 in 4-bit, with a smaller gap for 13B. <a class="src" href="https://huggingface.co/blog/overview-quantization-transformers" target="_blank" rel="noopener">Hugging Face 2023</a> Small models and reasoning-heavy outputs suffer most, so always test on your own task.
+@@ 129
+8. Knowledge distillation: a small model imitates a big one
+@@ 130
+<strong>Knowledge distillation</strong> trains a small <em>student</em> to match a big <em>teacher</em>. The classic version, from Hinton, Vinyals and Dean, trains the student on the teacher's full output distribution (the <strong>soft labels</strong>) rather than on the single correct answer. <a class="src" href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener">Hinton 2015</a> The soft labels carry far more information per example: a hard label says "the next token is <code>cat</code>"; the teacher's distribution says "<code>cat</code> 60%, <code>kitten</code> 25%, <code>dog</code> 3%, <code>car</code> 0.01%", which also teaches the student which mistakes are near-misses. DistilBERT applied this to BERT and kept 97% of its language-understanding score in a model 40% smaller and 60% faster. <a class="src" href="https://arxiv.org/abs/1910.01108" target="_blank" rel="noopener">Sanh 2019</a>
+@@ 131
+Distillation is now how most good small models are made:
+@@ 132
+Gemma 2's 2B and 9B models were trained with knowledge distillation instead of plain next-token prediction, and every Gemma 3 model, from 1B to 27B, is trained with distillation. <a class="src" href="https://arxiv.org/abs/2408.00118" target="_blank" rel="noopener">Gemma Team 2024</a> <a class="src" href="https://arxiv.org/abs/2503.19786" target="_blank" rel="noopener">Gemma Team 2025</a>
+@@ 133
+Llama 3.2's 1B and 3B models were created by structured pruning of Llama 3.1 8B, then recovered by distillation using logits from the 8B and 70B models as token-level targets during pretraining. <a class="src" href="https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/" target="_blank" rel="noopener">Meta 2024</a>
+@@ 134
+DeepSeek-R1's distilled models (Qwen 1.5B to 32B, Llama 8B and 70B) use the other flavour, sometimes called sequence-level or data distillation: the student is simply fine-tuned on about 800k reasoning traces written by the 671B teacher, with no access to its logits. <a class="src" href="https://github.com/deepseek-ai/DeepSeek-R1" target="_blank" rel="noopener">DeepSeek 2025</a> It is the same trick as synthetic-data SFT, and why a 7B model can suddenly "think" like a model a hundred times bigger on math problems. The <a href="#p-r1">DeepSeek-R1 review</a> has the numbers.
+@@ 135
+Both flavours ship in Hugging Face TRL: <code>DistillationTrainer</code> and the generalized <code>GKDTrainer</code> for logit matching, and plain <code>SFTTrainer</code> on teacher-generated text. <a class="src" href="https://huggingface.co/docs/trl/index" target="_blank" rel="noopener">Hugging Face docs</a>
+@@ 136
+9. Pruning and sparsity, briefly
+@@ 137
+<strong>Pruning</strong> deletes weights. <strong>Unstructured</strong> pruning zeroes individual weights: SparseGPT pruned OPT-175B to 50 to 60% zeros in one shot, with no retraining and a negligible perplexity increase, <a class="src" href="https://arxiv.org/abs/2301.00774" target="_blank" rel="noopener">Frantar 2023</a> and Wanda gets close with an even simpler score, weight magnitude times the typical activation it meets. <a class="src" href="https://arxiv.org/abs/2306.11695" target="_blank" rel="noopener">Sun 2023</a> The catch is hardware: scattered zeros do not make a GPU matrix multiply faster. <strong>Semi-structured 2:4 sparsity</strong>, exactly two zeros in every block of four, is the pattern NVIDIA tensor cores can skip, with a theoretical 2× throughput. <a class="src" href="https://developer.nvidia.com/blog/accelerating-inference-with-sparsity-using-ampere-and-tensorrt/" target="_blank" rel="noopener">NVIDIA 2021</a> <strong>Structured</strong> pruning removes whole heads, layers or width, which helps on any hardware but hurts more, so it is followed by distillation, as in Llama 3.2 1B and 3B and NVIDIA's Nemotron-H 47B (pruned and distilled from the 56B). <a class="src" href="https://arxiv.org/abs/2504.03624" target="_blank" rel="noopener">NVIDIA 2025</a>
+@@ 138
+10. How to fine-tune a small model today
+@@ 139
+As of October 2026 the standard open-source stack is Hugging Face <code>transformers</code> for the model, <code>peft</code> for LoRA and QLoRA, <code>trl</code> for the training loops (SFT, DPO, GRPO), and optionally Unsloth, which patches the same stack with hand-written kernels and advertises about 2× faster training with 70% less VRAM, plus free Colab notebooks. <a class="src" href="https://huggingface.co/docs/peft/index" target="_blank" rel="noopener">Hugging Face docs</a> <a class="src" href="https://github.com/unslothai/unsloth" target="_blank" rel="noopener">Unsloth</a> A complete LoRA run on a chat dataset:
+@@ 140
+The trainer applies the chat template, computes the loss on the assistant's reply rather than the prompt, and uses a higher learning rate (≈1e-4) than full fine-tuning because only new parameters are learned. <a class="src" href="https://huggingface.co/docs/trl/sft_trainer" target="_blank" rel="noopener">Hugging Face docs</a> The parts the code does not show are the parts that decide success:
+@@ 141
+<strong>Data.</strong> 500 to 5,000 clean, consistent examples of exactly the behaviour you want. One bad template or a mixed tone costs more than any hyperparameter.
+@@ 142
+<strong>Base model.</strong> An instruction-tuned small model (0.5B to 8B) that already does most of the job; fine-tuning is for the last stretch.
+@@ 143
+<strong>Evaluation</strong> before and after, on a held-out slice of your task and on a general benchmark, to catch forgetting.
+@@ 144
+<strong>Shipping.</strong> Merge the adapter (<code>merge_and_unload()</code>) and quantize to GGUF for local use, or serve the adapter next to the base model with a multi-LoRA server.
+@@ 145
+Why would the fine-tuning update be low-rank at all? The LoRA paper builds on earlier work showing that pretrained models have a low "intrinsic dimension": training restricted to a random low-dimensional subspace still reaches most of full fine-tuning's accuracy, so the task-specific change lives in a small subspace of the weights. LoRA picks that subspace per matrix and lets gradient descent choose its basis. <a class="src" href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">Hu 2021</a> Two refinements in 2026 model cards: rank-stabilized LoRA scales by α/√r instead of α/r so that large ranks keep learning, and LoftQ initializes the adapter to cancel the quantization error of a QLoRA base. <a class="src" href="https://huggingface.co/docs/peft/main/en/conceptual_guides/lora" target="_blank" rel="noopener">Hugging Face docs</a>
+@@ 146
+<strong>"Fine-tune the model on our documents so it knows them."</strong> Fine-tuning teaches style and skills far better than facts, and facts change. Retrieve the documents at run time; fine-tune only to teach the model how to use them.
+@@ 147
+<strong>"4-bit is exactly a quarter of the size."</strong> Scales and the few tensors kept in higher precision push real 4-bit files to about 4.5 to 5 bits per weight; a 7B model lands near 4 GB, not 3.5.
+@@ 148
+<strong>"LoRA is always as good as full fine-tuning."</strong> On large, hard datasets such as code and math, LoRA at low rank learns less; it wins on cost and on preserving base abilities, not on peak accuracy.
+@@ 149
+<strong>"Quantized models are slower because of the extra decoding step."</strong> Decoding is memory-bound, so streaming fewer bytes per weight makes it faster; dequantization is cheap by comparison. Only heavily batched prefill can lose.
+@@ 150
+<strong>"More epochs will fix it."</strong> Past one to three epochs on a small set, the model memorizes your examples and forgets more of everything else.
+@@ 151
+Q1. A 7B model is fine-tuned with Adam in mixed precision. Before activations, how much GPU memory do the weights, gradients and optimizer state need, and why?
+@@ 152
+About 14 GB: 2 bytes per weight.
+@@ 153
+About 112 GB: 2 (weight) + 2 (gradient) + 4 (fp32 master copy) + 8 (two Adam moments) = 16 bytes per parameter.
+@@ 154
+About 28 GB: everything is kept in fp32.
+@@ 155
+About 56 GB: 8 bytes per parameter for Adam only.
+@@ 156
+Answer 2. The weights alone are 14 GB, but training also stores a gradient, an fp32 copy and two Adam statistics for every parameter, 16 bytes in total. Option 1 is inference memory, not training memory.
+@@ 157
+Q2. LoRA with rank r is attached to a d×d weight matrix. How many parameters are trained for that matrix?
+@@ 158
+Answer 4. B is d×r and A is r×d, so d·r + r·d. With d = 4096 and r = 8 that is 65,536 trainable numbers against 16.8 million in W, which stays frozen.
+@@ 159
+Q3. Which parts of a QLoRA run are stored in 4-bit?
+@@ 160
+Only the frozen base-model weights; the LoRA adapters, their gradients and optimizer states stay in 16- or 32-bit.
+@@ 161
+Everything, including the adapters and gradients.
+@@ 162
+Only the activations.
+@@ 163
+Only the optimizer states.
+@@ 164
+Answer 1. The 4-bit NF4 base is dequantized on the fly for each matrix multiply; gradients flow through it into bf16 adapters, which are trained normally. Training the adapters in 4-bit would make the updates too coarse to learn.
+@@ 165
+Q4. Why does per-group scaling (one scale per 32 to 128 weights) beat per-tensor scaling (one scale per matrix)?
+@@ 166
+It uses fewer bits in total.
+@@ 167
+It makes matrix multiplication faster.
+@@ 168
+A single outlier weight only coarsens the grid for its own small group instead of for the whole matrix.
+@@ 169
+It removes the need for calibration data.
+@@ 170
+Answer 3. The scale is set by the largest magnitude in the group; sharing it across a whole matrix lets one outlier crush everyone else to zero. Per-group scaling costs slightly more bits (option 1 is backwards), which is why Q4_K_M is about 4.9 bits per weight.
+@@ 171
+Q5. In classic knowledge distillation the student is trained on the teacher's soft labels. What extra information do soft labels carry that hard labels do not?
+@@ 172
+The teacher's weights.
+@@ 173
+How probable the other candidate tokens were, so the student learns which wrong answers are near-misses.
+@@ 174
+The position of the token in the document.
+@@ 175
+Nothing; they are just a faster storage format.
+@@ 176
+Answer 2. A hard label is one token; a soft label is the whole distribution, so each example teaches the shape of the teacher's beliefs. DeepSeek-R1's distilled models instead train on the teacher's generated text, which is the sequence-level variant.
+@@ 177
+Q6. You fine-tune a 3B instruction model on 4,000 support transcripts and it stops writing working Python. The cheapest fixes are:
+@@ 178
+Train for ten more epochs so it learns the transcripts better.
+@@ 179
+Switch from LoRA to full fine-tuning.
+@@ 180
+Double the learning rate.
+@@ 181
+Fewer steps at a lower learning rate, a small LoRA, and a slice of general data mixed back in, measured with a general benchmark before and after.
+@@ 182
+Answer 4. This is catastrophic forgetting; options 1 to 3 all move the weights further from the base model and make it worse. LoRA forgets less than full fine-tuning, and replaying general data keeps the loss rewarding old skills.
+@@ 183
+Prompt first, retrieve for facts, fine-tune for skills and form. Fine-tuning is a poor way to add knowledge.
+@@ 184
+Full fine-tuning costs about 16 bytes per parameter (weights, gradients, fp32 copy, two Adam moments): 112 GB for a 7B model before activations.
+@@ 185
+LoRA freezes W and trains a thin detour B·A; with rank 16 on every linear layer of a 7B model that is about 42M trainable parameters, under 1%. Merge it back for zero inference overhead.
+@@ 186
+QLoRA keeps the frozen base in NF4 with double quantization and paged optimizers, bringing a 65B fine-tune under 48 GB and a 7B fine-tune onto a free Colab GPU.
+@@ 187
+For inference, 8-bit is lossless, 4 to 6 bits nearly so, and a bigger model quantized to 4 bits usually beats a smaller one in fp16 at the same memory. Distillation, pruning and quantization combine to make the small models you actually run.
+@@ 188
+<a href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">LoRA: Low-Rank Adaptation of Large Language Models</a> — Hu, Shen, Wallis, Allen-Zhu, Li, Wang, Wang, Chen (Microsoft), ICLR 2022 (arXiv 2021). The method behind almost every fine-tune you will run; Section 7 on which matrices and ranks to adapt is the practical core.
+@@ 189
+<a href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener">QLoRA: Efficient Finetuning of Quantized LLMs</a> — Dettmers, Pagnoni, Holtzman, Zettlemoyer, NeurIPS 2023. NF4, double quantization and paged optimizers; Section 3 is a short, readable account of all three.
+@@ 190
+<a href="https://arxiv.org/abs/1902.00751" target="_blank" rel="noopener">Parameter-Efficient Transfer Learning for NLP</a> — Houlsby et al. (Google), ICML 2019. The adapter paper: the first demonstration that training 3.6% of the weights can match full fine-tuning.
+@@ 191
+<a href="https://arxiv.org/abs/2101.00190" target="_blank" rel="noopener">Prefix-Tuning: Optimizing Continuous Prompts for Generation</a> — Li and Liang (Stanford), ACL 2021. Learned prefixes at every layer with 0.1% of the parameters; the ancestor of soft prompting.
+@@ 192
+<a href="https://arxiv.org/abs/2104.08691" target="_blank" rel="noopener">The Power of Scale for Parameter-Efficient Prompt Tuning</a> — Lester, Al-Rfou, Constant (Google), EMNLP 2021. Shows soft prompts catch up with full fine-tuning only at billions of parameters; a clean example of a scale-dependent result.
+@@ 193
+<a href="https://arxiv.org/abs/1910.02054" target="_blank" rel="noopener">ZeRO: Memory Optimizations Toward Training Trillion Parameter Models</a> — Rajbhandari, Rasley, Ruwase, He (Microsoft), SC 2020 (arXiv 2019). Section 3 contains the 16-bytes-per-parameter accounting used throughout this lesson.
+@@ 194
+<a href="https://arxiv.org/abs/2208.07339" target="_blank" rel="noopener">LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale</a> — Dettmers, Lewis, Belkada, Zettlemoyer, NeurIPS 2022. Where the outlier-feature problem was discovered; explains why naive quantization breaks above 6B parameters.
+@@ 195
+<a href="https://arxiv.org/abs/2210.17323" target="_blank" rel="noopener">GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers</a> — Frantar, Ashkboos, Hoefler, Alistarh, ICLR 2023. The one-shot 3- and 4-bit method with the perplexity tables quoted above.
+@@ 196
+<a href="https://arxiv.org/abs/2306.00978" target="_blank" rel="noopener">AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration</a> — Lin et al. (MIT), MLSys 2024 best paper. The 1%-salient-channels observation and the scaling trick that protects them without mixed precision.
+@@ 197
+<a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener">llama.cpp</a> — ggml-org, GitHub. The runtime behind local inference; read the quantize tool's README for what each Q-name means and what it costs.
+@@ 198
+<a href="https://huggingface.co/docs/peft/index" target="_blank" rel="noopener">PEFT documentation</a> — Hugging Face. The LoRA conceptual guide and LoraConfig reference; the place to check rank, alpha, target modules and merging options.
+@@ 199
+<a href="https://huggingface.co/docs/trl/sft_trainer" target="_blank" rel="noopener">TRL: SFT Trainer</a> — Hugging Face. Dataset formats, chat templates, completion-only loss and the PEFT integration used in today's code example.
+@@ 200
+<a href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener">Distilling the Knowledge in a Neural Network</a> — Hinton, Vinyals, Dean (Google), 2015. Nine pages that define soft labels, temperature and "dark knowledge".
+@@ 201
+<a href="https://arxiv.org/abs/1910.01108" target="_blank" rel="noopener">DistilBERT, a distilled version of BERT</a> — Sanh, Debut, Chaumond, Wolf (Hugging Face), 2019. The first widely used distilled language model; a short, concrete recipe.
+@@ 202
+<a href="https://arxiv.org/abs/2405.09673" target="_blank" rel="noopener">LoRA Learns Less and Forgets Less</a> — Biderman et al. (Databricks Mosaic), TMLR 2024. The most careful public comparison of LoRA and full fine-tuning; read it before promising a client that LoRA is "just as good".
+@@ 203
+Next: Day 11 — Architectures beyond vanilla: MoE, long context, state-space models, multimodal

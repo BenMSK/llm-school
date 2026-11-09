@@ -1,0 +1,140 @@
+@@ rag
+"LoRA paper, §4"
+==
+"LoRA 논문, §4"
+@@ rag
+"LoRA paper, §7"
+==
+"LoRA 논문, §7"
+@@ rag
+"QLoRA paper, abstract"
+==
+"QLoRA 논문, 초록"
+@@ rag
+"Course Day 7"
+==
+"이 코스 Day 7"
+@@ rag
+"Course Day 2"
+==
+"이 코스 Day 2"
+@@ rag
+"Course Day 11"
+==
+"이 코스 Day 11"
+@@ rag
+"LoRA freezes the pretrained weights and injects trainable rank-decomposition matrices into each layer of the Transformer."
+==
+"LoRA는 pretraining된 가중치를 고정하고, 학습 가능한 rank decomposition 행렬을 Transformer의 각 layer에 주입합니다."
+@@ rag
+"On GPT-3 175B, LoRA reduces the number of trainable parameters by 10,000× and GPU memory by 3× compared with full fine-tuning."
+==
+"GPT-3 175B에서 LoRA는 full fine-tuning과 비교해 학습 가능한 파라미터 수를 10,000×, GPU 메모리를 3× 줄입니다."
+@@ rag
+"QLoRA backpropagates gradients through a frozen 4-bit quantized model into Low Rank Adapters."
+==
+"QLoRA는 고정된 4-bit quantized 모델을 거쳐 Low Rank Adapter까지 gradient를 backpropagation합니다."
+@@ rag
+"The KV cache stores keys and values for every generated token so they are not recomputed."
+==
+"KV cache는 생성된 모든 token의 key와 value를 저장해 두어 다시 계산하지 않게 합니다."
+@@ rag
+"Byte-pair encoding merges the most frequent adjacent pair of symbols repeatedly."
+==
+"Byte-pair encoding은 가장 자주 나오는 인접 symbol 쌍을 merge하기를 반복합니다."
+@@ rag
+"A mixture-of-experts layer routes each token to a few expert MLPs."
+==
+"mixture-of-experts layer는 각 token을 expert MLP 몇 개로 routing합니다."
+@@ rag
+t:"Question"
+==
+t:"질문"
+@@ rag
+"<div class='chat'><div class='msg u'><span class='who'>user</span>How does LoRA reduce the memory needed for fine-tuning?</div></div><p>Without retrieval, the model answers from whatever it memorised in training, which may be stale or wrong for your private documents.</p>"
+==
+"<div class='chat'><div class='msg u'><span class='who'>user</span>LoRA는 fine-tuning에 필요한 메모리를 어떻게 줄이나요?</div></div><p>retrieval이 없으면 모델은 학습 때 외운 내용만으로 답합니다. 그 내용은 낡았을 수도 있고, 여러분의 비공개 문서에 대해서는 틀릴 수도 있습니다.</p>"
+@@ rag
+"Embed the question"
+==
+"질문 embedding"
+@@ rag
+"An embedding model turns the question into a vector (here 6 numbers; real ones have 768–3,072). Documents were embedded the same way ahead of time and stored in a vector index."
+==
+"embedding 모델이 질문을 벡터로 바꿉니다(여기서는 숫자 6개, 실제로는 768–3,072개). 문서들은 미리 같은 방식으로 embedding해서 vector index에 저장해 두었습니다."
+@@ rag
+"Retrieve the closest chunks"
+==
+"가장 가까운 chunk 찾기"
+@@ rag
+"Cosine similarity between the question vector and every chunk. The top three are kept; a reranker model often re-scores them for precision."
+==
+"질문 벡터와 모든 chunk 사이의 cosine similarity입니다. 상위 세 개만 남깁니다. 정밀도를 높이려고 reranker 모델로 점수를 다시 매기는 경우도 많습니다."
+@@ rag
+"Build the prompt"
+==
+"prompt 만들기"
+@@ rag
+"<div class='msg t'><span class='who'>prompt sent to the LLM</span>Answer using only the sources. Cite them as [1], [2].<br><br>[1] LoRA freezes the pretrained weights and injects trainable rank-decomposition matrices into each layer of the Transformer.<br>[2] On GPT-3 175B, LoRA reduces the number of trainable parameters by 10,000× and GPU memory by 3× compared with full fine-tuning.<br>[3] QLoRA backpropagates gradients through a frozen 4-bit quantized model into Low Rank Adapters.<br><br>Question: How does LoRA reduce the memory needed for fine-tuning?</div>"
+==
+"<div class='msg t'><span class='who'>LLM에 보내는 prompt</span>출처만 사용해서 답하세요. 인용은 [1], [2]처럼 표시하세요.<br><br>[1] LoRA는 pretraining된 가중치를 고정하고, 학습 가능한 rank decomposition 행렬을 Transformer의 각 layer에 주입합니다.<br>[2] GPT-3 175B에서 LoRA는 full fine-tuning과 비교해 학습 가능한 파라미터 수를 10,000×, GPU 메모리를 3× 줄입니다.<br>[3] QLoRA는 고정된 4-bit quantized 모델을 거쳐 Low Rank Adapter까지 gradient를 backpropagation합니다.<br><br>질문: LoRA는 fine-tuning에 필요한 메모리를 어떻게 줄이나요?</div>"
+@@ rag
+"Grounded answer"
+==
+"근거 있는 답변"
+@@ rag
+"<div class='chat'><div class='msg a'><span class='who'>assistant</span>LoRA keeps the original weights frozen and trains only small low-rank matrices added to each layer [1]. Because optimizer states are needed only for those few parameters, GPU memory drops about 3× on GPT-3 175B while trainable parameters drop 10,000× [2]. QLoRA goes further by also quantizing the frozen weights to 4 bits [3].</div></div><p>Every sentence points to a chunk the reader can open. If the sources do not contain the answer, a well-prompted model says so instead of guessing.</p>"
+==
+"<div class='chat'><div class='msg a'><span class='who'>assistant</span>LoRA는 원래 가중치를 고정해 두고, 각 layer에 더한 작은 low-rank 행렬만 학습합니다 [1]. optimizer state가 그 적은 파라미터에만 필요하므로, GPT-3 175B에서 GPU 메모리는 약 3× 줄고 학습 가능한 파라미터는 10,000× 줄어듭니다 [2]. QLoRA는 한 걸음 더 나아가 고정된 가중치까지 4 bit로 quantize합니다 [3].</div></div><p>모든 문장이 독자가 열어 볼 수 있는 chunk를 가리킵니다. 출처에 답이 없으면, prompt를 잘 쓴 모델은 추측하지 않고 답이 없다고 말합니다.</p>"
+@@ rag
+"Retrieval-augmented generation, step by step"
+==
+"Retrieval-augmented generation, 한 단계씩"
+@@ rag
+"Follow one question through a RAG system."
+==
+"질문 하나가 RAG 시스템을 거쳐 가는 과정을 따라가 봅니다."
+@@ agent
+"What is a 15% tip on $86.40, and roughly how much is that in Korean won?"
+==
+"$86.40의 15% 팁은 얼마이고, 한국 원화로는 대략 얼마인가요?"
+@@ agent
+"model (thinking)"
+==
+"모델 (생각 중)"
+@@ agent
+"Two sub-tasks: compute the tip, then convert currency. I should not guess the exchange rate; call a tool."
+==
+"하위 과제는 두 개다. 팁을 계산하고, 그다음 환전한다. 환율은 추측하면 안 되니 tool을 호출하자."
+@@ agent
+"tool result"
+==
+"tool 결과"
+@@ agent
+"Tip is $12.96. Now the exchange rate."
+==
+"팁은 $12.96이다. 이제 환율 차례다."
+@@ agent
+"{ rate: 1385.2, as_of: \"2026-10-19\" }   (illustrative value)"
+==
+"{ rate: 1385.2, as_of: \"2026-10-19\" }   (예시 값)"
+@@ agent
+"12.96 × 1385.2 ≈ 17,952. Round sensibly and answer with the date of the rate."
+==
+"12.96 × 1385.2 ≈ 17,952. 적당히 반올림하고, 환율 기준일을 함께 적어 답하자."
+@@ agent
+"A 15% tip on $86.40 is $12.96, which is about ₩17,950 at today's rate (1 USD ≈ 1,385 KRW on 2026-10-19)."
+==
+"$86.40의 15% 팁은 $12.96이고, 오늘 환율로 약 ₩17,950입니다(2026-10-19 기준 1 USD ≈ 1,385 KRW)."
+@@ agent
+"Next step"
+==
+"다음 step"
+@@ agent
+"An agent loop with two tool calls"
+==
+"tool call이 두 번 있는 agent loop"
+@@ agent
+"The model writes a structured tool call instead of a final answer; the application runs the tool and feeds the result back; the model decides what to do next. Yellow = calls the model emitted, green = results the app returned."
+==
+"모델은 최종 답변 대신 구조화된 tool call을 씁니다. 애플리케이션이 tool을 실행해 결과를 돌려주면, 모델이 다음에 할 일을 정합니다. 노란색 = 모델이 내놓은 호출, 초록색 = 앱이 돌려준 결과."

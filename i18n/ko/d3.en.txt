@@ -1,0 +1,272 @@
+@@ 1
+<span class="eyebrow">Week 1 · Day 3</span>
+@@ 2
+Neural networks in one day
+@@ 3
+After today you can read a training loop line by line, compute a cross-entropy loss by hand, and explain what "the model learned" means in terms of weights, gradients and a learning rate.
+@@ 4
+About 90 min · Builds on Day 2
+@@ 5
+A neural network is a big pile of multiplications and additions with a few bends in it, controlled by millions of adjustable numbers called parameters. Training means: measure how wrong the output is with a loss, compute which direction each parameter should move to reduce that loss (the gradient), and nudge every parameter a tiny step that way. Repeat a few million times. That is the entire learning algorithm behind every LLM.
+@@ 6
+1. One neuron: weighted sum, bias, bend
+@@ 7
+A <strong>neuron</strong> in a neural network is a tiny function. It takes some input numbers, multiplies each by its own <strong>weight</strong>, adds the products up, adds a constant called the <strong>bias</strong>, and then passes the result through a simple non-linear function called the <strong>activation</strong>.
+@@ 8
+output = f(w₁x₁ + w₂x₂ + … + wₙxₙ + b)
+@@ 9
+A worked example. Let x = (2, −1), weights w = (0.5, 1.0) and bias b = 0.3. The weighted sum is 0.5×2 + 1.0×(−1) + 0.3 = 0.3; with the ReLU activation (next section) the output is 0.3. Change the bias to −0.5 and the sum becomes −0.5, which ReLU turns into 0: the neuron is "off". The weights decide which inputs the neuron cares about and in which direction; the bias sets how easily it switches on. Training is choosing these numbers automatically.
+@@ 10
+Try it: the widget below is one neuron with sliders for its two weights and its bias. Drag them and watch the output under ReLU and GELU.
+@@ 11
+Notice that with ReLU the output is exactly zero across a whole region of inputs, and that GELU is a smooth version of the same shape that dips slightly below zero before rising. Notice also that no setting of the sliders can make the output curve wiggle twice: one neuron is a very simple function. Power comes from stacking many of them.
+@@ 12 attr
+A single neuron: three inputs multiplied by weights, summed with a bias, passed through an activation function to give an output.
+@@ 13
+activation f
+@@ 14
+Everything a neuron does: weigh, sum, shift, bend. A layer is many of these in parallel sharing the same inputs.
+@@ 15
+2. Activations: why the bend is not optional
+@@ 16
+Suppose we left the activation out, so each neuron just computed a weighted sum. Stack ten such layers and you get… a weighted sum. Composing linear functions gives a linear function, so a hundred linear layers can only draw straight lines (or flat planes) through the data; they could never learn that "cat" and "dog" are near each other but far from "the", or anything with an "if". The <strong>non-linearity</strong> is what lets stacked layers represent curves, corners and switches, and with enough neurons a single hidden layer with a non-linear activation can approximate any continuous function to any precision, a result known as the universal approximation theorem. <a class="src" href="https://en.wikipedia.org/wiki/Universal_approximation_theorem" target="_blank" rel="noopener">Wikipedia 2026</a> The theorem says such a network exists, not that training will find it, which is why the rest of today is about training.
+@@ 17
+Which bend? Early networks used S-shaped functions (sigmoid, tanh), which squash everything into a fixed range and whose slope vanishes for large inputs, making deep networks hard to train. The modern defaults are all variations on "pass positives, kill negatives":
+@@ 18
+Activation
+@@ 19
+Formula
+@@ 20
+Used in
+@@ 21
+<strong>ReLU</strong>
+@@ 22
+max(0, x)
+@@ 23
+original Transformer, most vision networks
+@@ 24
+<strong>GELU</strong>
+@@ 25
+x · Φ(x), Φ = Gaussian CDF
+@@ 26
+BERT, GPT-2, GPT-3
+@@ 27
+<strong>SiLU</strong> (Swish)
+@@ 28
+x · sigmoid(x)
+@@ 29
+Llama (inside SwiGLU), many 2023+ models
+@@ 30
+<strong>ReLU</strong> (rectified linear unit) is max(0, x): cheap, with slope 1 for positive inputs so gradients pass through unchanged, and the activation that made deep networks practical around 2010–2012. <a class="src" href="https://www.cs.toronto.edu/~fritz/absps/reluICML.pdf" target="_blank" rel="noopener">Nair &amp; Hinton 2010</a> <a class="src" href="https://proceedings.mlr.press/v15/glorot11a.html" target="_blank" rel="noopener">Glorot 2011</a> <strong>GELU</strong> multiplies x by the probability that a standard normal variable is below x: a smooth curve that acts like ReLU for large |x| but lets small negatives through a little; it is used in BERT and the GPT family. <a class="src" href="https://arxiv.org/abs/1606.08415" target="_blank" rel="noopener">Hendrycks 2016</a> <strong>SiLU</strong> (Swish) is x times the sigmoid of x, found by automated search and nearly identical in shape to GELU. <a class="src" href="https://arxiv.org/abs/1710.05941" target="_blank" rel="noopener">Ramachandran 2017</a> <strong>SwiGLU</strong> is a layer design rather than an activation: the input goes through two linear maps, one passes through SiLU, and the results are multiplied, so one path "gates" the other. Shazeer showed in 2020 that this improved Transformer quality over plain ReLU or GELU layers, <a class="src" href="https://arxiv.org/abs/2002.05202" target="_blank" rel="noopener">Shazeer 2020</a> and Llama and most open models since use it.
+<a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> The differences between these are small; the difference between having one and having none is everything.
+@@ 31
+3. Layers, MLPs and parameters
+@@ 32
+A <strong>layer</strong> is a row of neurons that all read the same inputs. If a layer has 3,072 neurons each reading a 768-number vector, it has a 768 × 3,072 weight matrix plus 3,072 biases, and computing it is one matrix multiplication followed by the activation. Stacking two such layers, one that expands and one that shrinks back, gives the <strong>MLP</strong> (multi-layer perceptron), the workhorse of every Transformer block. GPT-2 small's MLP goes 768 → 3,072 → 768: 768×3,072 + 3,072 + 3,072×768 + 768 = 4,722,432 parameters, about 4.7 million, and there are 12 of them in the model, roughly 57 million of its 124 million parameters. <a class="src" href="https://huggingface.co/openai-community/gpt2/raw/main/config.json" target="_blank" rel="noopener">Hugging Face 2026</a> <a href="#d5">Day 5</a> accounts for the rest.
+@@ 33
+The <strong>parameters</strong> of a model are all its weights and biases together (and, from <a href="#d2">Day 2</a>, the embedding table). "GPT-3 has 175 billion parameters" means 175 billion adjustable numbers, every one set by the procedure in the next four sections. Nothing else is learned; the architecture, activations and tokenizer are fixed by the designers before training starts.
+@@ 34
+Think of a studio mixing desk with a million sliders. Nobody can set them by hand, so you play a reference track, measure how far the output is from it (the loss), and a machine tells you, for every slider at once, "nudge up" or "nudge down" and by how much (the gradient). You move every slider a tiny bit (the learning rate), play the next bit of the track, and repeat. After millions of nudges the desk reproduces the reference. Training a language model is this, with the reference track being "the next token of the text".
+@@ 35
+4. The loss: how wrong were we?
+@@ 36
+To improve, the model needs a single number that says how bad its current output is. For next-token prediction that number is the <strong>cross-entropy loss</strong>, also called <strong>negative log-likelihood</strong>: look up the probability the model gave to the token that actually came next, take its logarithm, and flip the sign. <a class="src" href="https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html" target="_blank" rel="noopener">PyTorch 2026</a>
+@@ 37
+loss = −log p(correct next token)
+@@ 38
+A worked example. Suppose the vocabulary has four tokens and after "The cat sat on the" the model outputs probabilities mat 0.60, floor 0.20, car 0.15, the 0.05. The real next token was "mat", so the loss is −ln 0.60 = 0.51. If the real token had been "floor", the loss would be −ln 0.20 = 1.61; if "the", −ln 0.05 = 3.00. The loss is 0 only for a probability of 1, and it climbs steeply as the probability of the truth falls, so putting 0.001 on the right answer costs 6.9 while putting 0.5 costs 0.69. For a whole text, average the losses over every position. Training a language model means driving this average down on trillions of tokens. The <strong>perplexity</strong> of <a href="#d1">Day 1</a> is simply e raised to the average loss: a loss of 0.51 on every token would be a perplexity of 1.67.
+@@ 39
+Why the logarithm rather than "1 minus the probability"? Products become sums: the probability of a text is the product of per-token probabilities (<a href="#d1">Day 1</a>), and the log turns that into an average that does not shrink to zero for long texts. And the log punishes confident mistakes severely, which pushes the model to spread probability over everything plausible instead of betting on one option. It is also Shannon's quantity: the loss in bits (log base 2) is the number of bits needed to encode the correct token under the model, so minimising cross-entropy is literally maximising compression. <a class="src" href="https://arxiv.org/abs/2309.10668" target="_blank" rel="noopener">Delétang 2023</a>
+@@ 40
+5. Gradient descent and the learning rate
+@@ 41
+Now the key move. The loss is a function of all the parameters. For any single parameter, we can ask: if I increase it slightly, does the loss go up or down, and how steeply? That rate of change is the parameter's <strong>gradient</strong>. The gradient of the whole model is the list of these rates for every parameter, and it points in the direction of steepest increase of the loss. So to reduce the loss, move every parameter a small step the opposite way:
+@@ 42
+w ← w − η · ∂loss/∂w
+@@ 43
+The step-size multiplier η is the <strong>learning rate</strong>, and it is the most important number a practitioner sets by hand. A tiny one-parameter example shows why. Let the loss be (w − 3)², a bowl with its bottom at w = 3, so the gradient is 2(w − 3). Start at w = 0.
+@@ 44
+Learning rate η
+@@ 45
+w after step 1
+@@ 46
+step 2
+@@ 47
+step 3
+@@ 48
+Behaviour
+@@ 49
+creeps towards 3; converges, slowly
+@@ 50
+jumps to the bottom in one step (a lucky special case)
+@@ 51
+oscillates forever, never settles
+@@ 52
+diverges; each step overshoots further
+@@ 53
+Try it: the widget below runs gradient descent on a bowl-shaped loss. Move the learning-rate slider and watch the ball settle, oscillate, or fly off.
+@@ 54
+Notice that too small is slow but safe, too large explodes, and the useful range between is narrow. Real runs warm up with small steps, hold a peak rate, then decay towards zero so the final parameters settle; GPT-3 175B used a peak learning rate of 0.6 × 10⁻⁴ and Llama 3 405B used 8 × 10⁻⁵, tiny numbers because each step is averaged over millions of tokens. <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a> <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>
+@@ 55
+Real losses are not clean bowls: with billions of parameters the surface has valleys, plateaus and saddle points, and we only see a noisy estimate of it from a small batch. Gradient descent still works, far better than anyone expected before 2012, and exactly why is still a research question.
+@@ 56
+6. Backpropagation: passing blame backwards
+@@ 57
+Gradient descent needs the gradient of the loss for every one of 175 billion parameters. Nudging each one and re-running the model would take 175 billion forward passes per step. <strong>Backpropagation</strong> computes all of them for about the cost of two forward passes, using one rule from first-year calculus: the <strong>chain rule</strong>, which says that if y depends on u and u depends on w, the effect of w on y is the effect of w on u times the effect of u on y.
+@@ 58
+Think of it as assigning blame. The last layer can see directly how much each of its outputs contributed to the loss. It tells the layer before it: "your output number 7 made my loss worse by this much per unit"; that layer multiplies by its own local slopes to work out how much blame goes to each of its weights and each of its inputs, and passes the input blame further back. Layer by layer, blame flows from the loss to the first weights, and every weight ends up with a number saying how it should change. Because every operation (multiply, add, ReLU, softmax) has a simple local derivative, the whole thing is mechanical, and libraries like PyTorch do it automatically by recording the forward computation and replaying it backwards. <a class="src" href="https://en.wikipedia.org/wiki/Backpropagation" target="_blank" rel="noopener">Wikipedia 2026</a>
+@@ 59
+A two-step example. A neuron with one input computes y = w·x, and the loss is (y − t)² where t is the target. Let x = 2, w = 1, t = 5: then y = 2 and loss = 9. The chain rule gives ∂loss/∂w = ∂loss/∂y × ∂y/∂w = 2(y − t) × x = 2(−3) × 2 = −12. The negative sign means increasing w lowers the loss. One gradient step with η = 0.1 gives w = 1 − 0.1×(−12) = 2.2, so y = 4.4 and the loss falls from 9 to 0.36. A network with a million layers does the same thing a million times over.
+@@ 60
+Rumelhart, Hinton and Williams published the modern form for neural networks in 1986, after earlier discoveries in other fields, and every deep learning system still uses it. <a class="src" href="https://www.cs.toronto.edu/~hinton/absps/naturebp.pdf" target="_blank" rel="noopener">Rumelhart 1986</a> Karpathy's micrograd implements a complete backpropagation engine in about 100 lines of Python; to see the chain rule become code, start there. <a class="src" href="https://github.com/karpathy/micrograd" target="_blank" rel="noopener">Karpathy 2020</a>
+@@ 61
+Imagine a long line of kids passing a bucket of water from a pond to a fire. The fire does not go out: that is the loss, the problem. Who is to blame? The last kid sees how little water reached the fire and tells the kid before: "you gave me too little." That kid works out how much was their own fault and how much the kid before them, and passes the complaint down the line. In the end every kid knows how much more (or less) to pass next time, and nobody needed to see the whole line. That is backpropagation. Then everyone adjusts a tiny bit and you try again. That is gradient descent.
+@@ 62
+7. Minibatches, SGD, and Adam
+@@ 63
+Computing the exact gradient over all 15 trillion training tokens before every step would be absurd. Instead each step uses a <strong>minibatch</strong>, a random sample of the data, and taking steps on the batch's noisy gradient estimate is <strong>stochastic gradient descent</strong> (SGD). The noise is mostly a feature: it is cheap and helps escape flat regions. GPT-3 175B used batches of 3.2 million tokens; <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a> Llama 3 405B started at 4 million tokens per batch and grew to 16 million. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> Bigger batches give cleaner gradients and spread across more GPUs, but past a point they stop helping.
+@@ 64
+Plain SGD uses the same learning rate for every parameter, but in a language model some parameters receive large, frequent gradients (common tokens' embeddings) and others tiny, rare ones. <strong>Adam</strong> keeps, for every parameter, a running average of its recent gradients (momentum, which smooths the noise) and of their squares (how big that parameter's gradients usually are), then divides one by the square root of the other, so each parameter effectively gets its own learning rate. <a class="src" href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Kingma 2014</a> <strong>AdamW</strong> is Adam with <strong>weight decay</strong> applied correctly: every step, all weights are also shrunk slightly towards zero, which discourages any single weight from growing huge and improves generalisation. Loshchilov and Hutter showed that the way earlier Adam implementations mixed weight decay into the gradient was subtly wrong, and that decoupling it makes the decay setting independent of the learning rate. <a class="src" href="https://arxiv.org/abs/1711.05101" target="_blank" rel="noopener">Loshchilov 2017</a> AdamW is the optimiser behind essentially every LLM trained since; PyTorch's defaults are a learning rate of 0.001, averaging constants of 0.9 and 0.999, and a weight decay of 0.01, though LLM runs usually override all of them.
+<a class="src" href="https://docs.pytorch.org/docs/stable/generated/torch.optim.AdamW.html" target="_blank" rel="noopener">PyTorch 2026</a>
+@@ 65
+Adam's price is memory: two extra numbers per parameter, so the optimiser state for a 7B model in 32-bit precision is 56 GB on top of weights and gradients, a cost <a href="#d10">Day 10</a> returns to when explaining why fine-tuning big models is hard.
+@@ 66
+8. Overfitting: the train/validation gap
+@@ 67
+A model with billions of parameters can memorise its training data instead of learning the patterns in it. The symptom is a gap: the loss on training batches keeps falling while the loss on held-out text, the <strong>validation loss</strong>, stops falling and then rises. That rise is <strong>overfitting</strong>, and since the goal is to predict text the model has never seen, validation loss is the number that matters. Everyone in machine learning watches two curves and changes something when they separate.
+@@ 68 attr
+Training loss falls steadily while validation loss falls then rises after a point; the gap between them is overfitting.
+@@ 69
+training steps →
+@@ 70
+loss
+@@ 71
+best checkpoint
+@@ 72
+training loss
+@@ 73
+validation loss
+@@ 74
+overfitting gap
+@@ 75
+The classic picture. Keep the parameters from where validation loss was lowest, not from the end.
+@@ 76
+The classic cures are more data, a smaller model, <strong>dropout</strong> (randomly switching off neurons during training so none can be relied on alone), <a class="src" href="https://jmlr.org/papers/v15/srivastava14a.html" target="_blank" rel="noopener">Srivastava 2014</a> weight decay, and <strong>early stopping</strong> at the best checkpoint. Large language models mostly sidestep the problem with the first cure: with trillions of tokens they see most of their data only once, so there is little to memorise. The danger returns when data runs short: Muennighoff and colleagues found that repeating the dataset up to about four times costs almost nothing, but beyond that extra epochs stop helping and eventually hurt. <a class="src" href="https://arxiv.org/abs/2305.16264" target="_blank" rel="noopener">Muennighoff 2023</a> "Running out of fresh data" is the modern form of overfitting, a theme <a href="#d6">Day 6</a> returns to.
+@@ 77
+9. Why GPUs
+@@ 78
+Look back at section 3: a layer is a matrix multiplication. So is attention (<a href="#d4">Day 4</a>), so is the output layer. Nearly all the arithmetic in a language model, forward and backward, is multiplying large matrices, which is thousands of independent multiply-adds that can all happen at once. A CPU has a handful of fast cores built for doing different things in sequence. A <strong>GPU</strong> (graphics processing unit) has thousands of slower cores built for doing the same thing to many numbers at once, which is exactly what matrix multiplication needs; shading millions of pixels per frame, the job GPUs were built for, is the same kind of arithmetic.
+@@ 79
+The turning point was 2012, when AlexNet, trained on two consumer GPUs, won the ImageNet contest by a wide margin and made GPU training the default. <a class="src" href="https://en.wikipedia.org/wiki/AlexNet" target="_blank" rel="noopener">Wikipedia 2026</a> Today's chips are built around matrix multiplication: NVIDIA lists 1,979 trillion 16-bit operations per second for the H100 SXM's tensor cores (assuming a sparse matrix; about half that for dense ones), with 80 GB of memory read at 3.35 TB/s. <a class="src" href="https://www.nvidia.com/en-us/data-center/h100/" target="_blank" rel="noopener">NVIDIA 2026</a> Llama 3 405B was trained on up to 16,000 of them at once. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> The bandwidth number matters as much as the compute: when generating one token at a time, the bottleneck is usually moving weights from memory to the cores, not arithmetic, the key fact behind <a href="#d7">Day 7</a>.
+@@ 80
+10. The whole thing in ten lines
+@@ 81
+Here is the training loop that every language model, from a toy to a frontier model, actually runs. Everything else in this course is detail about one of these lines.
+@@ 82
+Two details are worth seeing. The input is the text minus its last token and the target is the text minus its first, so one pass over a 4,096-token sequence makes 4,095 predictions at once and scores them all; that is where the efficiency of Transformers over one-word-at-a-time RNNs comes from. And nothing in the loop knows about grammar, facts or chat: the loss is the only teacher, which is <a href="#d1">Day 1</a>'s point about compression. Karpathy reproduces GPT-2 with exactly this loop, fleshed out, in a four-hour video. <a class="src" href="https://www.youtube.com/watch?v=l8pRSuU81PU" target="_blank" rel="noopener">Karpathy 2024</a>
+@@ 83
+Loss curves of language models are strikingly regular. Kaplan and colleagues found in 2020 that validation loss falls as a smooth power law in model size, data and compute over many orders of magnitude, with no overfitting kink as long as data grows with the model. <a class="src" href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Kaplan 2020</a> That regularity lets labs predict a run's final loss before paying for it; see <a href="#d6">Day 6</a> and the <a href="#p-scaling">scaling-laws paper review</a>. Things a real loop adds that today skipped: gradient clipping (capping the gradient's length so one bad batch cannot blow up the weights), mixed precision (16-bit arithmetic with a 32-bit master copy of the weights), and splitting the model across GPUs.
+@@ 84
+<strong>"The network is programmed with rules."</strong> Only the architecture is designed. Every number that determines behaviour is found by gradient descent on the loss; no one writes rules into the weights.
+@@ 85
+<strong>"Backpropagation is how the model learns."</strong> Backpropagation only computes gradients. Learning is the update step; backprop is the bookkeeping that makes the update cheap.
+@@ 86
+<strong>"A lower training loss always means a better model."</strong> Only validation loss on unseen text measures generalisation; a falling training loss with a rising validation loss means memorisation.
+@@ 87
+<strong>"GPUs are used because they are faster at everything."</strong> They are slower at sequential work. They win because the workload is almost entirely matrix multiplication, which is embarrassingly parallel.
+@@ 88
+Q1. A neuron has inputs (1, 2), weights (3, −1), bias 0.5 and ReLU activation. Its output is…
+@@ 89
+Answer 3. Weighted sum: 3×1 + (−1)×2 + 0.5 = 1.5, which is positive, so ReLU leaves it unchanged. Forgetting the bias gives 1; forgetting ReLU on a negative sum would give a negative output, which ReLU never does.
+@@ 90
+Q2. Why can a stack of layers without activation functions not learn complex patterns?
+@@ 91
+Composing linear maps gives another linear map, so depth adds nothing
+@@ 92
+The gradients become too large
+@@ 93
+Matrix multiplication is not defined for more than two layers
+@@ 94
+It can; activations are only there to save memory
+@@ 95
+Answer 1. A weighted sum of weighted sums is still a weighted sum. The non-linearity is what makes depth meaningful and is required by the universal approximation theorem.
+@@ 96
+Q3. The model gives the correct next token a probability of 0.05. Its cross-entropy loss (natural log) for that token is about…
+@@ 97
+Answer 4. −ln(0.05) ≈ 3.0. The loss is not "1 minus probability" (0.95) and not the probability itself; 1.30 would be the base-10 log, which is not the convention.
+@@ 98
+Q4. With loss (w − 3)² and w starting at 0, a learning rate of 1.1 makes gradient descent…
+@@ 99
+Converge faster than a learning rate of 0.1
+@@ 100
+Diverge, with w overshooting further each step
+@@ 101
+Converge in exactly one step
+@@ 102
+Stay at w = 0 forever
+@@ 103
+Answer 2. Each step multiplies the distance to the minimum by |1 − 2η| = 1.2, so w goes 0 → 6.6 → −1.32 → 8.18 and keeps growing. A rate of 0.5 is the one-step case; 0.1 converges slowly.
+@@ 104
+Q5. What does backpropagation compute?
+@@ 105
+The new values of all the weights
+@@ 106
+The loss on the validation set
+@@ 107
+The gradient of the loss with respect to every parameter, using the chain rule
+@@ 108
+The learning rate for each layer
+@@ 109
+Answer 3. Backpropagation is the gradient computation. The optimiser (SGD, AdamW) then uses those gradients to produce new weights; validation loss is a separate forward pass.
+@@ 110
+Q6. Training loss keeps falling while validation loss starts rising. What is happening and what should you do?
+@@ 111
+Overfitting: keep the earlier checkpoint, add data or regularisation
+@@ 112
+Underfitting: train longer with a higher learning rate
+@@ 113
+The learning rate is too small: increase it
+@@ 114
+Nothing is wrong: only training loss matters
+@@ 115
+Answer 1. The gap between the curves is the definition of overfitting. Training longer or faster would widen it; validation loss, not training loss, is what predicts performance on new text.
+@@ 116
+A neuron is weighted sum + bias + non-linearity; a layer is a matrix multiplication; an MLP is two layers; without the non-linearity depth is useless.
+@@ 117
+Cross-entropy loss = −log p(correct token). Perplexity is e to the average loss. Minimising it on text is the same as compressing text.
+@@ 118
+Gradient descent moves every parameter a small step against its gradient; the learning rate sets the step, and too large a rate diverges.
+@@ 119
+Backpropagation computes all the gradients at once by passing blame backwards with the chain rule; AdamW turns those gradients into per-parameter updates on minibatches of millions of tokens.
+@@ 120
+Watch validation loss, not training loss; and the whole workload is matrix multiplication, which is why GPUs with high memory bandwidth are the hardware of the field.
+@@ 121
+<a href="https://www.youtube.com/watch?v=VMj-3S1tku0" target="_blank" rel="noopener">The spelled-out intro to neural networks and backpropagation: building micrograd</a> — Andrej Karpathy, YouTube, 2022. Builds backpropagation from scratch in Python in 2.5 hours; the best single resource for today's material.
+@@ 122
+<a href="https://github.com/karpathy/micrograd" target="_blank" rel="noopener">micrograd</a> — Andrej Karpathy, GitHub. The 100-line autograd engine from the video; read engine.py.
+@@ 123
+<a href="https://www.3blue1brown.com/lessons/neural-networks" target="_blank" rel="noopener">But what is a neural network?</a> — 3Blue1Brown. The first of a four-part visual series; follow it with <a href="https://www.3blue1brown.com/lessons/gradient-descent" target="_blank" rel="noopener">Gradient descent, how neural networks learn</a> and <a href="https://www.3blue1brown.com/lessons/backpropagation" target="_blank" rel="noopener">What is backpropagation really doing?</a>.
+@@ 124
+<a href="https://web.stanford.edu/~jurafsky/slp3/7.pdf" target="_blank" rel="noopener">Speech and Language Processing, Chapter 7: Neural Networks</a> — Jurafsky &amp; Martin, Stanford, 2025. Units, MLPs, cross-entropy and backpropagation written for language people.
+@@ 125
+<a href="https://cs231n.github.io/" target="_blank" rel="noopener">CS231n course notes</a> — Stanford. The "Backpropagation, Intuitions" and "Neural Networks" notes are the classic written treatment of gradient flow and training tricks.
+@@ 126
+<a href="https://www.deeplearningbook.org/" target="_blank" rel="noopener">Deep Learning</a> — Goodfellow, Bengio &amp; Courville, MIT Press, 2016. Free online; chapters 6 and 8 cover feedforward networks and optimisation rigorously.
+@@ 127
+<a href="https://www.cs.toronto.edu/~hinton/absps/naturebp.pdf" target="_blank" rel="noopener">Learning representations by back-propagating errors</a> — Rumelhart, Hinton &amp; Williams, Nature, 1986. Four pages; the paper that made backpropagation standard.
+@@ 128
+<a href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Adam: A Method for Stochastic Optimization</a> — Kingma &amp; Ba, ICLR 2015. The optimiser; Algorithm 1 on page 2 is all you need.
+@@ 129
+<a href="https://arxiv.org/abs/1711.05101" target="_blank" rel="noopener">Decoupled Weight Decay Regularization</a> — Loshchilov &amp; Hutter, ICLR 2019. Why AdamW is not just Adam with a regulariser.
+@@ 130
+<a href="https://arxiv.org/abs/1606.08415" target="_blank" rel="noopener">Gaussian Error Linear Units (GELUs)</a> — Hendrycks &amp; Gimpel, 2016. The activation in BERT and GPT; short.
+@@ 131
+<a href="https://arxiv.org/abs/2002.05202" target="_blank" rel="noopener">GLU Variants Improve Transformer</a> — Shazeer, Google, 2020. The SwiGLU paper, five pages, with the honest closing line that the authors have no explanation for why it works.
+@@ 132
+<a href="https://jmlr.org/papers/v15/srivastava14a.html" target="_blank" rel="noopener">Dropout: A Simple Way to Prevent Neural Networks from Overfitting</a> — Srivastava, Hinton, Krizhevsky, Sutskever &amp; Salakhutdinov, JMLR 2014. The standard regulariser and a clear discussion of overfitting.
+@@ 133
+<a href="https://arxiv.org/abs/2305.16264" target="_blank" rel="noopener">Scaling Data-Constrained Language Models</a> — Muennighoff et al., NeurIPS 2023. What happens when you must repeat data: the LLM-era view of overfitting.
+@@ 134
+<a href="https://www.youtube.com/watch?v=l8pRSuU81PU" target="_blank" rel="noopener">Let's reproduce GPT-2 (124M)</a> — Andrej Karpathy, YouTube, 2024. The ten-line loop above, grown into a real GPT-2 training run on GPUs.
+@@ 135
+Next: Day 4 — Attention

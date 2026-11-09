@@ -1,0 +1,92 @@
+@@ neuron
+"One neuron"
+==
+"neuron 하나"
+@@ neuron
+"A neuron multiplies each input by a weight, adds them up with a bias, and passes the total through a simple bend (the activation). Billions of these, wired in layers, are the whole model."
+==
+"neuron은 입력마다 가중치를 곱하고, 모두 더한 뒤 bias를 더하고, 그 합을 간단한 꺾임(activation)에 통과시킵니다. 이런 neuron 수십억 개를 layer로 엮은 것이 모델의 전부입니다."
+@@ neuron
+"input x₁"
+==
+"입력 x₁"
+@@ neuron
+"input x₂"
+==
+"입력 x₂"
+@@ neuron
+"weight w₁"
+==
+"가중치 w₁"
+@@ neuron
+"weight w₂"
+==
+"가중치 w₂"
+@@ neuron
+"none (linear)"
+==
+"없음 (선형)"
+@@ neuron
+"output"
+==
+"출력"
+@@ neuron
+"Weighted sum z"
+==
+"가중합 z"
+@@ neuron
+"Output"
+==
+"출력"
+@@ neuron
+"after the activation"
+==
+"activation 통과 후"
+@@ gd
+"Gradient descent on a bowl"
+==
+"그릇 모양 loss 위의 gradient descent"
+@@ gd
+"The loss is (w − 3)² + 1. The slope tells you which way is downhill; the learning rate says how far to step. Try 0.1, then 0.9, then 1.1."
+==
+"loss는 (w − 3)² + 1입니다. 기울기는 어느 쪽이 내리막인지 알려 주고, learning rate는 얼마나 멀리 디딜지 정합니다. 0.1, 0.9, 1.1을 차례로 넣어 보세요."
+@@ gd
+"weight w →"
+==
+"가중치 w →"
+@@ gd
+"loss (lower is better)"
+==
+"loss (낮을수록 좋음)"
+@@ gd
+onclick:step},"Step")
+==
+onclick:step},"한 step")
+@@ gd
+"10 steps"
+==
+"10 step"
+@@ gd
+"goal: 3"
+==
+"목표: 3"
+@@ gd
+"exploded"
+==
+"폭발"
+@@ gd
+"minimum: 1"
+==
+"최솟값: 1"
+@@ gd
+"slope at w"
+==
+"w에서의 기울기"
+@@ gd
+"Diverged. The learning rate is so large that each step overshoots further than the last."
+==
+"발산했습니다. learning rate가 너무 커서 step마다 이전보다 더 멀리 지나칩니다."
+@@ gd
+"Update rule: w ← w − lr × gradient = "
+==
+"update 규칙: w ← w − lr × gradient = "

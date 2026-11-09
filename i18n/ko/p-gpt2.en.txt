@@ -1,0 +1,122 @@
+@@ 1
+<span class="eyebrow">2019 · OpenAI</span>
+@@ 2
+Language Models are Unsupervised Multitask Learners
+@@ 3
+Showed that a bigger language model trained on more web text starts doing tasks nobody trained it for, just from the prompt.
+@@ 4
+<a href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">OpenAI PDF</a> · Radford, Wu, Child, Luan, Amodei, Sutskever · OpenAI technical report, 2019
+@@ 5
+A 1.5-billion-parameter decoder-only Transformer trained on 40 GB of web pages that Reddit users had linked to sets records on 7 of 8 language-modelling benchmarks with no fine-tuning, and does rough summarisation, translation and question answering when the task is simply written into the prompt.
+@@ 6
+Imagine you never go to a single class, but you spend a year reading eight million web pages that other people recommended, playing the "guess the next word" game the whole time. Nobody ever teaches you to summarise, to translate, or to answer trivia. Then one day a friend writes a long article, adds the letters "TL;DR:" at the bottom, and hands it to you. You have seen "TL;DR:" thousands of times online, always followed by a short summary, so you write one. Another friend writes "cat = chat, dog = chien, house =" and you continue with "maison", because that pattern shows up on language-learning pages. You are not great at these jobs, a trained specialist still beats you, but you can do them a little, and the more pages you have read, the better you get. That was the surprise in this paper: the skills were hiding inside the reading game all along. The researchers also worried about what such a writer could be used for, so they released the biggest version in stages rather than all at once.
+@@ 7
+Machine-learning systems of the time were, in the authors' words, narrow experts: trained on one dataset for one task, and brittle when the data shifted. Even the pre-train-then-fine-tune recipe of <a href="#p-gpt1">GPT</a> and <a href="#p-bert">BERT</a> still needed a labelled dataset and a separate fine-tuned model for every task. The paper asks whether that last supervised step is necessary at all. The hypothesis is that demonstrations of many tasks already occur naturally in ordinary text (Table 1 of the paper shows translation examples found in the wild), so a language model trained on enough diverse text should learn to perform those tasks as a side effect of predicting the next token <a class="src" href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Radford 2019</a>.
+@@ 8
+Treat the task as part of the input. A supervised model learns p(output | input); a general system should learn p(output | input, task), and in natural language the task can be stated in the same text stream as the input. If the model is large enough and the data diverse enough, you can specify a task <strong>zero-shot</strong> (no examples, no gradient updates) and the model will "infer and perform" it. Two engineering decisions supported this. First, data quality: instead of a raw web crawl, they built <strong>WebText</strong> from outbound links on Reddit with at least 3 karma, a cheap proxy for "a human found this worth reading". Second, a <strong>byte-level BPE</strong> tokenizer (<a href="#d2">Day 2</a>) that can encode any Unicode string with no unknown tokens while keeping frequent words whole.
+@@ 9
+Build WebText: 45 million Reddit outbound links, de-duplicated and cleaned to slightly over 8 million documents, 40 GB of text; Wikipedia pages were removed because so many evaluation datasets are built from them (Section 2.1).
+@@ 10
+Tokenize with byte-level BPE and a 50,257-entry vocabulary; the context grows from 512 to 1024 tokens.
+@@ 11
+Keep the GPT architecture but move layer normalisation to the input of each sub-block, add a final normalisation after the last block, and scale residual-layer weights at initialisation by 1/√N for N residual layers (Section 2.3). This <strong>pre-norm</strong> block is what <a href="#d5">Day 5</a> teaches as the standard block.
+@@ 12
+Train four sizes: 117M (12 layers, width 768), 345M (24, 1024), 762M (36, 1280) and 1542M (48, 1600). The smallest matches the original GPT and the second matches BERT-large (Table 2).
+@@ 13
+Evaluate zero-shot: language-modelling benchmarks directly, and other tasks by prompting, for example appending <code>TL;DR:</code> for summaries, giving a few <code>english = french</code> pairs for translation, or a few question–answer pairs for trivia.
+@@ 14
+Check memorisation: measure 8-gram overlap between WebText and each test set (Table 6), and note that even the largest model still underfits WebText (Figure 4).
+@@ 15 attr
+Zero-shot task performance of WebText language models as a function of model size
+@@ 16
+<a class="src" href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Figure 1, Radford et al. 2019</a> Zero-shot scores on four tasks keep climbing as the model grows from 117M to 1.5B parameters, with no task-specific training at all. The dashed lines are systems built specially for each task; GPT-2 beats some of them and is still rising.
+@@ 17
+Zero-shot benchmark
+@@ 18
+Previous best
+@@ 19
+GPT-2 (1542M)
+@@ 20
+LAMBADA perplexity (lower is better)
+@@ 21
+LAMBADA accuracy
+@@ 22
+Children's Book Test, common nouns (accuracy)
+@@ 23
+Penn Treebank perplexity
+@@ 24
+WikiText-103 perplexity
+@@ 25
+One Billion Word perplexity
+@@ 26
+CoQA reading comprehension (F1)
+@@ 27
+89 (supervised BERT)
+@@ 28
+WMT-14 French→English (BLEU)
+@@ 29
+33.5 (best unsupervised)
+@@ 30
+Natural Questions (exact match)
+@@ 31
+30–50% (retrieval systems)
+@@ 32
+From Table 3 and Section 3 <a class="src" href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Radford 2019</a>. Read the table in two halves. On pure language modelling, 7 of 8 records fell; the one loss, One Billion Word, is a dataset of shuffled sentences where long context cannot help. On the "tasks nobody trained it for", the numbers are poor in absolute terms but not zero: 55 F1 on CoQA without seeing any of its 127,000 training pairs, 11.5 BLEU on translation when only about 10 MB of French existed in WebText, and a Winograd Schema score of 70.7%. Everything improved steadily with model size (Figure 1), which is the finding that made the next two papers inevitable.
+@@ 33
+This is where "prompting" began: the idea that you specify the task in text and the model's size does the rest, which <a href="#p-gpt3">GPT-3</a> pushed to few-shot learning and <a href="#p-scaling">scaling laws</a> turned into equations. Two engineering choices became permanent: byte-level BPE with a roughly 50k vocabulary and the pre-norm block. The 124M model is now the standard teaching example; Karpathy's nanoGPT reproduces it from scratch, and <a href="#d5">Day 5</a> follows the same block diagram. The staged release also started the field's public argument about how to publish capable models <a class="src" href="https://arxiv.org/abs/1908.09203" target="_blank" rel="noopener">Solaiman 2019</a>.
+@@ 34
+Zero-shot GPT-2 was far from usable: its summaries barely beat picking three random sentences from the article, and it answered 4.1% of Natural Questions. The memorisation analysis found real overlap between WebText and some test sets (13.2% of One Billion Word test 8-grams appear in the training set), a problem that returned in <a href="#p-gpt3">GPT-3</a>. The context window was 1,024 tokens. And the model was still underfitting its own data, so more compute was clearly available to spend. The answer to "what if we keep going" came in 2020 with a model a hundred times larger and the first <a href="#p-scaling">scaling laws</a>; the answer to "how do we make it follow instructions" waited until <a href="#p-instructgpt">InstructGPT</a>.
+@@ 35
+Nine pages of body plus many pages of samples. Section 2 is the method: 2.1 for WebText, 2.2 for byte-level BPE, 2.3 for the model changes. Table 2 gives the sizes and Table 3 the headline numbers; Figure 1 is the "everything grows with size" plot. Sections 3.5–3.8 (reading comprehension, summarisation, translation, question answering) are short and fun, and Table 5 lists the trivia questions it got right. Section 4 with Table 6 and Figure 4 is the honest part about memorisation and underfitting. Skip the appendix except Table 13, the unicorn story. About 60 minutes.
+@@ 36
+Q1. How did GPT-2 produce a summary of a news article with no training for summarisation?
+@@ 37
+A separate summarisation head was added
+@@ 38
+It was fine-tuned on CNN/Daily Mail
+@@ 39
+The text "TL;DR:" was appended to the article and the model continued from there
+@@ 40
+It retrieved a human summary from WebText
+@@ 41
+Answer 3. The task was specified in the prompt. Removing the hint cost 6.4 ROUGE points, which shows the hint was doing the work; there was no fine-tuning or extra head.
+@@ 42
+Q2. Why use a byte-level BPE tokenizer?
+@@ 43
+It compresses text ten times better than words
+@@ 44
+It can represent any string with no unknown tokens while still keeping common words as single tokens
+@@ 45
+It makes training faster on GPUs
+@@ 46
+It was required for the 1024-token context
+@@ 47
+Answer 2. Bytes guarantee coverage of any input; BPE merges keep frequent words compact. It has nothing to do with GPU speed or the context length.
+@@ 48
+Q3. On which dataset did GPT-2 fail to beat the previous state of the art?
+@@ 49
+LAMBADA
+@@ 50
+Penn Treebank
+@@ 51
+WikiText-103
+@@ 52
+One Billion Word Benchmark
+@@ 53
+Answer 4. 42.16 versus 21.8 perplexity; the benchmark shuffles sentences, so a long-context model loses its advantage. The other three were records.
+@@ 54
+<a href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Language Models are Unsupervised Multitask Learners</a> — Radford, Wu, Child, Luan, Amodei, Sutskever, OpenAI, 2019. The paper; Table 3 and Section 4 are the parts to study.
+@@ 55
+<a href="https://openai.com/index/better-language-models/" target="_blank" rel="noopener">Better language models and their implications</a> — OpenAI blog, 2019. The announcement, with samples and the staged-release reasoning.
+@@ 56
+<a href="https://openai.com/index/gpt-2-1-5b-release/" target="_blank" rel="noopener">GPT-2: 1.5B release</a> — OpenAI blog, 2019. The final release note, with what they learned about misuse.
+@@ 57
+<a href="https://github.com/openai/gpt-2" target="_blank" rel="noopener">openai/gpt-2</a> — OpenAI, GitHub, 2019. Model code and weights for all four sizes.
+@@ 58
+<a href="https://github.com/karpathy/nanoGPT" target="_blank" rel="noopener">karpathy/nanoGPT</a> — Andrej Karpathy, GitHub, 2022. A few hundred lines that reproduce GPT-2 124M; the best way to understand the block.
+@@ 59
+<a href="https://www.youtube.com/watch?v=l8pRSuU81PU" target="_blank" rel="noopener">Let's reproduce GPT-2 (124M)</a> — Andrej Karpathy, video, 2024. Four hours of building and training it live, including the 1/√N initialisation detail.
+@@ 60
+<a href="https://jalammar.github.io/illustrated-gpt2/" target="_blank" rel="noopener">The Illustrated GPT-2</a> — Jay Alammar, blog, 2019. Diagrams of the decoder-only block and masked attention.
+@@ 61
+<a href="https://arxiv.org/abs/1908.09203" target="_blank" rel="noopener">Release Strategies and the Social Impacts of Language Models</a> — Solaiman et al., OpenAI, 2019. The report behind the staged release.

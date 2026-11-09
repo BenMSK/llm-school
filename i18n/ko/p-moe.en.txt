@@ -1,0 +1,132 @@
+@@ 1
+<span class="eyebrow">2024 · Mistral AI (background: Google Brain, 2021)</span>
+@@ 2
+Mixtral of Experts (and Switch Transformer)
+@@ 3
+Put eight feed-forward "experts" in every layer, use two per token, and get a 47B-parameter model that runs at the cost of a 13B one and beats Llama 2 70B.
+@@ 4
+<a href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">arXiv:2401.04088</a> · Jiang, Sablayrolles, Roux, Mensch and 22 others, Mistral AI · arXiv preprint, January 2024 · Background: <a href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">arXiv:2101.03961</a>, Fedus, Zoph, Shazeer, JMLR 2022
+@@ 5
+A sparse mixture-of-experts Transformer replaces each dense MLP with several MLPs and a tiny router that picks the best one or two for every token, so the total parameter count (what the model can know) grows many times while the compute per token (what it costs to run) barely changes; Switch Transformer showed this trains stably at trillion-parameter scale, and Mixtral turned it into a strong open-weights model.
+@@ 6
+Imagine a hospital where every patient must see every doctor, even for a cold. That is a normal big model: every word goes through every part of the brain. A mixture-of-experts hospital works differently. At the front desk sits a receptionist who glances at each patient and sends them to the two most suitable doctors out of eight. The hospital can hire many specialists, so it knows a lot, but each patient only takes up two doctors' time, so it is fast and cheap. The catch is the receptionist: if she sends everyone to the same popular doctor, that queue explodes while the others sit idle. So the hospital gives her a small reward for spreading patients evenly. The Switch paper showed this works with huge numbers of doctors, even sending each patient to just one. Mixtral built a good, free-to-download hospital with eight doctors on every floor, two per patient, and it turned out to be better than a hospital with far more staff where everyone sees everyone.
+@@ 7
+In a dense Transformer (<a href="#d5">Day 5</a>) every parameter touches every token, so a model that knows more costs more per token, in training and in serving (<a href="#d6">Day 6</a>). Mixture-of-experts layers break that link by activating only part of the network per token. The idea is old: a 2017 paper trained 137B-parameter sparsely gated models, <a class="src" href="https://arxiv.org/abs/1701.06538" target="_blank" rel="noopener">Shazeer 2017</a> but the recipes were complicated, unstable in low precision and heavy on communication, <a class="src" href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">Fedus 2021</a> and until late 2023 no strong MoE had open weights.
+@@ 8 attr
+Mixture of Experts layer in Mixtral
+@@ 9
+<a class="src" href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">Figure 1, Jiang et al. 2024</a> A router looks at each token and picks 2 of the 8 expert feed-forward networks. The layer output is the weighted sum of those two experts' outputs; the other six do no work for that token.
+@@ 10
+<strong>Switch Transformer (2021)</strong> simplified routing to the extreme: send each token to a <em>single</em> expert (top-1), halving the expert capacity needed and simplifying communication. To keep the router from collapsing onto a few favorites, it adds a <strong>load-balancing loss</strong>, α·N·Σᵢ fᵢ·Pᵢ, where fᵢ is the fraction of tokens sent to expert i and Pᵢ the router's average probability for it, with α = 0.01. A <strong>capacity factor</strong> caps tokens per expert per batch; overflow tokens skip the expert via the residual connection. Training in bfloat16 diverged, so the router alone runs in float32, restoring stability at nearly bfloat16 speed. <a class="src" href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">Fedus 2021</a>
+@@ 11
+<strong>Mixtral 8x7B (2024)</strong> takes the Mistral 7B architecture and replaces every feed-forward block with eight SwiGLU experts plus a router that keeps the top two. For a token x the layer computes
+@@ 12
+y = Σᵢ softmax(top2(x·W_g))ᵢ · SwiGLUᵢ(x)
+@@ 13
+so each token sees 47B parameters but uses 13B. Attention is shared and dense; only the MLPs are sparse. Context is 32K and the weights are Apache 2.0. <a class="src" href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">Jiang 2024</a>
+@@ 14 attr
+Switch Transformer encoder block with routed feed-forward experts
+@@ 15
+<a class="src" href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">Figure 2, Fedus et al. 2021</a> From the Switch Transformer paper: inside a Transformer block, the single feed-forward network is replaced by several (FFN 1 to 4) plus a router. Each token (x1, x2) is sent to just one expert, and the router's probability p scales the result.
+@@ 16
+A token's vector x enters the MoE layer after attention.
+@@ 17
+The router, one small linear map W_g, produces eight logits for x.
+@@ 18
+Keep the two largest logits, apply softmax over those two, and get two weights that sum to one.
+@@ 19
+Run only the two chosen experts on x; the other six idle.
+@@ 20
+Combine the two outputs with the weights and add the residual.
+@@ 21
+In training, add the load-balancing loss; in serving, spread experts across GPUs, since every expert's weights must be resident even though only two run per token.
+@@ 22
+Try it: the widget routes a stream of tokens to the top-2 of 8 experts and keeps a running count of active versus total parameters.
+@@ 23
+Without balancing pressure a few experts would absorb most tokens and the rest would stay untrained.
+@@ 24
+Table 2 compares Mixtral with Llama 2 70B on one evaluation pipeline; Table 3 adds GPT-3.5 under different settings. <a class="src" href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">Jiang 2024</a>
+@@ 25
+Benchmark (Table 2)
+@@ 26
+Mixtral 8x7B
+@@ 27
+Llama 2 70B
+@@ 28
+HellaSwag
+@@ 29
+ARC-Challenge
+@@ 30
+GSM8K (8-shot, maj@8)
+@@ 31
+MATH (4-shot, maj@4)
+@@ 32
+HumanEval (0-shot)
+@@ 33
+MBPP (3-shot)
+@@ 34
+Active parameters per token
+@@ 35
+Against GPT-3.5 (Table 3) Mixtral is level on MMLU (70.6 vs 70.0) and ahead on GSM8K (58.4 vs 57.1, 5-shot) and MBPP (60.7 vs 52.2). The instruction-tuned Mixtral 8x7B-Instruct scored 8.30 on MT-Bench, the best open-weights result at the time. Mistral's release post adds that inference is about six times faster than Llama 2 70B. <a class="src" href="https://mistral.ai/news/mixtral-of-experts" target="_blank" rel="noopener">Mistral 2023</a>
+@@ 36
+Switch Transformer's headline is sample efficiency: at equal FLOPs per token, Switch-Base with 64 experts reached T5-Base's quality about seven times faster, and the 1.6-trillion-parameter Switch-C (2,048 experts) reached T5-XXL's perplexity four times faster. <a class="src" href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">Fedus 2021</a>
+@@ 37
+Mixtral's Section 5 looks at what the router learned, and the answer is humbling: experts do not specialize by topic (arXiv, PubMed and philosophy texts route almost identically). Routing looks syntactic, with Python's <code>self</code> and indentation whitespace going to the same experts, and consecutive tokens repeat an expert far more often than chance (24 to 28% versus 12.5% in a middle layer).
+@@ 38
+Mixtral settled an argument: MoE was the cheapest way to buy quality per unit of inference compute, and the weights were open so anyone could check. Within a year it was the default at the frontier. Mistral followed with Mixtral 8x22B (141B total, 39B active). <a class="src" href="https://mistral.ai/news/mixtral-8x22b" target="_blank" rel="noopener">Mistral 2024</a> DeepSeek pushed to fine-grained experts with a shared expert, <a class="src" href="https://arxiv.org/abs/2401.06066" target="_blank" rel="noopener">Dai 2024</a> and DeepSeek-V3 scaled that to 671B total with 37B active, the base of <a href="#p-r1">DeepSeek-R1</a>. <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a> Meta, which had deliberately kept Llama 3 dense, switched to MoE for Llama 4 in 2025. <a class="src" href="https://ai.meta.com/blog/llama-4-multimodal-intelligence/" target="_blank" rel="noopener">Meta 2025</a> <a href="#d11">Day 11</a> covers the design space.
+@@ 39
+Active parameters are not the whole cost. All 47B weights must be loaded, so Mixtral needs the memory of a 47B dense model (about 94 GB in 16-bit, an arithmetic estimate), so serving it cheaply means quantization or spreading experts across devices. Routing is discrete, so training is noisier and fine-tuning fiddlier, and the balancing loss trades a little quality for stability. The "experts" are not experts in any human sense, which makes the models harder to interpret. As of October 2026 nearly every frontier open-weights model is an MoE, and the dense 405B <a href="#p-llama3">Llama 3</a> looks like the end of an era.
+@@ 40
+Mixtral is short. Read Section 2.1 and Figure 1 for the routing equation, then Tables 2 and 3, then Section 5 on routing, which is the most surprising part. For Switch Transformer, read Section 2.1 and 2.2 (routing and the balancing loss), Figure 2 (the layer diagram), and Figures 4 and 5 (step and time speedups); skip Sections 4 and 5 unless you plan to train one. Together about 75 minutes.
+@@ 41
+Q1. How many parameters does Mixtral 8x7B use for each token?
+@@ 42
+All 47B
+@@ 43
+About 13B, from two of the eight experts plus the shared attention layers
+@@ 44
+7B, one expert
+@@ 45
+56B, eight times 7B
+@@ 46
+Answer 2. Attention and embeddings are shared; the MoE layers use two experts per token. The name 8x7B is marketing: the total is 47B because attention is not duplicated.
+@@ 47
+Q2. Why does the Switch Transformer add a load-balancing loss?
+@@ 48
+To make experts specialize by topic
+@@ 49
+To reduce the number of experts
+@@ 50
+To speed up the softmax
+@@ 51
+To stop the router sending most tokens to a few experts, leaving the rest idle and untrained
+@@ 52
+Answer 4. Without balancing pressure, routing collapses; the auxiliary loss rewards even traffic across experts.
+@@ 53
+Q3. What did Mixtral's routing analysis find?
+@@ 54
+Little topic specialization; routing follows syntax and position more than subject matter
+@@ 55
+One expert per language
+@@ 56
+One expert for math and one for code
+@@ 57
+Routing was random
+@@ 58
+Answer 1. Document domains routed almost identically; tokens like Python's "self" clustered, and consecutive tokens often shared an expert.
+@@ 59
+<a href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">Mixtral of Experts</a> — Jiang et al., Mistral AI, 2024. The paper; Section 5 is the part nobody expects.
+@@ 60
+<a href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity</a> — Fedus, Zoph, Shazeer, Google Brain, JMLR 2022 (arXiv 2021). The simplified MoE recipe Mixtral descends from.
+@@ 61
+<a href="https://jmlr.org/papers/v23/21-0998.html" target="_blank" rel="noopener">JMLR entry for Switch Transformers</a> — JMLR 23(120):1–39, 2022. The journal version.
+@@ 62
+<a href="https://mistral.ai/news/mixtral-of-experts" target="_blank" rel="noopener">Mixtral of experts (release post)</a> — Mistral AI, December 2023. Headline claims, licensing and the inference-speed comparison.
+@@ 63
+<a href="https://arxiv.org/abs/1701.06538" target="_blank" rel="noopener">Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer</a> — Shazeer et al., Google Brain, 2017. The modern origin of sparse MoE in deep learning.
+@@ 64
+<a href="https://arxiv.org/abs/2006.16668" target="_blank" rel="noopener">GShard: Scaling Giant Models with Conditional Computation and Automatic Sharding</a> — Lepikhin et al., Google, 2020. The 600B MoE that preceded Switch.
+@@ 65
+<a href="https://huggingface.co/blog/moe" target="_blank" rel="noopener">Mixture of Experts Explained</a> — Sanseviero et al., Hugging Face blog, December 2023. The best tutorial-length overview, written the week Mixtral came out.
+@@ 66
+<a href="https://arxiv.org/abs/2401.06066" target="_blank" rel="noopener">DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models</a> — Dai et al., DeepSeek, 2024. Fine-grained and shared experts, the design that scaled to DeepSeek-V3.

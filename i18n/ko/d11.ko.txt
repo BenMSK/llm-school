@@ -1,0 +1,363 @@
+@@ 1
+<span class="eyebrow">2주차 · Day 11</span>
+@@ 2
+vanilla 너머의 아키텍처: MoE, 긴 context, state-space model, multimodal
+@@ 3
+오늘을 마치면 "671B total / 37B active, MLA, 128k context, natively multimodal" 같은 model card 한 줄을 읽고 용어를 하나하나 설명할 수 있습니다. 각각 어떤 비용이 드는지, 그리고 무엇은 얻지 못하는지까지 말할 수 있습니다.
+@@ 4
+약 90분 · Day 10 필요
+@@ 5
+Day 5의 vanilla Transformer는 token 하나마다 청구서 세 장을 받습니다. 전체 파라미터 수에 비례하는 compute, context와 함께 커지는 key-value cache, context의 제곱으로 늘어나는 attention 연산입니다. 오늘 다루는 아키텍처는 저마다 청구서 한 장을 공략합니다. Mixture of Experts는 token당 파라미터 비용을 낮춥니다. FlashAttention, grouped-query attention, latent attention, sliding window는 attention을 싸게 만듭니다. State-space model은 제곱 항을 없앱니다. 그리고 multimodal 설계는 픽셀과 오디오를 똑같은 next-token 기계에 넣습니다.
+@@ 6
+1. 모든 vanilla Transformer가 내는 청구서 세 장
+@@ 7
+<a href="#d5">Day 5</a>의 block을 떠올려 봅시다. attention 다음에 MLP가 오고, 이것을 L번 반복합니다. inference에서 새 token 하나를 만들 때 세 가지 비용이 가파르게 불어납니다.
+@@ 8
+<strong>token당 compute ∝ 파라미터 수.</strong> 모든 가중치가 token마다 한 번씩 곱해지므로 약 2·N FLOPs가 듭니다(<a href="#d6">Day 6</a>). 400B dense 모델은 "the"라는 단어 하나를 내려고 곱셈-덧셈을 4,000억 번 합니다.
+@@ 9
+<strong>KV cache ∝ layer 수 × KV head 수 × context 길이.</strong> 각 layer는 지나간 모든 token에 대해 head마다 key 하나와 value 하나를 저장합니다(<a href="#d7">Day 7</a>). 대화가 길거나 batch가 크면 compute보다 메모리가 먼저 바닥납니다.
+@@ 10
+<strong>attention 연산 ∝ context².</strong> 128k-token prompt라면 layer마다, head마다 128k × 128k개의 점수 쌍이 생깁니다. 약 1.7 × 10¹⁰개이고, 단순한 구현은 이 행렬 전체를 메모리에 씁니다.
+@@ 11
+네 번째 한계는 청구서라기보다 벽입니다. vanilla 모델은 텍스트만 읽습니다. 오늘의 나머지는 이 항목 하나하나에 대한 해법입니다.
+@@ 12
+2. Mixture of Experts: 파라미터는 늘리고, token당 compute는 그대로
+@@ 13
+MLP block은 Transformer block 파라미터의 약 3분의 2를 차지합니다(<a href="#d5">Day 5</a>에서 센 대로, attention의 4d²에 비해 8d²). <strong>Mixture of Experts (MoE)</strong>(전문가 혼합)는 이 MLP 하나를 E개의 복사본, 즉 <strong>expert</strong>(전문가)로 바꾸고 아주 작은 <strong>router</strong>(라우터)를 더합니다. router는 linear layer 하나로, 각 token에 대해 expert마다 점수를 매기고 softmax를 취한 뒤 token을 top-k expert로 보냅니다. 그 k개의 MLP만 실행되고, 출력은 router가 준 가중치로 섞입니다. attention, embedding, norm은 전과 같이 모든 token이 공유합니다.
+@@ 14
+y = Σ (top-k expert i에 대해) g_i(x) · Expert_i(x), 여기서 g = softmax(W_router · x)
+@@ 15
+여기서 얻는 것은 dense 모델이 줄 수 없는 분리입니다. 파라미터 수(모델이 얼마나 많이 알 수 있는가)는 E와 함께 늘지만, token당 compute는 k에만 비례해 늡니다. Shazeer와 동료들은 2017년에 sparsely-gated layer를 내놓으며 LSTM 기반 모델을 expert 수천 개, 137B 파라미터로 키웠고, "계산 효율은 조금만 잃으면서 모델 capacity를 1000× 넘게 개선"했다고 보고했습니다. <a class="src" href="https://arxiv.org/abs/1701.06538" target="_blank" rel="noopener">Shazeer 2017</a> GShard는 이를 600B-파라미터 Transformer에 넣었습니다. <a class="src" href="https://arxiv.org/abs/2006.16668" target="_blank" rel="noopener">Lepikhin 2020</a> Switch Transformer는 routing을 token당 expert 하나(k = 1)로 단순화해, 같은 compute에서 T5-Base와 같은 loss에 최대 7배 빨리 도달했고 파라미터 1조 개짜리 모델까지 학습했습니다. <a class="src" href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">Fedus 2021</a>
+@@ 16
+직접 해 보기: 위젯은 token들을 expert 8개 중 top-2로 보내고, active 파라미터와 전체 파라미터를 집계해 보여 줍니다.
+@@ 17
+모든 token이 expert 두 개를 거치므로, active 파라미터 수는 expert 파라미터의 4분의 1에 공유되는 부분 전체를 더한 값입니다. expert별 카운터를 지켜보세요. router가 한 expert에만 빠지면 나머지 expert는 학습을 멈춥니다. 이것이 load-balancing 문제입니다.
+@@ 18
+3. Load balancing, 그리고 MoE가 통한다는 것을 증명한 모델들
+@@ 19
+언어 loss만으로 학습한 router에는 나쁜 버릇이 있습니다. 조금 더 나은 expert 하나를 찾으면 거기로 token을 더 보내고, 그러면 그 expert가 더 많이 학습되고, 결국 대부분의 expert가 놀게 됩니다. Switch Transformer는 <strong>auxiliary load-balancing loss</strong>(부하 균형용 보조 loss)를 더했습니다. 각 expert로 보낸 token의 비율과 router가 그 expert에 준 확률을 곱해 expert 전체에 대해 합한 값으로, traffic이 균등할 때 가장 작아집니다. 여기에 expert 하나가 batch당 받을 수 있는 token 수에 상한을 두는 <strong>capacity factor</strong>도 더했습니다(넘친 token은 버려져서 residual connection으로 그냥 통과합니다). <a class="src" href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">Fedus 2021</a> DeepSeek-V3는 추가 loss 없이도 균형을 맞출 수 있음을 보였습니다. expert마다 bias를 하나 두고 선택할 때만 routing 점수에 더하는데, expert가 과부하면 조금 낮추고 한가하면 조금 올립니다. 그래서 언어 loss가 왜곡되지 않습니다. <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 20
+세 번의 공개가 MoE를 연구 결과에서 대형 모델의 기본값으로 바꿔 놓았습니다.
+@@ 21
+<strong>Mixtral 8x7B</strong>(2023년 12월 공개, 논문은 2024년 1월): layer당 expert 8개, top-2 routing, 전체 파라미터는 46.7B지만 token당 쓰는 것은 12.9B, 32k context, Apache 2.0. 저자들이 보고한 모든 벤치마크에서 Llama 2 70B와 같거나 더 높은 점수를 내면서 13B 모델의 비용으로 돌아갑니다. <a class="src" href="https://mistral.ai/news/mixtral-of-experts" target="_blank" rel="noopener">Mistral 2023</a> <a class="src" href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">Jiang 2024</a> 이름은 오해를 부릅니다. "8×7B"는 56B가 아닙니다. attention은 공유되고 MLP만 복제되기 때문입니다. <a href="#p-moe">Mixtral 논문 리뷰</a>를 보세요.
+@@ 22
+<strong>DeepSeek-V3</strong>(2024년 12월): 전체 671B, active 37B, 61 layer. MoE layer마다 작은 <strong>routed expert</strong> 256개와 모든 token이 거치는 <strong>shared expert</strong> 1개가 있고, token당 routed expert 8개가 active입니다. 이렇게 잘게 나눈 구성과 항상 켜져 있는 shared expert는 DeepSeekMoE에서 왔습니다. 작은 expert 여럿이 큰 expert 몇 개보다 더 유연하게 조합된다는 것입니다. <a class="src" href="https://arxiv.org/abs/2401.06066" target="_blank" rel="noopener">Dai 2024</a> 14.8T token을 FP8로 학습했고, 2.788M H800 GPU-hours가 들었습니다. <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 23
+<strong>Llama 4</strong>(2025년 4월): Meta의 첫 MoE입니다. Scout는 전체 109B 중 active 17B에 expert 16개, Maverick은 전체 400B 중 active 17B에 routed expert 128개와 shared expert 하나입니다. <a class="src" href="https://ai.meta.com/blog/llama-4-multimodal-intelligence/" target="_blank" rel="noopener">Meta 2025</a>
+@@ 24
+병원을 떠올려 보세요. 보통 병원(dense model)에서는 모든 의사가 모든 환자를 봐요. 그래서 의사를 늘릴수록 진료가 느려져요. mixture-of-experts 병원에서는 접수 담당자(router)가 환자를 가장 잘 맞는 의사 두 명에게 보내 줘요. 그래서 의사를 수백 명 뽑아도 진료 시간은 그대로예요. 접수 담당자는 공평해야 해요. 늘 Lee 선생님만 고르면 다른 의사들은 배울 기회가 없거든요. attention은 여러분이 새 문장을 말할 때마다 차트 전체를 다시 읽는 의사예요. grouped-query attention은 의사 네 명이 차트 한 부를 같이 보게 해요. Mamba 의사는 메모 한 장을 들고 여러분이 말하는 동안 계속 고쳐 써요. multimodal 병원에서는 의사가 접수 서류만 읽는 게 아니라 X-ray도 보고 심장 소리도 들어요.
+@@ 25
+4. Trade-off, 그리고 2026년 10월 기준 MoE를 쓰는 곳
+@@ 26
+MoE는 메모리를 내고 compute를 삽니다. Mixtral은 13B 모델처럼 돌지만 46.7B개의 가중치를 들고 있어야 합니다. bf16으로 93 GB이니, 4 bit로 quantize하지 않으면(그러면 대략 25~30 GB) 서버용 모델입니다. DeepSeek-V3의 671B 가중치는 8-bit로도 671 GB를 채웁니다. 그래서 서빙하려면 <strong>expert parallelism</strong>을 쓰는 multi-GPU node가 필요합니다. GPU마다 expert 일부를 올려 두고, token을 해당 expert가 있는 곳으로 실어 보내는 방식입니다. 이득은 규모가 클 때 드러납니다. 사용자 수천 명을 서빙할 때는 GPU 메모리를 어차피 나눠 쓰고, token당 치르는 값은 저장해 둔 671B가 아니라 compute에 드는 37B입니다. 사용자 한 명이 GPU 한 장을 쓴다면 메모리를 같은 만큼 차지하는 dense 모델이 더 나은 선택일 때가 많습니다. 그래서 Qwen3와 Gemma는 작은 모델은 dense로, 큰 모델은 MoE로 냅니다.
+@@ 27
+모델 (공개 시기)
+@@ 28
+전체 / active
+@@ 29
+Expert 수 (token당 active)
+@@ 30
+Mixtral 8x7B (2023년 12월) <a class="src" href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">Jiang 2024</a>
+@@ 31
+Grok-1 (2024, 가중치 공개) <a class="src" href="https://github.com/xai-org/grok-1" target="_blank" rel="noopener">xAI 2024</a>
+@@ 32
+314B / 밝히지 않음
+@@ 33
+DeepSeek-V3와 R1 (2024년 12월, 2025년 1월) <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 34
+=
+@@ 35
+Llama 4 Scout와 Maverick (2025년 4월) <a class="src" href="https://ai.meta.com/blog/llama-4-multimodal-intelligence/" target="_blank" rel="noopener">Meta 2025</a>
+@@ 36
+109B / 17B, 그리고 400B / 17B
+@@ 37
+16, 그리고 128 + shared
+@@ 38
+Qwen3-235B-A22B (2025년 4월) <a class="src" href="https://qwenlm.github.io/blog/qwen3/" target="_blank" rel="noopener">Qwen 2025</a>
+@@ 39
+Kimi K2 (2025년 7월) <a class="src" href="https://arxiv.org/abs/2507.20534" target="_blank" rel="noopener">Kimi Team 2025</a>
+@@ 40
+MoE; 학습 token 15.5T
+@@ 41
+gpt-oss-120b (2025년 8월) <a class="src" href="https://huggingface.co/openai/gpt-oss-120b" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 42
+MoE; MXFP4로 80 GB GPU 한 장에 들어감
+@@ 43
+Nemotron 3 Nano (2025년 12월) <a class="src" href="https://arxiv.org/abs/2512.20856" target="_blank" rel="noopener">NVIDIA 2025</a>
+@@ 44
+Mamba hybrid 안의 MoE
+@@ 45
+Muse Spark Open (2026년 10월) <a class="src" href="https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B" target="_blank" rel="noopener">Meta 2026</a>
+@@ 46
+비공개 모델 가운데서는 Google이 2024년 2월에 Gemini 1.5가 Mixture-of-Experts 아키텍처를 쓴다고 밝혔습니다. <a class="src" href="https://blog.google/technology/ai/google-gemini-next-generation-model-february-2024/" target="_blank" rel="noopener">Google 2024</a> OpenAI와 Anthropic은 2026년 10월 기준 frontier 모델의 아키텍처를 공개하지 않았습니다. 따라서 GPT-5나 Claude가 MoE라는 주장은 가격과 속도에서 끌어낸 추론입니다. OpenAI의 open-weight gpt-oss 모델이 MoE라는 점은 시사하는 바가 있지만 그 이상은 아닙니다. "모든 frontier 모델은 MoE다"는 합리적인 추측입니다. 대부분의 공개 모델과 Gemini에서는 확인되었고, 나머지는 공개되지 않았습니다.
+@@ 47
+Switch의 auxiliary loss는 α·E·Σ f_i·P_i입니다. f_i는 expert i로 보낸 token의 비율, P_i는 그 expert에 대한 router 확률의 평균, E는 expert 수, α는 작은 계수(논문에서는 10⁻²)입니다. Σ f_i = Σ P_i = 1이므로 이 합은 둘 다 균등할 때 최소가 되고, P를 통해 미분할 수 있습니다. capacity factor는 각 expert의 buffer를 (batch당 token 수 / E) × factor로 정합니다. 1보다 크면 메모리는 낭비되지만 버려지는 token이 줄어듭니다. <a class="src" href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">Fedus 2021</a> DeepSeek-V3의 bias 기반 balancing은 auxiliary loss가 일으키는 gradient 간섭을 없애며, 논문은 expert 특화가 더 깔끔해진 것을 그 덕으로 봅니다. <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 48
+5. FlashAttention: 답은 같고, 메모리 왕복은 적게
+@@ 49
+GPU에는 작고 매우 빠른 on-chip 메모리(SRAM, 수십 MB)와 크지만 더 느린 high-bandwidth memory(HBM, 수십 GB)가 있습니다. 표준 attention은 N×N 점수 행렬을 계산해 HBM에 쓰고, softmax를 위해 다시 읽고, 다시 쓰고, V와 곱하려고 또 읽습니다. N = 8k라면 layer마다, head마다 숫자 6,700만 개이고, 시간은 계산이 아니라 이 숫자들을 옮기는 데 들어갑니다. <strong>FlashAttention</strong>은 <strong>IO-aware</strong>(메모리 입출력을 고려한) 방식입니다. Q, K, V를 SRAM에 들어가는 tile로 나누고, 최댓값과 합을 누적해 가며 softmax를 조금씩 계산하고, 전체 행렬은 한 번도 만들지 않습니다. 출력은 정확히 똑같은 attention입니다. GPT-2에서 1k context로 3배 빨랐고 long-range 벤치마크에서 2.4배 빨랐으며, attention의 메모리를 N에 대해 제곱에서 선형으로 낮춥니다. 긴 context를 학습할 수 있게 된 것이 바로 이 덕분입니다. <a class="src" href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">Dao 2022</a> FlashAttention-2는 GPU thread에 작업을 더 잘 나눠 속도를 두 배로 올렸고, A100 최대 성능의 50~73%에 이르렀습니다. <a class="src" href="https://arxiv.org/abs/2307.08691" target="_blank" rel="noopener">Dao 2023</a> FlashAttention-3는 비동기 복사와 FP8을 써서 H100용으로 다시 작성되었고, 740 TFLOPs/s로 활용률 75%를 기록했습니다. <a class="src" href="https://arxiv.org/abs/2407.08608" target="_blank" rel="noopener">Shah 2024</a> 제대로 된 stack은 모두 이것이나 그 후속을 씁니다. <a href="#p-flash">FlashAttention 논문 리뷰</a>를 보세요.
+@@ 50
+FlashAttention은 계산을 한 줄 할 때마다 서류 캐비닛까지 걸어가는 대신 책상에 앉은 채로 끝내는 것입니다. 숫자는 같고 왕복은 훨씬 적습니다. Grouped-query attention은 학생 네 명이 각자 노트를 베끼는 대신 노트 한 벌을 같이 보는 스터디 그룹입니다. 노트(key와 value)는 책꽂이의 4분의 1만 차지하고, 네 명은 여전히 각자의 질문(query)을 합니다.
+@@ 51
+6. Key와 value 줄이기: MQA, GQA, MLA, sliding window
+@@ 52
+FlashAttention은 prefill을 빠르게 합니다. decoding에서는 병목이 다릅니다. 새 token마다 KV cache 전체를 다시 읽으므로, cache 크기가 속도와 GPU 한 장에 들어가는 사용자 수를 정합니다. 해법은 key와 value를 덜 저장하는 것입니다.
+@@ 53
+<strong>Multi-query attention (MQA)</strong>는 query head는 여러 개 그대로 두되 key head와 value head는 하나만 두고 공유합니다. 품질을 조금 내주고 cache를 head 수만큼 줄입니다. <a class="src" href="https://arxiv.org/abs/1911.02150" target="_blank" rel="noopener">Shazeer 2019</a> <strong>Grouped-query attention (GQA)</strong>는 그 절충안입니다. query head를 group으로 나누고 group마다 KV head 하나를 공유합니다. Ainslie와 동료들은 기존 multi-head checkpoint를 원래 pretraining compute의 약 5%만 들여 GQA로 바꿨고, multi-query에 가까운 속도로 multi-head에 가까운 품질을 얻었습니다. <a class="src" href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener">Ainslie 2023</a> Llama 2는 34B와 70B 모델에 GQA를 썼고, <a class="src" href="https://arxiv.org/abs/2307.09288" target="_blank" rel="noopener">Touvron 2023</a> Llama 3는 모든 크기에 썼으며, <a class="src" href="https://ai.meta.com/blog/meta-llama-3/" target="_blank" rel="noopener">Meta 2024</a> 이후 나온 공개 모델은 거의 모두 이를 따릅니다(<a href="#p-llama3">Llama 3 논문 리뷰</a> 참고).
+@@ 54 attr
+multi-head, grouped-query, multi-query attention을 비교하는 세 패널. 패널마다 query head가 네 개씩 있고, key-value head를 각각 네 개, 두 개, 한 개 공유합니다
+@@ 55
+=
+@@ 56
+=
+@@ 57
+=
+@@ 58
+query head 4개
+@@ 59
+KV head 4개 · cache 100%
+@@ 60
+KV head 2개 · cache 50%
+@@ 61
+KV head 1개 · cache 25%
+@@ 62
+token당 KV cache ∝ layer 수 × KV head 수 × head 크기 × 2 (K와 V) × byte 수
+@@ 63
+파란 상자는 query head, 호박색 상자는 query head가 읽는 key-value head입니다. MHA는 query head마다 key와 value를 저장합니다. GQA는 query 둘이 KV head 하나를 공유하고, MQA는 전체가 하나를 공유합니다. KV cache는 그에 비례해 줄고, decoding 때 token당 오가는 메모리 traffic도 같이 줄어듭니다.
+@@ 64
+Mistral 7B로 직접 계산해 봅시다. 32 layer, query head 32개, KV head 8개, head 크기 128입니다. <a class="src" href="https://arxiv.org/abs/2310.06825" target="_blank" rel="noopener">Jiang 2023</a> 지나간 token 하나마다 2 (K와 V) × 32 layer × 8 head × 숫자 128개 × 2 byte = 131 KB가 듭니다. KV head가 32개였다면 524 KB였을 것입니다. 32k-token context라면 대화 하나에 17 GB가 아니라 4.3 GB입니다. 24 GB 카드에서 14 GB의 가중치 옆에 긴 대화를 몇 개 넣을 수 있는지가 여기서 갈립니다.
+@@ 65
+DeepSeek의 설계인 <strong>Multi-head latent attention (MLA)</strong>는 한 걸음 더 나갑니다. K와 V를 cache하는 대신 token마다 압축된 latent 벡터 하나(DeepSeek-V3에서는 숫자 512개)만 cache하고, attention을 계산할 때 작은 행렬로 key와 value를 복원합니다. DeepSeek-V2는 67B dense 전작보다 KV cache가 93.3% 작으면서 품질 손실은 없다고 보고했고, V3도 이 설계를 유지했습니다. <a class="src" href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 66
+<strong>Sliding-window attention</strong>은 각 token이 직전 w개의 token만 보게 해서 attention 비용을 context에 대해 선형으로 만듭니다. Longformer가 2020년에 긴 문서를 위해 window와 global을 섞는 패턴을 도입했습니다. <a class="src" href="https://arxiv.org/abs/2004.05150" target="_blank" rel="noopener">Beltagy 2020</a> Mistral 7B는 모든 layer에서 4,096-token window를 씁니다. layer ℓ의 token은 layer ℓ−1 출력의 window 하나를 이미 읽었으므로, 정보는 stack을 거치며 32 × 4,096 ≈ 131k token까지 이동할 수 있습니다. <a class="src" href="https://arxiv.org/abs/2310.06825" target="_blank" rel="noopener">Jiang 2023</a> Gemma 3는 global layer 하나마다 local layer 다섯 개(window 1,024)를 끼워 넣습니다. 여섯 layer 중 하나만 전체 history를 저장하므로 128k context에서도 KV cache가 작게 유지됩니다. <a class="src" href="https://arxiv.org/abs/2503.19786" target="_blank" rel="noopener">Gemma Team 2025</a>
+@@ 67
+7. 긴 context, 그리고 모델이 그것을 정말 쓰는가
+@@ 68
+8k token으로 학습한 모델은 왜 16k에서 무너질까요? 위치 때문입니다. RoPE(<a href="#d5">Day 5</a>, <a href="#p-rope">RoPE 논문 리뷰</a>)에서는 각 위치가 query와 key를 자기 index에 비례하는 각도만큼 회전시킵니다. 학습 길이를 넘는 위치는 모델이 한 번도 본 적 없는 회전 각도를 만들고, attention 점수는 noise가 됩니다. <a class="src" href="https://arxiv.org/abs/2104.09864" target="_blank" rel="noopener">Su 2021</a> 해법은 위치를 다시 scaling하는 것입니다. <strong>Position interpolation</strong>(위치 보간)은 새로 늘어난 범위를 예전 범위 안으로 눌러 넣습니다(위치 16,000을 8,000으로 제시합니다). Chen과 동료들은 이 방법으로 약 1,000 fine-tuning step 만에 Llama를 32k까지 늘렸습니다. <a class="src" href="https://arxiv.org/abs/2306.15595" target="_blank" rel="noopener">Chen 2023</a> <strong>YaRN</strong>은 어떤 frequency를 늘릴지 더 까다롭게 고릅니다. 먼 거리를 담는 느리게 도는 차원은 interpolate하고, 가까운 순서를 담는 빠른 차원은 그대로 두며, attention을 살짝 다시 scaling합니다. 이전 방법보다 token은 10배, step은 2.5배 적게 들었습니다. <a class="src" href="https://arxiv.org/abs/2309.00071" target="_blank" rel="noopener">Peng 2023</a> YaRN으로 늘린 Llama 2 checkpoint는 128k에 이르렀고, <a class="src" href="https://huggingface.co/NousResearch/Yarn-Llama-2-7b-128k" target="_blank" rel="noopener">Nous Research 2023</a> YaRN은 이제 모델 config의 표준 스위치입니다.
+Qwen3-Next는 native로 262k이고 YaRN을 켜면 약 1M까지 늘어납니다. <a class="src" href="https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct" target="_blank" rel="noopener">Qwen 2025</a>
+@@ 69
+2026년 10월 기준 상황은 이렇습니다. Llama 3.1은 2024년에 128k로 나왔습니다. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> Gemini 1.5 Pro는 연구에서 10M을 시험한 뒤 2024년에 1M token을 실제 서비스에 넣었습니다. <a class="src" href="https://blog.google/technology/ai/google-gemini-next-generation-model-february-2024/" target="_blank" rel="noopener">Google 2024</a> Llama 4 Scout는 10M을 내세웁니다. <a class="src" href="https://ai.meta.com/blog/llama-4-multimodal-intelligence/" target="_blank" rel="noopener">Meta 2025</a> 그리고 현재 Claude와 Gemini 모델은 1M이 기본 window입니다. <a class="src" href="https://platform.claude.com/docs/en/build-with-claude/context-windows" target="_blank" rel="noopener">Anthropic docs</a> <a class="src" href="https://ai.google.dev/gemini-api/docs/models" target="_blank" rel="noopener">Google docs</a> 즉 128k가 하한이고 1M이 표준이며, 10M은 마케팅용 숫자입니다.
+@@ 70
+window가 길다고 해서 모델이 그것을 다 쓰는 것은 아닙니다. <strong>needle-in-a-haystack</strong>(건초 더미에서 바늘 찾기) 테스트는 긴 문서 속에 문장 하나를 숨기고 그것을 물어보며, context 길이와 needle의 깊이를 바꿔 가며 훑습니다. <a class="src" href="https://github.com/gkamradt/LLMTest_NeedleInAHaystack" target="_blank" rel="noopener">Kamradt 2023</a> 모델들은 이 테스트를 쉽게 통과하고, vendor가 인용하는 테스트는 거의 이것뿐입니다. RULER는 32k 이상을 주장하는 모델 17개에 multi-needle, multi-hop, aggregation 과제를 추가했습니다. 거의 모두 single needle은 통과했지만, 더 어려운 과제에서 32k에 쓸 만한 점수를 유지한 것은 절반 정도뿐이었습니다. <a class="src" href="https://arxiv.org/abs/2404.06654" target="_blank" rel="noopener">Hsieh 2024</a> "Lost in the Middle"은 U자 곡선을 발견했습니다. context의 처음이나 끝에 있는 사실은 잘 쓰이고 가운데 있는 사실은 자주 놓칩니다. long-context 모델도 마찬가지입니다. <a class="src" href="https://arxiv.org/abs/2307.03172" target="_blank" rel="noopener">Liu 2023</a> Anthropic의 문서는 이 성능 저하를 "context rot"이라 부르고, 무엇을 넣을지 골라 담으라고 권합니다. <a class="src" href="https://platform.claude.com/docs/en/build-with-claude/context-windows" target="_blank" rel="noopener">Anthropic docs</a> 그러니 지시와 핵심 사실은 처음이나 끝에 두고, 쓸데없이 채우지 말고, 큰 corpus는 통째로 밀어 넣기보다 retrieve하세요(<a href="#d12">Day 12</a>).
+@@ 71
+8. State-space model: Mamba와 hybrid
+@@ 72
+attention의 초능력은 곧 그 비용이기도 합니다. 모든 token이 앞선 모든 token을 볼 수 있으니, 과거에 대한 기억이 곧 과거 자체이고 KV cache에 그대로 저장됩니다. <strong>state-space model (SSM)</strong>은 <a href="#d4">Day 4</a>의 recurrent 아이디어로 돌아갑니다. 크기가 고정된 <strong>state</strong>(상태), 즉 계속 갱신되는 요약 하나를 유지하고 token마다 한 번씩 update합니다. 시간은 길이에 선형이고 step당 메모리는 일정합니다. S4는 2021년에, 구조를 정교하게 짠 버전이 long-range 벤치마크에서 Transformer를 이길 수 있음을 보였고, 다른 모든 방법이 실패한 길이 16k 과제를 풀었습니다. <a class="src" href="https://arxiv.org/abs/2111.00396" target="_blank" rel="noopener">Gu 2021</a> 하지만 초기 SSM은 모든 token에 같은 update 규칙을 썼기 때문에 무엇을 기억할지 스스로 정할 수 없었습니다.
+@@ 73
+<strong>Mamba</strong>(Gu와 Dao, 2023년 12월)는 update를 <strong>selective</strong>(선택적)하게 만들었습니다. 옛 state를 얼마나 남길지, 새 token을 얼마나 써넣을지를 token 자체로부터 계산합니다. 그래서 모델은 중요한 이름은 메모리에 복사하고 군더더기는 무시할 수 있습니다. 그 대신 이전 SSM이 기대던 빠른 convolution 지름길을 쓸 수 없게 되었고, 저자들은 recurrence를 GPU에서 병렬로 돌리는 hardware-aware scan을 작성했습니다. 그 결과 inference throughput이 Transformer의 5배였고, 100만 token sequence까지 선형으로 확장되었으며, Mamba-3B는 language modeling에서 두 배 크기의 Transformer와 맞먹었습니다. <a class="src" href="https://arxiv.org/abs/2312.00752" target="_blank" rel="noopener">Gu 2023</a> 이어서 Mamba-2는 SSM과 linear attention의 한 형태가 같은 대상을 양쪽에서 본 것임을 보였고("state space duality"), 이 연결을 이용해 layer를 2~8배 빠르게 만들었습니다. <a class="src" href="https://arxiv.org/abs/2405.21060" target="_blank" rel="noopener">Dao 2024</a>
+@@ 74
+순수한 SSM에는 알려진 약점이 있습니다. 과거가 고정 크기 state로 압축되어 있으면, 앞에 나온 특정 token을 정확히 불러내는 일(긴 ID 복사, in-context lookup)이 어렵습니다. 실용적인 답은 <strong>hybrid</strong>(하이브리드)입니다. 대부분을 SSM이나 linear-attention layer로 채우고, 정밀한 retrieval을 위해 full-attention layer를 몇 개 둡니다. 2026년 10월 기준 이 계열에 속하는 모델은 많습니다.
+@@ 75
+<strong>Jamba</strong>(AI21, 2024년 3월): Mamba layer 일곱 개마다 attention layer 하나, expert 16개에 top-2 routing을 쓰는 MoE, 전체 52B에 active 12B, 80 GB GPU 한 장에서 256k context. <a class="src" href="https://arxiv.org/abs/2403.19887" target="_blank" rel="noopener">Lieber 2024</a>
+@@ 76
+<strong>Nemotron-H</strong>(NVIDIA, 2025): 대부분의 attention layer를 Mamba layer로 바꾼 8B와 56B 모델로, 비슷한 크기의 Transformer보다 inference가 최대 3배 빠릅니다. <a class="src" href="https://arxiv.org/abs/2504.03624" target="_blank" rel="noopener">NVIDIA 2025</a> 그 뒤를 이은 <strong>Nemotron 3</strong>(2025년 12월)는 Mamba-2와 MoE를 합친 hybrid 계열로, 전체 30B에 active 3B인 Nano가 있고 context는 최대 1M입니다. <a class="src" href="https://arxiv.org/abs/2512.20856" target="_blank" rel="noopener">NVIDIA 2025</a>
+@@ 77
+<strong>IBM Granite 4.0</strong>(2025년 10월): Mamba-2 block과 Transformer block을 9:1로 쓰며, 3B dense hybrid부터 전체 32B에 active 9B인 MoE까지 있습니다. IBM은 길고 batch로 묶인 입력에서 기존 Transformer보다 RAM을 70% 넘게 덜 쓴다고 주장합니다. <a class="src" href="https://www.ibm.com/new/announcements/ibm-granite-4-0-hyper-efficient-high-performance-hybrid-models" target="_blank" rel="noopener">IBM 2025</a>
+@@ 78
+<strong>Qwen3-Next 80B-A3B</strong>(2025): gated full-attention block 하나마다 Gated DeltaNet(linear-attention) block 세 개, expert 512개 중 token당 10개와 shared 하나가 active, native context 262k. <a class="src" href="https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct" target="_blank" rel="noopener">Qwen 2025</a>
+@@ 79
+<strong>Kimi Linear</strong>(Moonshot, 2025년 10월): 전체 48B에 active 3B인 모델로, 자체 Kimi Delta Attention을 MLA layer와 섞어 KV cache를 최대 75% 줄였고 1M context에서 decoding이 최대 6배 빠릅니다. <a class="src" href="https://arxiv.org/abs/2510.26692" target="_blank" rel="noopener">Kimi Team 2025</a>
+@@ 80
+패턴은 일관됩니다. 서빙 비용에 가장 신경 쓰는 연구소들은 hybrid를 내놓고, 가장 큰 비공개 모델들은 hybrid인지 아닌지 밝히지 않았습니다. hybrid는 attention을 대체하지 않았습니다. attention을 여러 재료 중 하나로 만들었을 뿐입니다.
+@@ 81
+9. Multimodal: token이 된 픽셀과 소리
+@@ 82
+Transformer는 token이 무엇을 뜻하는지 신경 쓰지 않습니다. 위치마다 벡터 하나만 있으면 됩니다. multimodality는 이 관찰이 전부입니다. <strong>Vision Transformer (ViT)</strong>는 이미지를 16×16 픽셀 patch로 자르고, 각 patch를 벡터로 펴서, patch sequence 위에 평범한 Transformer encoder를 돌립니다. 충분히 많은 이미지로 pretraining하면 convolutional network와 맞먹습니다. <a class="src" href="https://arxiv.org/abs/2010.11929" target="_blank" rel="noopener">Dosovitskiy 2020</a> <strong>CLIP</strong>은 이런 이미지 encoder를 텍스트 encoder와 함께 이미지–캡션 쌍 4억 개로 학습했고, <strong>contrastive</strong>(대조) objective를 썼습니다. 한 batch 안에서 각 이미지의 벡터를 자기 캡션 쪽으로 당기고 나머지 캡션에서는 밀어냅니다. 그 결과 feature가 언어에 따라 정리된 이미지 encoder가 나옵니다. 이 encoder는 "a photo of a dog"라는 텍스트와 비교하는 것만으로 ImageNet을 "zero-shot"으로 분류하며, ImageNet 학습 label을 하나도 쓰지 않고 supervised ResNet-50과 맞먹었습니다. <a class="src" href="https://arxiv.org/abs/2103.00020" target="_blank" rel="noopener">Radford 2021</a> SigLIP은 softmax contrastive loss를 쌍마다 따로 계산하는 sigmoid loss로 바꿔 scaling이 더 잘 되게 했고, 그 400M-파라미터 encoder가 Gemma 3 안에 들어 있습니다. <a class="src" href="https://arxiv.org/abs/2303.15343" target="_blank" rel="noopener">Zhai 2023</a> <a class="src" href="https://arxiv.org/abs/2503.19786" target="_blank" rel="noopener">Gemma Team 2025</a>
+@@ 83
+다음은 encoder를 LLM에 연결할 차례입니다. <strong>LLaVA</strong> 방식은 vision encoder(CLIP ViT), 각 patch feature를 LLM의 token-embedding 공간으로 옮기는 작은 <strong>projector</strong>, 그리고 기성 LLM으로 이루어집니다. 이미지 patch는 마치 단어 token 수백 개인 것처럼 Transformer에 들어갑니다. LLaVA는 언어 전용 GPT-4가 이미지 캡션으로부터 생성한 instruction-following 데이터로 학습했고, 2023년에 대학 연구실 수준의 비용으로 GPT-4 스타일의 visual chat에 도달했습니다. <a class="src" href="https://arxiv.org/abs/2304.08485" target="_blank" rel="noopener">Liu 2023</a> 그보다 앞서 Flamingo는 pretrained vision 모델과 언어 모델을 cross-attention으로 이었고, prompt 안의 예시 몇 개로 새 과제를 배웠습니다. <a class="src" href="https://arxiv.org/abs/2204.14198" target="_blank" rel="noopener">Alayrac 2022</a> Llama 3의 이미지, 비디오, 음성 능력은 이런 "compositional" 방식, 즉 텍스트 모델 위에 adapter를 얹는 방식을 씁니다. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>
+@@ 84
+<strong>Natively multimodal</strong> 모델은 이런 덧붙이기를 건너뜁니다. 이미지, 오디오, 텍스트를 모두 tokenize하고 네트워크 하나를 처음부터 그 전부로 pretraining합니다. Google은 Gemini를 "처음부터 multimodal로 만들어졌다"고 설명했습니다. <a class="src" href="https://blog.google/technology/ai/google-gemini-ai/" target="_blank" rel="noopener">Google 2023</a> OpenAI의 GPT-4o는 "텍스트, vision, 오디오에 걸쳐 end-to-end로" 학습한 "autoregressive omni 모델"이어서, 별도의 받아쓰기 단계 없이 음성이 들어가고 음성이 나옵니다. <a class="src" href="https://arxiv.org/abs/2410.21276" target="_blank" rel="noopener">OpenAI 2024</a> Meta의 Chameleon은 이미지를 읽기도 하고 생성하기도 하는 early-fusion token 모델을 보여 주었고, <a class="src" href="https://arxiv.org/abs/2405.09818" target="_blank" rel="noopener">Chameleon Team 2024</a> Llama 4는 하나의 backbone 안에서 텍스트 token과 vision token의 early fusion을 씁니다. <a class="src" href="https://ai.meta.com/blog/llama-4-multimodal-intelligence/" target="_blank" rel="noopener">Meta 2025</a> 비용도 분명히 있습니다. 쓸 만한 해상도의 이미지 한 장은 수백에서 수천 개의 token이 되고, 여러 modality를 섞은 학습은 안정시키기가 더 어렵습니다.
+@@ 85
+이웃 분야 둘을 짧게 봅니다. <strong>음성</strong>에서는 Whisper가 transcript와 짝지은 오디오 680,000시간으로 학습한 encoder-decoder Transformer이고, 지금도 표준 공개 인식기입니다. omni 모델은 같은 아이디어를 LLM 안으로 접어 넣습니다. <a class="src" href="https://arxiv.org/abs/2212.04356" target="_blank" rel="noopener">Radford 2022</a> <strong>이미지 생성</strong>에서는 대부분의 시스템이 next-token 모델이 아니라 <strong>latent diffusion</strong>입니다. 네트워크가 autoencoder의 압축된 latent 공간에서 noise를 한 step씩 제거하는 법을 배우고, cross-attention을 통해 텍스트를 조건으로 받습니다. Stable Diffusion의 바탕이 된 설계입니다. <a class="src" href="https://arxiv.org/abs/2112.10752" target="_blank" rel="noopener">Rombach 2021</a> Chameleon 방식의 autoregressive 이미지 token이 주된 대안이며, 둘은 omni 모델 안에서 하나로 모이고 있습니다.
+@@ 86
+10. 공개 모델 여섯 개, 나란히 보기
+@@ 87
+모델 (연도)
+@@ 88
+Dense 또는 MoE (전체 / active)
+@@ 89
+=
+@@ 90
+주목할 점
+@@ 91
+=
+@@ 92
+=
+@@ 93
+=
+@@ 94
+학습 token 15T 이상; 128k-token vocabulary; vision과 음성은 adapter로. <a class="src" href="https://ai.meta.com/blog/meta-llama-3/" target="_blank" rel="noopener">Meta 2024</a>
+@@ 95
+=
+@@ 96
+=
+@@ 97
+GQA, query head 32개 / KV head 8개; sliding window 4,096
+@@ 98
+8k로 학습
+@@ 99
+절반 정도 크기로 Llama 2 13B를 이김.
+@@ 100
+=
+@@ 101
+MoE 46.7B / 12.9B; expert 8개, top-2
+@@ 102
+GQA, Mistral 7B와 동일
+@@ 103
+13B 비용으로 Llama 2 70B와 대등; Apache 2.0.
+@@ 104
+=
+@@ 105
+=
+@@ 106
+=
+@@ 107
+FP8 학습; multi-token prediction; auxiliary loss 없는 balancing; R1의 기반.
+@@ 108
+=
+@@ 109
+Dense 0.6B~32B; MoE 30B / 3B와 235B / 22B, expert 128개, top-8
+@@ 110
+GQA (KV head 8개)
+@@ 111
+32k~128k
+@@ 112
+thinking mode와 non-thinking mode를 한 모델에; 119개 언어. <a class="src" href="https://arxiv.org/abs/2505.09388" target="_blank" rel="noopener">Qwen 2025</a>
+@@ 113
+=
+@@ 114
+=
+@@ 115
+local 5 (window 1,024) : global 1
+@@ 116
+128k (1B는 32k)
+@@ 117
+4B 이상에 SigLIP 400M vision encoder; 모든 크기에 distillation 적용.
+@@ 118
+이제 아무도 "vanilla"를 내놓지 않습니다. 여기 있는 모든 모델에 GQA나 그보다 더 싼 방식, scaling 기법을 곁들인 RoPE, 그리고 MLP 또는 attention의 sparsity가 들어 있습니다. 2026년의 아키텍처는 부품 세트이고, model card는 어떤 부품을 골랐는지 적은 목록입니다.
+@@ 119
+<strong>"8x7B는 파라미터가 56B라는 뜻이다."</strong> 46.7B입니다. MLP expert만 복제되고 attention과 embedding은 공유됩니다.
+@@ 120
+<strong>"expert는 저마다 법률이나 화학 같은 한 분야의 전문가다."</strong> routing은 주제별이 아니라 token별로 학습됩니다. Mixtral 저자들은 expert가 주제에 따라 배정된다는 뚜렷한 패턴을 찾지 못했습니다. expert는 주제보다 구문이나 구두점 같은 token 수준의 패턴에 훨씬 더 특화됩니다. <a class="src" href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">Jiang 2024</a>
+@@ 121
+<strong>"active 파라미터라는 말은 나머지는 디스크에 둬도 된다는 뜻이다."</strong> 어떤 token이든 어느 expert로든 갈 수 있으므로 모든 expert가 메모리에 있어야 합니다. MoE가 아끼는 것은 token당 compute이지 메모리가 아닙니다.
+@@ 122
+<strong>"1M context라면 모델이 1M token을 1k token만큼 잘 읽는다."</strong> 사실 하나를 찾는 retrieval은 잘 버팁니다. 하지만 multi-hop과 aggregation 과제는 성능이 떨어지고, 가운데 있는 정보는 자주 놓칩니다.
+@@ 123
+<strong>"FlashAttention은 근사다."</strong> 정확히 같은 attention을 계산합니다. 메모리 연산의 순서만 바뀝니다.
+@@ 124
+<strong>"Mamba가 Transformer를 대체했다."</strong> 실제로 나온 것은 정확한 recall을 위해 attention layer를 남겨 둔 hybrid입니다. 지금까지 공개된 바로는 가장 큰 모델들은 여전히 attention 기반입니다.
+@@ 125
+Q1. Mixtral 8x7B는 파라미터가 46.7B인데 "12.9B 모델처럼 돈다"고 합니다. active 파라미터란 무슨 뜻일까요?
+@@ 126
+학습 중에 update되는 파라미터.
+@@ 127
+GPU 메모리에 저장해야 하는 파라미터.
+@@ 128
+token 하나를 계산하는 데 참여하는 파라미터. 공유되는 attention에 더해, 각 layer에서 router가 고르는 expert 8개 중 2개입니다.
+@@ 129
+pruning 뒤에 남은, 0이 아닌 파라미터.
+@@ 130
+정답 3. token당 compute는 active 파라미터 수에 비례합니다. 메모리는 여전히 전체 파라미터 수에 비례합니다. 어느 expert든 필요해질 수 있기 때문입니다(그래서 2번 보기가 함정입니다).
+@@ 131
+Q2. Mistral 7B는 query head가 32개인데 key/value head는 8개입니다(GQA). full multi-head attention과 비교하면 token당 KV cache는…
+@@ 132
+4배 작습니다. cache에는 key와 value만 저장되고 KV head가 4배 적기 때문입니다.
+@@ 133
+32배 작습니다.
+@@ 134
+같습니다. query도 cache되기 때문입니다.
+@@ 135
+8배 큽니다.
+@@ 136
+정답 1. query는 cache되지 않습니다. K와 V만 cache되고, GQA는 query head 네 개가 KV head 하나를 공유합니다. 그래서 token당 524 KB가 아니라 131 KB입니다.
+@@ 137
+Q3. FlashAttention이 attention을 빠르게 하는 주된 방법은…
+@@ 138
+softmax를 low-rank 행렬로 근사합니다.
+@@ 139
+멀리 있는 token에 대한 attention을 버립니다.
+@@ 140
+head를 더 적게 씁니다.
+@@ 141
+계산 순서를 바꿔, 빠른 on-chip SRAM 안에 머무는 tile 단위로 처리합니다. 그래서 전체 N×N 점수 행렬을 GPU 메모리에 쓰는 일이 없습니다. 결과는 정확합니다.
+@@ 142
+정답 4. attention의 발목을 잡은 것은 계산이 아니라 메모리 traffic이었습니다. 1번과 2번 보기는 근사 attention이나 sparse attention을 설명하는데, FlashAttention은 그런 것이 아닙니다.
+@@ 143
+Q4. 어떤 모델이 128k token에서 needle-in-a-haystack 100%를 기록했습니다. 무엇을 안전하게 결론 내릴 수 있을까요?
+@@ 144
+전체 context를 짧은 context만큼 잘 씁니다.
+@@ 145
+어느 깊이에 있든 글자 그대로의 사실 하나는 찾아낼 수 있습니다. 더 어려운 multi-hop이나 aggregation 과제, 그리고 context 가운데 있는 정보에서는 여전히 성능이 크게 떨어질 수 있습니다.
+@@ 146
+attention 비용이 context 길이에 선형입니다.
+@@ 147
+128k-token sequence로 학습했습니다.
+@@ 148
+정답 2. RULER는 거의 모든 모델이 single needle은 통과하지만 더 어려운 과제에서 32k까지 버티는 것은 절반 정도뿐임을 발견했고, "Lost in the Middle"은 U자 모양의 위치 효과를 보였습니다.
+@@ 149
+Q5. 긴 입력에서 Mamba layer가 attention보다 싼 이유는 무엇일까요?
+@@ 150
+고정 크기 state를 유지하며 token마다 한 번 update하므로, 시간은 길이에 선형이고 step당 메모리는 일정합니다. 입력에 따라 달라지는 gate가 무엇을 남기고 잊을지 정합니다.
+@@ 151
+key와 value를 4-bit로 cache합니다.
+@@ 152
+직전 4,096 token만 봅니다.
+@@ 153
+token을 expert로 보냅니다.
+@@ 154
+정답 1. 3번 보기는 sliding-window attention, 4번 보기는 MoE입니다. 고정 state의 대가는 정확한 recall이 약해지는 것이고, 그래서 hybrid는 attention layer를 몇 개 남겨 둡니다.
+@@ 155
+Q6. LLaVA 방식 모델에서 projector는 무슨 일을 할까요?
+@@ 156
+텍스트로부터 이미지를 생성합니다.
+@@ 157
+LLM의 KV cache를 압축합니다.
+@@ 158
+vision encoder의 patch feature를 LLM의 token-embedding 공간으로 옮겨, 이미지 patch가 단어 token처럼 Transformer에 들어가게 합니다.
+@@ 159
+contrastive loss로 이미지와 캡션을 정렬합니다.
+@@ 160
+정답 3. 4번 보기는 encoder를 만들어 내는 CLIP의 pretraining입니다. projector는 그 뒤에 학습하는 작은 다리로, frozen LLM이 encoder의 feature를 읽을 수 있게 해 줍니다.
+@@ 161
+MoE는 MLP 하나를 여러 expert와 router로 바꿉니다. token당 compute는 active 파라미터(Mixtral 12.9B, DeepSeek-V3 37B)를 따르고, 메모리는 전체 파라미터(46.7B, 671B)를 따릅니다. 어려운 부분은 load balancing입니다.
+@@ 162
+FlashAttention은 정확합니다. N×N 행렬을 메모리에 쓰는 대신 tile을 SRAM 안에 두어 이깁니다. GQA, MLA, sliding window는 KV cache를 줄입니다. decoding 속도와 GPU당 사용자 수를 제한하는 것이 이 cache입니다.
+@@ 163
+긴 context는 RoPE를 다시 scaling하는 것(position interpolation, YaRN)과 긴 sequence 학습에서 나옵니다. 2026년에는 128k가 하한이고 1M이 표준이지만, needle 테스트는 context를 얼마나 잘 쓰는지를 부풀려 보여 줍니다.
+@@ 164
+Mamba는 selective한 고정 크기 state를 유지해 선형 시간 sequence modeling을 합니다. 실제 서비스에 쓰이는 시스템은 정확한 recall을 위해 attention layer를 몇 개 둔 hybrid입니다(Jamba, Nemotron, Granite 4.0, Qwen3-Next, Kimi Linear).
+@@ 165
+Multimodality는 tokenization입니다. ViT encoder(CLIP이나 SigLIP으로 pretraining)에 projector를 더하면 LLM에 눈이 생깁니다. natively multimodal 모델(Gemini, GPT-4o, Chameleon, Llama 4)은 처음부터 모든 modality로 학습합니다.
+@@ 166
+<a href="https://arxiv.org/abs/1701.06538" target="_blank" rel="noopener">Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer</a> — Shazeer, Mirhoseini, Maziarz, Davis, Le, Hinton, Dean (Google Brain), ICLR 2017. 현대 MoE의 출발점: gating network, top-k 선택, 최초의 load-balancing loss.
+@@ 167
+<a href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity</a> — Fedus, Zoph, Shazeer (Google), JMLR 2022 (arXiv 2021). top-1 routing, auxiliary loss, capacity factor를 읽고 바로 구현할 수 있을 만큼 명료하게 설명합니다.
+@@ 168
+<a href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">Mixtral of Experts</a> — Jiang et al. (Mistral AI), 2024. 공개 MoE를 주류로 만든 모델을 다룬 짧은 논문. routing 분석을 다룬 Section 5가 "주제별 expert"라는 통념을 깹니다.
+@@ 169
+<a href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek-V3 Technical Report</a> — DeepSeek-AI, 2024. MLA, 잘게 나눈 expert와 shared expert, auxiliary loss 없는 balancing, FP8 학습이 보고서 하나에 담겨 있습니다. Section 2가 아키텍처입니다.
+@@ 170
+<a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</a> — Dao, Fu, Ermon, Rudra, Ré (Stanford), NeurIPS 2022. tiling 논증과 IO-complexity 증명. Figure 1만 봐도 아이디어가 이해됩니다.
+@@ 171
+<a href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener">GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</a> — Ainslie et al. (Google), EMNLP 2023. Grouped-query attention, 그리고 Llama 2와 3가 쓴 5%-compute uptraining 방법.
+@@ 172
+<a href="https://arxiv.org/abs/1911.02150" target="_blank" rel="noopener">Fast Transformer Decoding: One Write-Head is All You Need</a> — Shazeer (Google), 2019. Multi-query attention, 그리고 decoding이 느린 이유를 memory bandwidth로 설명하는 논증.
+@@ 173
+<a href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model</a> — DeepSeek-AI, 2024. multi-head latent attention이 처음 소개된 논문으로, KV cache를 93.3% 줄인 결과가 실려 있습니다.
+@@ 174
+<a href="https://arxiv.org/abs/2309.00071" target="_blank" rel="noopener">YaRN: Efficient Context Window Extension of Large Language Models</a> — Peng, Quesnelle, Fan, Shippole, 2023. 지금 대부분의 long-context 공개 모델이 쓰는, frequency를 고려한 RoPE scaling.
+@@ 175
+<a href="https://arxiv.org/abs/2404.06654" target="_blank" rel="noopener">RULER: What's the Real Context Size of Your Long-Context Language Models?</a> — Hsieh et al. (NVIDIA), COLM 2024. needle 테스트만으로는 부족한 이유를 보여 주는 벤치마크. 유효 context와 주장된 context를 비교한 표를 읽어 보세요.
+@@ 176
+<a href="https://arxiv.org/abs/2312.00752" target="_blank" rel="noopener">Mamba: Linear-Time Sequence Modeling with Selective State Spaces</a> — Gu, Dao, 2023. selective SSM과 hardware-aware scan. Section 3가 핵심이고 appendix에 유도 과정이 있습니다.
+@@ 177
+<a href="https://arxiv.org/abs/2403.19887" target="_blank" rel="noopener">Jamba: A Hybrid Transformer-Mamba Language Model</a> — Lieber et al. (AI21 Labs), 2024. 최초의 production hybrid. Mamba 모델에 attention layer가 실제로 몇 개 필요한지 따져 본 ablation이 있습니다.
+@@ 178
+<a href="https://arxiv.org/abs/2010.11929" target="_blank" rel="noopener">An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale</a> — Dosovitskiy et al. (Google), ICLR 2021 (arXiv 2020). Vision Transformer: 이미지를 patch token으로.
+@@ 179
+<a href="https://arxiv.org/abs/2103.00020" target="_blank" rel="noopener">Learning Transferable Visual Models From Natural Language Supervision</a> — Radford et al. (OpenAI), ICML 2021. CLIP: contrastive image-text pretraining과 zero-shot 분류. 대부분의 vision-language 모델이 출발점으로 삼는 encoder입니다.
+@@ 180
+<a href="https://arxiv.org/abs/2304.08485" target="_blank" rel="noopener">Visual Instruction Tuning</a> — Liu, Li, Wu, Lee, NeurIPS 2023. LLaVA: encoder, projector, LLM, 그리고 GPT-4가 생성한 instruction 데이터. 공개 multimodal 모델의 원형입니다.
+@@ 181
+다음: Day 12 — LLM 잘 쓰기: prompting, RAG, tool, agent

@@ -1,0 +1,110 @@
+@@ 1
+=
+@@ 2
+=
+@@ 3
+다음 단어를 예측하도록 pre-training한 Transformer 하나를 가볍게 fine-tuning하면, 열두 가지 task에서 손수 설계한 모델들을 이긴다는 것을 보여 주었습니다.
+@@ 4
+=
+@@ 5
+12-layer decoder-only Transformer를 책 7,000권으로 next-token prediction을 시켜 pre-training합니다. 그런 다음 입력 형식을 아주 조금 바꾸고 linear layer 하나만 더해 그 네트워크 그대로 task마다 fine-tuning하면, 벤치마크 12개 중 9개에서 새로운 state of the art를 얻습니다.
+@@ 6
+두 아이가 종목이 열두 개인 학교 대회에 나간다고 해 봐요. 이야기 끝맺기, 글을 읽고 질문에 답하기, 뜻이 같은 두 문장 찾아내기 같은 종목들이에요. 첫 번째 아이는 종목마다 따로 훈련해요. 코치가 종목 하나하나에 맞춘 특별 연습을 짜 주죠. 두 번째 아이는 좀 이상한 걸 해요. 몇 달 동안 그냥 읽기만 해요. 소설 7,000권을 처음부터 끝까지 읽으면서 내내 한 가지 놀이만 하죠. "책장을 넘기기 전에 다음 단어 맞히기"예요. 그러다 보니 이 놀이를 무서울 만큼 잘하게 돼요. 그리고 대회를 며칠 앞두고 종목마다 딱 반나절씩만 연습해요. 그런데도 열두 종목 중 아홉 개에서 우승해요. 왜일까요? 이야기에서 다음 단어를 맞히려면 누가 무엇을 했는지, 사람들이 어떤 기분인지, 보통 그다음에 무슨 일이 일어나는지 이해해야 하거든요. 열두 종목이 시험하는 게 바로 그거라서, 조금만 연습해도 그 실력을 각 종목에 맞게 쓸 수 있어요. 이 논문이 바로 그 두 번째 아이예요. 먼저 전부 읽고 나중에 전문 분야를 정한다는 이 요령은, 그 뒤로 모든 큰 AI 모델이 따른 레시피가 되었어요.
+@@ 7
+언어 이해를 위한 label 달린 데이터는 드물고 비쌉니다. 반면 가공하지 않은 텍스트는 거의 공짜입니다. 2018년 초에는 label 없는 텍스트가 도움이 된다는 것까지는 알려져 있었지만, 어떻게 잘 활용할지는 몰랐습니다. word vector는 단어 하나하나만 담았을 뿐 문맥은 전혀 담지 못했습니다. ELMo는 bidirectional LSTM에서 문맥이 반영된 feature를 뽑아 주었지만, 그 위에 올릴 아키텍처는 여전히 task마다 따로 필요했습니다 <a class="src" href="https://arxiv.org/abs/1802.05365" target="_blank" rel="noopener">Peters 2018</a>. ULMFiT은 LSTM 언어 모델 전체를 fine-tuning했지만 텍스트 분류에만 적용했습니다 <a class="src" href="https://arxiv.org/abs/1801.06146" target="_blank" rel="noopener">Howard 2018</a>. 두 가지 질문이 남아 있었습니다. 어떤 pre-training objective가 가장 잘 transfer되는가, 그리고 입력이 문장 두세 개의 묶음인 task에, 매번 네트워크를 다시 설계하지 않고 학습된 representation을 어떻게 옮길 것인가 하는 질문입니다 <a class="src" href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf" target="_blank" rel="noopener">Radford 2018</a>.
+@@ 8
+단계는 둘, 네트워크는 하나입니다. 첫 단계는 <strong>generative pre-training</strong>입니다. 길게 이어지는 책 텍스트에서 다음 token 각각의 확률을 최대화하도록 Transformer decoder를 학습시킵니다. 둘째 단계는 <strong>discriminative fine-tuning</strong>입니다. 모든 가중치를 그대로 두고, 마지막 token의 hidden state 위에 linear layer 하나를 더한 뒤 label 달린 task로 짧게 학습시킵니다. "네트워크 하나"를 가능하게 하는 것은 <strong>task-aware input transformation</strong>입니다. 문장 쌍이나 객관식 문제를 위한 새 head를 만드는 대신, 입력을 특수한 delimiter token이 들어간 token sequence 하나로 다시 씁니다. 그래서 pre-training된 모델은 pre-training 때 보던 것과 같은 종류의 입력을 보게 됩니다. fine-tuning 중에 작은 보조 언어 모델링 loss(가중치 λ = 0.5)를 더하면 큰 데이터셋에서 도움이 됩니다.
+@@ 9 attr
+GPT-1 아키텍처와 fine-tuning을 위한 입력 변환
+@@ 10
+<a class="src" href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf" target="_blank" rel="noopener">Figure 1, Radford et al. 2018</a> 왼쪽: pretraining에 쓰인 12-layer decoder-only Transformer. 오른쪽: 모든 task(분류, entailment, 유사도, 객관식)를 Start, Delim, Extract token이 들어간 token sequence 하나로 눌러 담습니다. 그래서 같은 네트워크를 모든 task에 fine-tuning할 수 있습니다.
+@@ 11
+데이터: BooksCorpus. 출간되지 않은 책 7,000권 이상으로, 뒤섞인 문장이 아니라 길게 이어지는 텍스트가 들어 있어서 선택되었습니다 (Section 4.1).
+@@ 12
+모델: masked self-attention을 쓰는 12-layer decoder-only Transformer입니다. state는 768차원, head는 12개, feed-forward layer의 너비는 3072이며, learned position embedding, GELU activation, 그리고 merge 40,000번으로 만든 byte-pair-encoding vocabulary를 씁니다 (<a href="#d2">Day 2</a>). 나중에 117M 파라미터라고 불리게 된 크기입니다.
+@@ 13
+Pre-training: 512 token짜리 sequence 64개로 이루어진 mini-batch로 100 epoch 동안 학습하며, 최대 learning rate 2.5e-4의 Adam과 cosine schedule을 씁니다. objective는 <a href="#d1">Day 1</a>에 나온 평범한 next-token likelihood입니다.
+@@ 14
+입력 변환 (Figure 1, 오른쪽): entailment는 <code>premise $ hypothesis</code>가 됩니다. 유사도는 두 순서로 모두 실행해 두 출력을 더합니다. 객관식은 context를 후보 답 각각과 따로 붙여 실행한 뒤 점수들에 softmax를 취합니다.
+@@ 15
+Fine-tuning: 보통 3 epoch, learning rate 6.25e-5, batch size 32이며, loss는 L2(C) + 0.5·L1(C)입니다. 여기서 L1은 task 텍스트에 대한 언어 모델 loss입니다.
+@@ 16
+네 묶음, 12개 데이터셋으로 평가합니다: natural language inference (5), 질의응답과 상식 추론 (2), 의미 유사도 (3), 분류 (2).
+@@ 17 attr
+transfer한 layer 수의 효과와 pretraining 중의 zero-shot 성능
+@@ 18
+<a class="src" href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf" target="_blank" rel="noopener">Figure 2, Radford et al. 2018</a> 왼쪽: pretraining된 layer를 더 많이 transfer할수록 결과가 계속 좋아집니다. layer 전체가 쓸모 있는 것을 배웠다는 뜻입니다. 오른쪽: 여러 task의 zero-shot 점수가 pretraining 동안 꾸준히 오릅니다. 언어 모델이 아무도 가르치지 않은 task를 익힌다는 것을 일찍이 보여 준 단서입니다.
+@@ 19
+=
+@@ 20
+이전 최고 기록
+@@ 21
+Fine-tuning한 Transformer LM
+@@ 22
+MultiNLI, matched (정확도)
+@@ 23
+QNLI (정확도)
+@@ 24
+Story Cloze (정확도)
+@@ 25
+RACE (정확도)
+@@ 26
+=
+@@ 27
+GLUE 종합 점수
+@@ 28
+Table 2–4의 수치입니다 <a class="src" href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf" target="_blank" rel="noopener">Radford 2018</a>. 이 모델은 데이터셋 12개 중 9개에서 새로운 state of the art를 세웠습니다. 솔직하게 밝힌 실패 하나는 예제가 2,490개인 데이터셋 RTE로, multi-task biLSTM의 61.7에 못 미치는 56.0을 기록했습니다. 가장 흥미로운 부분은 분석 section입니다. pre-training된 layer를 더 많이 transfer할수록 성능이 꾸준히 좋아졌습니다 (Figure 2, 왼쪽). pre-training 없이는 같은 아키텍처의 task 평균이 74.7이 아니라 59.9였고, 같은 레시피에서 Transformer를 LSTM으로 바꾸면 69.1이 나왔습니다 (Table 5). 그리고 fine-tuning한 적 없는 task에 대한 모델의 zero-shot 능력이 pre-training이 진행되는 동안 꾸준히 올랐습니다 (Figure 2, 오른쪽). 저자들은 이 단서를 1년 뒤 <a href="#p-gpt2">GPT-2</a>에서 이어 갔습니다.
+@@ 29
+이것이 바로 원형입니다. decoder-only Transformer를 다음 token을 예측하도록 학습시킨 다음 용도에 맞게 조정하는 것입니다. GPT-2는 이를 10배로, GPT-3는 1,000배로 키웠습니다. "나중에 fine-tuning" 단계는 supervised fine-tuning과 RLHF가 되었고 (<a href="#d8">Day 8</a>), 이후에는 LoRA 같은 parameter-efficient 기법이 되었습니다 (<a href="#d10">Day 10</a>). 설계 문제 하나도 여기서 정리되었습니다. 저자들은 같은 네트워크로 가공하지 않은 텍스트에 pre-training도 하고 생성도 할 수 있도록 causal mask를 쓰는 decoder를 골랐습니다. 오늘날의 모델이 글을 쓸 수 있는 것은 이 선택 덕분입니다.
+@@ 30
+왼쪽에서 오른쪽으로만 읽는 것은 이해 task에서 실제로 불리하며, 넉 달 뒤 <a href="#p-bert">BERT</a>가 이를 직접 보여 주었습니다. 같은 크기의 bidirectional encoder로 GLUE가 75.1에서 79.6으로 올랐고, BERT를 left-to-right로만 제한한 ablation에서는 그 향상분의 대부분이 사라졌습니다 (그 논문의 Table 5) <a class="src" href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">Devlin 2018</a>. 학습 corpus는 이후의 어떤 기준으로 보아도 작았고(약 800M 단어), context는 512 token이었으며, task마다 여전히 label 달린 예제와 따로 fine-tuning한 모델 사본이 필요했습니다. 다음 단계는 fine-tuning 단계를 아예 없앨 수 있는지 묻는 것이었고, 이것이 <a href="#p-gpt2">GPT-2</a>와 <a href="#p-gpt3">GPT-3</a>가 답하는 질문입니다.
+@@ 31
+12쪽이고 부록은 없습니다. Figure 1이 방법 전체입니다. 왼쪽 절반은 아키텍처이고, 오른쪽 절반은 각 task 유형을 sequence 하나로 다시 쓰는 방법을 보여 줍니다. Section 3.3과 함께 읽으세요. Section 4.1에는 정확한 hyperparameter가 나열되어 있어 nanoGPT로 재현해 보고 싶을 때 유용합니다. 결과는 Table 2, 3, 4에 있습니다. 시간은 대부분 Section 5 (Analysis)에 쓰세요. Figure 2와 Table 5가 pre-training과 Transformer가 둘 다 왜 중요한지 보여 주는 근거입니다. 약 45분.
+@@ 32
+Q1. 이 논문에서 pre-training한 것은 무엇일까요?
+@@ 33
+다음 token을 예측하는 decoder-only Transformer
+@@ 34
+mask로 가린 단어를 채우는 encoder
+@@ 35
+2-layer LSTM
+@@ 36
+encoder–decoder 번역 모델
+@@ 37
+정답 1. causal mask와 next-token objective를 쓰는 12-layer Transformer decoder입니다. mask를 쓰는 encoder는 BERT이고, LSTM은 ELMo와 ULMFiT입니다.
+@@ 38
+Q2. 저자들은 아키텍처를 바꾸지 않고 입력 문장이 둘인 task를 어떻게 처리했을까요?
+@@ 39
+네트워크 사본 두 개를 따로 사용
+@@ 40
+각 문장의 word vector를 평균
+@@ 41
+새 cross-attention layer를 학습
+@@ 42
+delimiter token으로 문장들을 이어 붙여 sequence 하나로 연결
+@@ 43
+정답 4. task-aware input transformation이 문장 쌍과 객관식 문항을 sequence 하나로 다시 쓰므로, 새로 추가되는 것은 linear 출력 layer뿐입니다.
+@@ 44
+Q3. ablation에서 같은 Transformer를 pre-training 없이 task에 학습시켰을 때 평균 점수는 어떻게 되었을까요?
+@@ 45
+74.7에서 69.1로 떨어졌다
+@@ 46
+74.7에서 72.8로 떨어졌다
+@@ 47
+74.7에서 59.9로 떨어졌다
+@@ 48
+74.7 그대로였다
+@@ 49
+정답 3. Table 5: pre-training 없이는 59.9입니다. 69.1은 pre-training한 LSTM이고, 72.8은 GLUE 점수로 전혀 다른 숫자입니다.
+@@ 50
+=
+@@ 51
+=
+@@ 52
+=
+@@ 53
+=
+@@ 54
+=
+@@ 55
+=

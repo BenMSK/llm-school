@@ -1,0 +1,320 @@
+@@ 1
+<span class="eyebrow">1주차 · Day 2</span>
+@@ 2
+Token과 embedding
+@@ 3
+오늘을 마치면 텍스트가 신경망이 쓸 수 있는 숫자로 바뀌는 과정을 설명하고, byte-pair encoding 알고리즘을 손으로 돌려 보고, LLM의 이상한 실패 가운데 어떤 것이 사실은 tokenizer의 실패인지 예측할 수 있습니다.
+@@ 4
+약 90분 · Day 1 필요
+@@ 5
+모델은 글자도 단어도 보지 않습니다. Tokenizer가 텍스트를 고정된 vocabulary에 있는 조각으로 자르고, 각 조각은 정수 id를 받고, 각 id는 학습된 벡터가 담긴 큰 표에서 한 행을 고릅니다. 이 벡터, 곧 embedding이 신경망이 읽는 유일한 입력입니다. 모델이 텍스트를 세고, 철자를 다루고, 가격을 매기는 방식에서 이상해 보이는 점은 거의 모두 이 설계 선택 하나에서 나옵니다.
+@@ 6
+1. 문자, 단어, 아니면 그 사이 어딘가?
+@@ 7
+모델은 다음 <strong>token</strong>(토큰)을 예측합니다. 그렇다면 먼저 token을 무엇으로 삼을지 정해야 합니다. 자연스러운 답은 세 가지이고, 저마다 치러야 할 비용이 있습니다.
+@@ 8
+<strong>문자.</strong> 글자, 숫자, 문장 부호 하나하나를 token으로 삼습니다. Vocabulary가 아주 작고 "모르는" 것이 절대 생기지 않습니다. 하지만 "The cat sat on the mat"은 token 22개가 되고, token 하나하나에는 의미가 거의 담기지 않습니다. Sequence도 길어져서 비용이 큽니다. <a href="#d4">Day 4</a>에서 보겠지만 attention 비용은 길이의 제곱에 비례해 늘어납니다.
+@@ 9
+<strong>단어.</strong> 공백과 문장 부호를 기준으로 자릅니다. Token마다 의미가 있고 sequence가 짧습니다. 하지만 vocabulary가 폭발적으로 커집니다. "love", "loves", "loved", "loving"이 아무것도 공유하지 않는 별개 항목이 되고, 목록에 없는 단어(새 이름, 오타, "unbelievableness")는 unknown token 하나로 바뀌어 의미를 통째로 잃습니다.
+@@ 10
+<strong>Subword.</strong> 흔한 단어는 통째로 두고 드문 단어는 익숙한 조각으로 쪼갭니다. "unbelievableness"는 "un", "believ", "able", "ness"가 될 수 있습니다. 네 token 모두 다른 단어 수천 개에도 나오는 조각입니다. 모르는 것이 생기지 않고 sequence도 짧게 유지됩니다. 2018년 이후의 대규모 언어 모델은 모두 이 방식의 한 변형을 씁니다. <a class="src" href="https://huggingface.co/docs/transformers/tokenizer_summary" target="_blank" rel="noopener">Hugging Face 2026</a>
+@@ 11
+단위
+@@ 12
+Vocabulary 크기
+@@ 13
+"The cat sat on the mat"의 token 수
+@@ 14
+모르는 단어?
+@@ 15
+문제점
+@@ 16
+문자
+@@ 17
+약 100–300
+@@ 18
+없음
+@@ 19
+긴 sequence, token당 의미 없음
+@@ 20
+단어
+@@ 21
+수십만 개 이상
+@@ 22
+자주
+@@ 23
+거대한 표, 단어 변화형끼리 공유 없음
+@@ 24
+Subword
+@@ 25
+6 (흔한 단어는 통째로)
+@@ 26
+숫자, 이름, 영어 외 텍스트가 이상하게 쪼개짐
+@@ 27
+Subword vocabulary는 LEGO 상자와 같습니다. 특별한 모양의 큰 브릭 몇 개는 늘 쓰기 때문에 들어 있고(바퀴 하나, 문 하나), 나머지는 모두 작은 표준 브릭으로 조립합니다. 상자에 담을 수 있는 브릭 종류의 수는 정해져 있으며, 사람들이 가장 자주 만드는 것을 가장 적은 브릭으로 만들 수 있도록 고릅니다. 어떤 특수 브릭이 상자에 들어갈 자격이 있는지 정하는 것이 byte-pair encoding입니다.
+@@ 28
+2. Byte-pair encoding, 한 단계씩
+@@ 29
+<strong>Byte-pair encoding</strong>(BPE)은 요즘 tokenizer 대부분이 vocabulary를 고를 때 쓰는 알고리즘입니다. Philip Gage가 1994년에 압축 기법으로 제안했습니다. 인접한 바이트 쌍 가운데 가장 흔한 것을 찾아 새로운 바이트 하나로 바꾸는 일을 반복하는 방식입니다. <a class="src" href="https://en.wikipedia.org/wiki/Byte-pair_encoding" target="_blank" rel="noopener">Wikipedia 2026</a> Sennrich, Haddow, Birch가 2016년에 이를 번역에 맞게 고쳤습니다. 학습 텍스트의 문자에 같은 merge를 적용하고, 정해 둔 횟수만큼 merge한 뒤 멈추면, 그때 남은 조각들이 vocabulary가 됩니다. 이들의 동기는 드문 단어였습니다. 이전 시스템은 드문 단어를 사전으로 처리했는데, subword를 쓰자 독일어와 러시아어로의 번역이 BLEU 1점 넘게 좋아졌습니다. <a class="src" href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener">Sennrich 2016</a>
+@@ 30
+학습 알고리즘은 짧아서 전체를 그대로 적을 수 있습니다.
+@@ 31
+다음은 <code>low</code> ×5, <code>lower</code> ×2, <code>newest</code> ×6, <code>widest</code> ×3, <code>yes</code> ×2로 이루어진 작은 예제 텍스트로 직접 따라가 본 것입니다. 먼저 문자로 쪼갭니다. <code>l o w</code>, <code>l o w e r</code>, <code>n e w e s t</code>, <code>w i d e s t</code>, <code>y e s</code>.
+@@ 32
+=
+@@ 33
+가장 빈번한 쌍
+@@ 34
+횟수
+@@ 35
+2위
+@@ 36
+Merge 후의 텍스트
+@@ 37
+=
+@@ 38
+=
+@@ 39
+=
+@@ 40
+=
+@@ 41
+=
+@@ 42
+o + w (7, 동률)
+@@ 43
+=
+@@ 44
+=
+@@ 45
+=
+@@ 46
+네 번 merge하고 나면 vocabulary는 원래 문자 11개에 <code>es</code>, <code>est</code>, <code>lo</code>, <code>low</code>를 더한 것입니다. 접미사 "est"는 어떤 온전한 단어보다도 먼저 발견되었는데, 순전히 자주 나왔기 때문입니다. Merge 3은 동률이었습니다. 구현마다 정해진 규칙으로 동률을 깨는데, 같은 데이터로 학습한 두 tokenizer가 똑같은 경우가 드문 이유 가운데 하나입니다. 새 텍스트를 tokenize할 때는 아무것도 다시 세지 않습니다. 문자로 쪼갠 다음 저장해 둔 merge를 순서대로 적용하면 됩니다. "lowest"는 <code>low</code> <code>est</code>가 되고, 한 번도 본 적 없는 "slowest"는 <code>s</code> <code>low</code> <code>est</code>가 됩니다.
+@@ 47
+직접 해 보기: 아래 위젯은 이 알고리즘을 예시 텍스트에 대해 클릭 한 번에 merge 한 번씩 실행합니다. 그런 다음 직접 문장을 입력해 학습된 tokenizer가 어떻게 쪼개는지 보세요.
+@@ 48
+눈여겨볼 점: 초반 merge는 흔한 글자 쌍과 접미사이고, 뒤쪽 merge는 흔한 단어 전체이며, 드물거나 철자가 틀린 단어는 여러 조각으로 흩어집니다. 긴 숫자와 다른 언어의 단어도 넣어 보세요.
+@@ 49
+3. Tokenizer 계열
+@@ 50
+BPE에는 친척이 여럿 있습니다. 모두 subword를 만들어 내지만, subword를 고르는 방법과 무엇을 출발 알파벳으로 삼는지가 다릅니다.
+@@ 51
+<strong>WordPiece</strong>는 Google의 변형으로, BERT가 사용합니다. 쌍을 이루는 각 부분의 빈도에 비해 합친 쌍의 빈도가 가장 높은 것을 merge하므로, 우연보다 더 자주 함께 나오는 쌍을 선호합니다. <a class="src" href="https://static.googleusercontent.com/media/research.google.com/en//pubs/archive/37842.pdf" target="_blank" rel="noopener">Schuster 2012</a> <a class="src" href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">Devlin 2018</a> 단어를 이어 가는 조각에 붙는 <code>##</code> 접두사로 WordPiece의 출력을 알아볼 수 있습니다. 예를 들면 <code>play</code> <code>##ing</code>입니다.
+@@ 52
+<strong>Unigram</strong>은 반대 방향으로 갑니다. 거대한 후보 vocabulary에서 시작해, 없애도 텍스트의 확률 모델에 가장 적게 손해를 주는 조각을 반복해서 제거하고, 목표 크기에 이르면 멈춥니다. 한 단어를 분할하는 방법이 여러 개 남아 있으므로 학습 중에 서로 다른 분할을 sampling할 수 있고, 이것이 regularization 역할을 합니다. <a class="src" href="https://arxiv.org/abs/1804.10959" target="_blank" rel="noopener">Kudo 2018</a> <strong>SentencePiece</strong>는 BPE나 Unigram을 원시 텍스트에 직접 실행하는 라이브러리입니다. 공백을 보통 기호(<code>▁</code>로 표시)로 취급하므로, 일본어나 중국어처럼 단어 사이에 공백을 쓰지 않는 언어에서도 동작합니다. <a class="src" href="https://arxiv.org/abs/1808.06226" target="_blank" rel="noopener">Kudo &amp; Richardson 2018</a> T5는 이를 Unigram과 함께 썼고, 초기 Llama 모델은 BPE와 함께 썼습니다. <a class="src" href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">Touvron 2023</a>
+@@ 53
+<strong>Byte-level BPE</strong>는 마지막으로 남은 "모르는 것" 문제를 해결합니다. 기본 알파벳이 문자라면, 한 번도 본 적 없는 문자(이모지, 드문 한자)가 들어 있는 텍스트는 여전히 tokenizer를 망가뜨립니다. GPT-2는 그 대신 UTF-8 텍스트에서 가능한 바이트 값 256개에서 출발합니다. 그래서 어떤 언어의 어떤 문자열이든 인코딩할 수 있고, merge는 바이트에서부터 쌓아 올라갑니다. <a class="src" href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Radford 2019</a> 현재 모델은 거의 모두 이 방식을 씁니다. <strong>tiktoken</strong>은 OpenAI가 오픈소스로 공개한 빠른 byte-level BPE 구현입니다. GPT-3.5와 GPT-4가 tiktoken의 vocabulary를 쓰고, Meta는 그 가운데 하나를 바탕으로 Llama 3의 tokenizer를 만들었습니다. <a class="src" href="https://github.com/openai/tiktoken" target="_blank" rel="noopener">OpenAI 2022</a>
+@@ 54
+4. Vocabulary 크기, 그리고 그 크기가 된 이유
+@@ 55
+GPT-2의 vocabulary에는 항목이 50,257개 있습니다. 바이트 token 256개, 학습한 merge 50,000개, 그리고 special token인 end-of-text token 1개입니다. <a class="src" href="https://huggingface.co/docs/transformers/tokenizer_summary" target="_blank" rel="noopener">Hugging Face 2026</a> GPT-4의 vocabulary는 약 100,000개입니다. <a class="src" href="https://en.wikipedia.org/wiki/Byte-pair_encoding" target="_blank" rel="noopener">Wikipedia 2026</a> Llama 3는 128K입니다. tiktoken에서 가져온 token 100K에, 영어 외 언어를 더 잘 지원하도록 고른 28K를 더했습니다. 그 효과는 token당 문자 수로 잽니다. 영어 텍스트에서 Llama 2의 tokenizer는 평균 3.17이었고 Llama 3의 tokenizer는 평균 3.94이므로, 같은 문서에 드는 token이 약 20% 줄어듭니다. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>
+@@ 56
+그렇다면 항목을 100만 개로 늘려 모든 단어를 token 하나로 만들면 안 될까요? 이유는 세 가지입니다. 첫째, embedding 표가 vocabulary와 함께 커지고(계산은 7절에 있습니다), 매 step마다 모든 token에 점수를 매기는 출력 layer도 함께 커집니다. 둘째, 드문 token은 학습 중에 드물게 나타나므로 그 벡터가 제대로 학습되지 않습니다. 50번 나오는 단어는 각각 100만 번 나오는 조각 두 개로 표현하는 편이 낫습니다. 셋째, 너무 구체적인 token은 공유를 하지 못합니다. "unhappiness"가 token 하나라면 "happiness"에서 아무것도 배우지 못합니다. 적정 크기는 모델과 데이터셋이 커지면서 위로 옮겨 왔습니다. BERT 시절의 약 30,000에서 오늘날에는 100,000–250,000입니다. 이것은 trade-off이지 법칙이 아닙니다.
+@@ 57
+5. Token은 비용과 메모리의 단위
+@@ 58
+모델이 token 단위로 생각한다는 것을 알고 나면, 실용적인 사실 몇 가지가 저절로 이해됩니다.
+@@ 59
+<strong>가격.</strong> 상용 API는 token 100만 개당 요금을 매기고, 입력과 출력을 따로 계산합니다. Compute가 token 수에 비례하기 때문입니다. 영어 산문에서 token 하나는 문자 3–4개, 단어로는 약 4분의 3개입니다. 따라서 1,000단어짜리 문서는 약 1,300 token입니다. 코드와 숫자는 더 많이 듭니다.
+@@ 60
+<strong>Context window.</strong> 모델이 한 번에 고려할 수 있는 텍스트의 최대 분량도 token으로 셉니다. GPT-2는 1,024 token, 약 750단어를 볼 수 있었습니다. <a class="src" href="https://huggingface.co/openai-community/gpt2/raw/main/config.json" target="_blank" rel="noopener">Hugging Face 2026</a> Llama 3 모델은 128K token을 지원하는데, 대략 300쪽짜리 책 한 권입니다. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> 긴 context가 inference 때 메모리를 차지하는 이유는 <a href="#d7">Day 7</a>에서 설명합니다.
+@@ 61
+<strong>언어 간 불평등.</strong> Vocabulary는 주로 영어 텍스트에서 학습되므로, 같은 문장이라도 다른 언어에서는 보통 더 많은 token으로 쪼개집니다. Petrov와 동료들은 같은 내용인데도 일부 언어에서는 영어보다 token이 최대 15배 드는 것을 확인했습니다. 그 언어 사용자에게는 가격이 더 비싸고, context window의 여유가 줄고, 응답이 느려진다는 뜻입니다. <a class="src" href="https://arxiv.org/abs/2305.15425" target="_blank" rel="noopener">Petrov 2023</a> Llama 3가 vocabulary 가운데 28K를 영어 외 조각에 쓴 이유가 바로 이것입니다.
+@@ 62
+스티커북에 있는 스티커만으로 메시지를 보내야 하고, 스티커 하나에 동전 하나를 낸다고 상상해 보세요. 스티커북에는 "the" 스티커, "cat" 스티커, "ing" 스티커가 있고, 급할 때 쓰는 글자 하나짜리 스티커도 있어요. 흔한 영어 단어는 동전 하나면 돼요. 드문 단어나 긴 숫자, 다른 나라 말의 단어는 작은 스티커를 잔뜩 붙여 한 글자씩 써야 해서 동전이 더 들어요. 컴퓨터는 여러분이 쓴 글자를 보지 못하고 어떤 스티커를 썼는지만 봐요. 그래서 글자 수 세기를 잘 못할 수 있어요. 스티커마다 무슨 글자가 찍혀 있는지 일일이 기억해 내야 하니까요.
+@@ 63
+6. Tokenizer가 발목을 잡을 때: strawberry, 산수, 철자
+@@ 64
+유명한 LLM 실수 가운데 상당수는 reasoning의 실패가 아닙니다. 모델이 말 그대로 볼 수 없는 것에 대해 질문을 받았기 때문입니다.
+@@ 65
+<strong>글자 세기.</strong> 2024년에는 "strawberry에 r이 몇 개 있나요?"가 표준 시험처럼 쓰였고, 많은 모델이 세 개가 아니라 두 개라고 답해 틀렸습니다. 이 단어는 token 한두 개이므로 모델은 "r"을 받아 본 적이 없습니다. 그 token의 철자가 무엇인지 학습 때의 기억에서 떠올려야 하는데, 철자 지식은 웹 텍스트에 간접적으로만 들어 있습니다. Karpathy의 tokenizer 강의가 이 문제와 관련된 실패들(문자열 뒤집기, 단어 수 세기)을 차례로 짚어 줍니다. <a class="src" href="https://www.youtube.com/watch?v=zduSFxRajkE" target="_blank" rel="noopener">Karpathy 2024</a> 단어를 먼저 한 글자씩 풀어 쓰게 하면 모델은 대개 맞힙니다. 그러면 글자 하나하나가 독립된 token이 되기 때문입니다.
+@@ 66
+<strong>산수.</strong> 숫자는 merge 표가 우연히 학습한 대로 쪼개집니다. 그래서 "1234567"은 "123", "456", "7"이 되는데 "7654321"은 "765", "43", "21"이 될 수 있습니다. 자릿수 묶음이 서로 맞지 않는 수를 더하는 일은 필요 이상으로 어려워집니다. Singh과 Strouse는 숫자가 오른쪽부터 묶이도록 쉼표를 넣기만 해도 GPT-3.5와 GPT-4의 산수 정확도가 눈에 띄게 올라간다는 것을 보였습니다. 모델은 전혀 바꾸지 않았습니다. <a class="src" href="https://arxiv.org/abs/2402.14903" target="_blank" rel="noopener">Singh 2024</a> 이런 이유로 최근 tokenizer 몇몇은 숫자를 한 자리씩 또는 세 자리씩 쪼갭니다.
+@@ 67
+<strong>오타와 형식.</strong> 철자가 틀린 단어는 모델이 함께 본 적이 드문 낯선 조각들로 흩어집니다. 그래서 오타 하나가 쉬운 질문을 틀리게 만들 수 있습니다. 큰 모델일수록 영향을 덜 받고, 분할을 무작위로 바꿔 가며 학습하면 도움이 됩니다. <a class="src" href="https://arxiv.org/abs/2406.11687" target="_blank" rel="noopener">Chai 2024</a> 대소문자도 영향을 줍니다. "Hello", "hello", " hello"(앞에 공백이 있음)는 서로 다른 token 세 개입니다. 공백은 token의 일부입니다. Prompt가 공백으로 끝나면 출력이 나빠지는 일이 잦은 것도 그래서입니다. 모델은 그 공백이 다음 단어에 붙어 있을 것으로 기대했기 때문입니다.
+@@ 68
+교훈은 이렇습니다. 문자나 숫자 자릿수에 좌우되는 작업이라면 모델이 풀어 쓰게 하거나 그 작업을 tool에 맡기세요(<a href="#d12">Day 12</a>). 그리고 모델의 지능을 탓하기 전에 tokenizer가 무엇을 했는지 확인하세요.
+@@ 69
+7. Embedding: 벡터가 되는 token
+@@ 70
+Tokenizer의 출력은 정수 목록입니다. 예를 들어 GPT-2의 vocabulary에서 "The cat sat"은 <code>[464, 3797, 3332]</code>입니다. 이런 정수는 이름표이지 양이 아닙니다. Token 3797이 token 464보다 "더 큰" 것이 아닙니다. 신경망에는 더하고 곱할 수 있는 수가 필요하므로, 모든 언어 모델의 첫 layer는 각 id를 실수 벡터로 바꿉니다. 이 벡터를 그 token의 <strong>embedding</strong>(임베딩)이라고 합니다.
+@@ 71
+작동 원리는 lookup table입니다. <strong>embedding matrix</strong>는 vocabulary 항목마다 행이 하나, 벡터의 차원마다 열이 하나 있는 행렬입니다. Token id 3797을 조회한다는 것은 3797번 행을 꺼낸다는 뜻입니다. GPT-2 small에는 숫자 768개짜리 행이 50,257개 있습니다. <a class="src" href="https://huggingface.co/openai-community/gpt2/raw/main/config.json" target="_blank" rel="noopener">Hugging Face 2026</a> 50,257 × 768 ≈ 3,860만 개(38.6M)의 파라미터로, 모델 전체 1억 2,400만 개(124M)의 3분의 1에 가깝습니다. Llama 3 405B에는 숫자 16,384개짜리 행이 128K개 있어 <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> 파라미터가 약 21억 개(2.1B)인데, 이는 모델의 0.5%에 불과합니다. 모델이 커질수록 균형이 어떻게 달라지는지를 보여 줍니다.
+@@ 72
+이 숫자들을 누가 직접 적어 넣는 것이 아닙니다. 처음에는 무작위 값이고, 다른 모든 것과 마찬가지로 학습됩니다(<a href="#d3">Day 3</a>). 이 숫자들이 받는 압력은 다음 token 예측에 도움이 되라는 것뿐이므로, 비슷한 context에 나오는 token은 비슷한 벡터를 갖게 됩니다. n-gram은 하지 못했던 "dog sat / cat sat" 사이의 공유가 이렇게 이루어집니다.
+@@ 73 attr
+텍스트가 token으로 쪼개지고, 각 token은 정수 id가 되며, 각 id는 embedding matrix에서 한 행을 고릅니다. 그 행이 숫자로 이루어진 벡터입니다.
+@@ 74
+텍스트
+@@ 75
+=
+@@ 76
+=
+@@ 77
+=
+@@ 78
+=
+@@ 79
+embedding matrix: 50,257행 × 768열
+@@ 80
+0행
+@@ 81
+3797행: [0.12, −0.80, 0.33, … , 0.05]
+@@ 82
+50,256행
+@@ 83
+"cat" → id 3797 → 신경망이 계산에 쓰는 숫자 768개짜리 벡터
+@@ 84
+Embedding은 표 조회입니다. id가 행을 고르고, 그 행이 곧 벡터입니다. 표의 값은 학습 중에 정해집니다.
+@@ 85
+8. 유사도 측정: dot product
+@@ 86
+단어가 벡터가 되면 "비슷하다"는 말에 정확한 뜻이 생깁니다. 두 벡터의 <strong>dot product</strong>(내적)는 원소끼리 곱한 다음 그 결과를 모두 더한 값입니다. a = (2, 1, 0), b = (1, 2, 0)이면 a·b = 2×1 + 1×2 + 0×0 = 4입니다. Dot product는 두 벡터가 같은 방향을 가리키고 원소가 클 때 크고, 수직일 때 0이며, 반대 방향을 가리킬 때 음수입니다. <strong>Cosine similarity</strong>(코사인 유사도)는 두 벡터의 길이로 나누어 길이의 영향을 없앱니다. cos(a, b) = a·b / (|a| |b|). 여기서는 |a| = |b| = √5이므로 cos = 4/5 = 0.8이고, c = (0, 0, 3)에 대해서는 cos(a, c) = 0입니다. Cosine은 1(같은 방향)에서 0(무관)을 지나 −1(반대 방향)까지의 값을 가집니다. <a class="src" href="https://web.stanford.edu/~jurafsky/slp3/6.pdf" target="_blank" rel="noopener">Jurafsky &amp; Martin 2025</a>
+@@ 87
+Dot product를 꼭 기억해 두세요. 이 코스에서 가장 중요한 연산입니다. Attention(<a href="#d4">Day 4</a>)은 query와 key 사이의 dot product이고, 11절에서는 모델의 최종 예측도 dot product임을 보입니다.
+@@ 88
+9. word2vec과 유추 트릭, 그리고 그 한계
+@@ 89
+2013년에 Mikolov와 동료들은 수십억 단어로 간단한 단어 벡터를 학습시켰고, 그 공간의 방향이 단어 사이의 관계에 대응한다는 것을 발견했습니다. 가장 많이 인용되는 예는 이렇습니다. "king"의 벡터에서 "man"을 빼고 "woman"을 더하면 가장 가까운 단어가 "queen"입니다. "Paris − France + Italy ≈ Rome"도 성립하고, "walking − walk + swim ≈ swimming"처럼 문법에서도 성립합니다. <a class="src" href="https://aclanthology.org/N13-1090/" target="_blank" rel="noopener">Mikolov 2013</a> <a class="src" href="https://arxiv.org/abs/1301.3781" target="_blank" rel="noopener">Mikolov 2013</a> 누가 이렇게 되도록 프로그래밍한 것이 아닙니다. 주변 단어를 예측하는 과정에서 저절로 나타났습니다. Stanford의 GloVe(2014)는 전체 동시 출현 횟수로부터 비슷한 벡터를 얻었습니다. <a class="src" href="https://aclanthology.org/D14-1162/" target="_blank" rel="noopener">Pennington 2014</a>
+@@ 90
+직접 해 보기: 아래 지도는 단어 벡터를 2차원으로 눌러 담은 것입니다. 단어에 마우스를 올리거나 탭해서 다른 단어와의 cosine similarity를 확인하고, king − man + woman 같은 유추를 만들어 보세요.
+@@ 91
+눈여겨볼 점: 관련된 단어끼리 모여 있고, "남성 → 여성" 차이 벡터가 여러 쌍에서 대체로 평행하며, 일부 유추는 실패합니다. 이것은 수백 차원 공간을 2차원으로 그린 그림이므로 화면상의 거리는 근사값입니다.
+@@ 92
+이 데모는 흔히 과대 포장됩니다. 표준 평가는 입력 단어 세 개를 답에서 슬쩍 제외합니다. 이를 허용하면 king − man + woman에 가장 가까운 벡터는 대개 "king" 자신입니다. <a class="src" href="https://arxiv.org/abs/1606.07736" target="_blank" rel="noopener">Linzen 2016</a> Nissim과 동료들은 man : doctor :: woman : nurse처럼 널리 인용되는 "편향된" 유추 가운데 여럿이 그 규칙이 만든 인공물임을 보였습니다. 정직하게 질의하면 답은 "doctor"입니다. <a class="src" href="https://arxiv.org/abs/1905.09866" target="_blank" rel="noopener">Nissim 2020</a> 단어 벡터에는 실제 규칙성이 담겨 있고, 학습 텍스트에서 온 실제 편향도 담겨 있습니다. 하지만 산술 트릭 하나로는 그 어느 쪽도 증명되지 않습니다.
+@@ 93
+10. Static embedding과 contextual embedding
+@@ 94
+word2vec은 단어마다 벡터를 하나만, 영원히 그대로 줍니다. "bank" 같은 단어에서는 이것이 문제입니다. 강둑(river bank)과 은행(savings bank)이 흐릿한 평균 벡터 하나를 함께 씁니다. <strong>static embedding</strong>은 어느 뜻으로 쓰였는지 알 수 없습니다. 2018년에 ELMo는 문장 전체를 읽은 언어 모델의 내부에서 꺼낸 벡터를 쓰면 "bank"가 나올 때마다 그 context를 반영한 서로 다른 벡터를 얻는다는 것을 보였습니다. 이 <strong>contextual embedding</strong>을 다른 시스템에 넣자 시도한 여섯 개 과제 모두에서 최고 성능(state of the art)이 올라갔습니다. <a class="src" href="https://arxiv.org/abs/1802.05365" target="_blank" rel="noopener">Peters 2018</a> BERT가 같은 해 말에 같은 점을 보여 주었고, 이런 벡터를 얻는 표준 방법이 되었습니다. <a class="src" href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">Devlin 2018</a>
+@@ 95
+Transformer 안에는 두 종류가 함께 있습니다. 7절의 embedding matrix는 static입니다. 3797번 행은 어떤 문장에서든 같은 숫자입니다. 그 뒤 각 layer가 위치 사이의 정보를 섞으므로(<a href="#d4">Day 4</a>), 신경망의 맨 위에 이르면 "bank" 자리의 벡터는 이웃에서 "river"나 "savings"를 흡수한 상태가 됩니다. 검색에 쓰는 "문장의 embedding"(<a href="#d12">Day 12</a>)은 lookup table의 한 행이 아니라 이런 contextual 벡터를 뜻합니다.
+@@ 96
+11. 반대쪽 끝: unembedding과 weight tying
+@@ 97
+Day 1에서 모델은 vocabulary의 모든 token에 대해 확률을 출력한다고 했습니다. 신경망의 마지막 layer가 내놓는 것은 숫자 768개짜리 벡터 하나인데, 숫자 50,257개는 어디서 나올까요? 또 하나의 행렬인 <strong>unembedding</strong>, 다른 이름으로 <strong>LM head</strong>에서 나옵니다. 이 행렬에는 vocabulary token마다 행이 하나 있습니다. 최종 벡터와 모든 행의 dot product를 구하면 점수 50,257개가 나오는데, 이를 <strong>logit</strong>이라고 합니다. <strong>softmax</strong>는 각 logit에 지수 함수를 취한 뒤 전체 합으로 나누어 확률로 바꾸므로, 모두 더하면 1이 됩니다. 모델의 예측은 말 그대로 "vocabulary 벡터 가운데 어느 것이 지금 내 상태와 가장 같은 방향을 가리키는가?"입니다.
+@@ 98
+Unembedding은 embedding matrix와 모양이 같습니다. 그렇다면 행렬 하나를 양쪽에 다 쓰면 안 될까요? 그것이 <strong>weight tying</strong>(가중치 묶기)입니다. Press와 Wolf는 2016년에 입력 embedding과 출력 embedding을 묶으면 perplexity가 낮아지고, 번역 모델에서는 파라미터 수가 절반 넘게 줄어든다는 것을 보였습니다. <a class="src" href="https://arxiv.org/abs/1608.05859" target="_blank" rel="noopener">Press 2016</a> <a class="src" href="https://arxiv.org/abs/1611.01462" target="_blank" rel="noopener">Inan 2016</a> 원래의 Transformer는 Press와 Wolf를 인용하면서 embedding layer들과 softmax 직전의 projection이 행렬 하나를 공유하게 했고, <a class="src" href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Vaswani 2017</a> GPT-2도 똑같이 합니다. GPT-2의 124M 파라미터에 38.6M짜리 표가 두 개가 아니라 하나만 들어 있는 이유입니다. 아주 큰 모델은 둘을 다시 분리하는 경우가 많습니다. 표가 전체 크기에서 차지하는 비중이 아주 작기 때문입니다. <a href="#d5">Day 5</a>에서 block 전체의 파라미터를 셉니다.
+@@ 99
+Vocabulary 크기는 출력 쪽 compute에도 영향을 줍니다. 128K개 token을 16,384차원 상태와 비교해 점수를 매기려면, token 하나를 생성할 때마다 softmax 이전에만 곱셈-덧셈 연산이 약 20억 번 듭니다. 작은 모델에서는 이것이 token당 비용의 큰 몫을 차지합니다. Pre-tokenization도 중요합니다. GPT-2는 먼저 정규 표현식으로 텍스트를 나누어, merge가 공백을 넘거나 글자와 문장 부호를 잇지 못하게 합니다. 그 세부 규칙(숫자를 쪼개는지, 공백 몇 개까지 한데 묶을 수 있는지)은 코드와 숫자가 모델마다 다르게 tokenize되는 이유의 일부입니다.
+@@ 100
+<strong>"Token은 단어다."</strong> 흔한 영어 단어는 대개 token 하나이지만, 드문 단어, 이름, 숫자, 코드, 그리고 대부분의 비영어 텍스트는 token 여러 개입니다. 앞에 붙은 공백이나 대문자도 token을 바꿉니다. Token 수는 단어 수 세는 도구가 아니라 tokenizer로 세세요.
+@@ 101
+<strong>"모델은 글자를 읽으니 철자를 쓸 수 있다."</strong> 모델이 읽는 것은 token id입니다. 철자 쓰기, 글자 세기, 문자열 뒤집기가 어려운 것은 글자가 token 안에 숨어 있기 때문입니다.
+@@ 102
+<strong>"Embedding은 언어학자가 정한다."</strong> Embedding은 예측 목표만으로 아무것도 없는 상태에서 학습됩니다. 누구도 차원에 의미를 부여하지 않습니다.
+@@ 103
+<strong>"king − man + woman = queen은 모델이 성별을 이해한다는 증거다."</strong> 이것이 보여 주는 것은 입력 단어를 제외하는 평가 규칙 아래에서 그 공간에 일관된 방향이 존재한다는 사실입니다. 규칙성의 증거이지 이해의 증거가 아닙니다.
+@@ 104
+<strong>"Vocabulary는 클수록 항상 좋다."</strong> Sequence는 짧아지지만 표가 커지고 드문 token은 학습 예시가 부족해집니다. 이것은 trade-off입니다.
+@@ 105
+Q1. BPE 학습에서 매 step마다 무엇을 merge합니까?
+@@ 106
+Vocabulary에서 가장 짧은 token 두 개
+@@ 107
+학습 텍스트에서 가장 빈번한 인접 기호 쌍
+@@ 108
+Embedding이 가장 비슷한 token 두 개
+@@ 109
+사전에 있는 단어가 되는 모든 쌍
+@@ 110
+정답 2. BPE는 인접한 쌍의 빈도를 세는 것이 전부입니다. 사전이나 embedding에 대해서는 아무것도 모릅니다. 그래서 "est" 같은 접미사를 온전한 단어보다 먼저 거리낌 없이 학습합니다.
+@@ 111
+Q2. GPT-2의 vocabulary 크기는 50,257입니다. 이 숫자는 어디서 나왔습니까?
+@@ 112
+학습 데이터에 있는 서로 다른 단어의 수
+@@ 113
+해싱을 위해 고른 소수
+@@ 114
+문자 50,000개와 문장 부호 257개
+@@ 115
+바이트 token 256개 + 학습한 merge 50,000개 + end-of-text token 1개
+@@ 116
+정답 4. Byte-level BPE는 가능한 바이트 값 256개에서 출발해, 정해 둔 수만큼 merge를 더하고, special token 하나를 따로 둡니다. 이 수는 데이터에 있는 단어 수와 아무 관계가 없습니다.
+@@ 117
+Q3. 많은 모델이 "strawberry"의 r 개수를 틀리게 세는 이유는 무엇입니까?
+@@ 118
+이 단어가 token 한두 개로 들어오므로 모델은 개별 글자를 보지 못하고 기억에서 철자를 떠올려야 한다
+@@ 119
+그 단어가 생기기 전에 모델이 학습되었다
+@@ 120
+글자 r이 vocabulary에 없다
+@@ 121
+어떤 신경망도 세는 일은 할 수 없다
+@@ 122
+정답 1. 이것은 tokenization 문제입니다. 글자가 token 안에 숨어 있습니다. 단어를 한 글자씩 풀어 써서 글자마다 독립된 token이 되게 하면 대개 해결되므로, 다른 설명은 배제됩니다.
+@@ 123
+Q4. 벡터 a = (1, 0), b = (3, 0)이 있습니다. 두 벡터의 cosine similarity는…
+@@ 124
+3, dot product가 3이므로
+@@ 125
+1, 길이와 상관없이 같은 방향을 가리키므로
+@@ 126
+0, 길이가 다르므로
+@@ 127
+정답 3. Cosine은 dot product(3)를 길이의 곱(1 × 3)으로 나누므로 1이 됩니다. Dot product만 보면 3이지만, cosine은 길이를 일부러 무시합니다.
+@@ 128
+Q5. Static embedding과 contextual embedding의 차이는 무엇입니까?
+@@ 129
+Static embedding은 학습되고, contextual embedding은 사람이 직접 적는다
+@@ 130
+Static embedding은 token이 어디에 나오든 같은 벡터이고, contextual embedding은 주변 텍스트에 따라 달라진다
+@@ 131
+Static embedding은 차원 수가 더 적다
+@@ 132
+Contextual embedding은 이미지에만 쓰인다
+@@ 133
+정답 2. Lookup table의 행은 static입니다. Attention이 이웃의 정보를 섞어 넣은 뒤 Transformer 내부에 있는 벡터는 contextual입니다(ELMo, BERT). 둘 다 학습되며, 둘을 구분하는 기준은 차원 수가 아닙니다.
+@@ 134
+Q6. 언어 모델에서 weight tying은 무엇을 뜻합니까?
+@@ 135
+학습 중에 embedding matrix를 고정하는 것
+@@ 136
+모든 embedding 벡터의 길이를 같게 만드는 것
+@@ 137
+모든 Transformer layer가 가중치를 공유하는 것
+@@ 138
+행렬 하나를 입력 embedding 표와 출력 unembedding(LM head) 양쪽에 쓰는 것
+@@ 139
+정답 4. 두 행렬은 모양이 같으므로(vocabulary × 차원) 공유할 수 있습니다. Press와 Wolf는 이것이 perplexity를 개선하고 파라미터를 아낀다는 것을 보였습니다. Layer 간 공유는 다른 아이디어입니다.
+@@ 140
+Subword tokenization은 흔한 단어를 통째로 두고 드문 단어를 쪼갭니다. BPE는 가장 빈번한 인접 쌍을 반복해서 merge해 vocabulary를 만들고, byte-level BPE는 모르는 것이 절대 생기지 않도록 보장합니다.
+@@ 141
+Vocabulary 크기(GPT-2 50,257, GPT-4 약 100K, Llama 3 128K)는 더 짧은 sequence와 더 크고 성긴 표 사이의 trade-off입니다.
+@@ 142
+Token은 가격, 속도, context 길이의 단위입니다. 영어가 아닌 텍스트는 같은 내용에 token이 몇 배나 더 들 수 있습니다.
+@@ 143
+글자 세기, 숫자 산수, 오타 민감성은 대부분 tokenizer 때문에 생깁니다. 모델은 문자가 아니라 id를 봅니다.
+@@ 144
+Embedding은 lookup table에서 학습된 한 행입니다. 유사도는 dot product나 cosine으로 잽니다. 신경망 내부에서 나온 contextual 벡터가 static 벡터보다 낫습니다. 출력 layer는 같은 조회를 거꾸로 실행하는 것이며, 흔히 완전히 같은 행렬을 씁니다.
+@@ 145
+<a href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener">Neural Machine Translation of Rare Words with Subword Units</a> — Sennrich, Haddow &amp; Birch, ACL 2016. BPE를 NLP에 들여온 논문입니다. Merge loop의 짧은 Python 구현이 실려 있습니다.
+@@ 146
+<a href="https://huggingface.co/docs/transformers/tokenizer_summary" target="_blank" rel="noopener">Summary of the tokenizers</a> — Hugging Face Transformers 문서. BPE, WordPiece, Unigram, SentencePiece를 작은 예제 corpus 하나로 비교하고, GPT-2 vocabulary 계산도 보여 줍니다.
+@@ 147
+<a href="https://huggingface.co/learn/llm-course/chapter6/5" target="_blank" rel="noopener">Byte-Pair Encoding tokenization</a> — Hugging Face LLM Course, 6장. Python 수십 줄로 BPE tokenizer를 직접 학습시켜 봅니다.
+@@ 148
+<a href="https://www.youtube.com/watch?v=zduSFxRajkE" target="_blank" rel="noopener">Let's build the GPT Tokenizer</a> — Andrej Karpathy, YouTube, 2024. GPT-2 tokenizer를 처음부터 만들면서, tokenization에서 비롯되는 LLM의 이상한 동작을 하나하나 설명합니다.
+@@ 149
+<a href="https://arxiv.org/abs/1808.06226" target="_blank" rel="noopener">SentencePiece: A simple and language independent subword tokenizer and detokenizer</a> — Kudo &amp; Richardson, EMNLP 2018. 공백을 쓰지 않는 언어에서 공백을 기호로 취급하는 것이 왜 중요한지 설명합니다.
+@@ 150
+<a href="https://arxiv.org/abs/1804.10959" target="_blank" rel="noopener">Subword Regularization</a> — Kudo, ACL 2018. Unigram tokenizer, 그리고 학습 중에 분할을 sampling한다는 아이디어를 다룹니다.
+@@ 151
+<a href="https://github.com/openai/tiktoken" target="_blank" rel="noopener">tiktoken</a> — OpenAI, GitHub. OpenAI 모델이 쓰는 빠른 byte-level BPE 라이브러리입니다. README에 세 줄로 token 수를 세는 방법이 나옵니다.
+@@ 152
+<a href="https://arxiv.org/abs/2305.15425" target="_blank" rel="noopener">Language Model Tokenizers Introduce Unfairness Between Languages</a> — Petrov, La Malfa, Torr &amp; Bibi, 2023. 같은 텍스트가 언어에 따라 token을 얼마나 더 쓰는지 측정합니다.
+@@ 153
+<a href="https://arxiv.org/abs/2402.14903" target="_blank" rel="noopener">Tokenization counts: the impact of tokenization on arithmetic in frontier LLMs</a> — Singh &amp; Strouse, 2024. 숫자를 token으로 묶는 방식에 따라 산수 정확도가 달라진다는 것을 보입니다.
+@@ 154
+<a href="https://web.stanford.edu/~jurafsky/slp3/6.pdf" target="_blank" rel="noopener">Speech and Language Processing, Chapter 6: Vector Semantics and Embeddings</a> — Jurafsky &amp; Martin, Stanford, 2025. Dot product, cosine, word2vec, GloVe를 작은 예제로 꼼꼼히 설명합니다.
+@@ 155
+<a href="https://aclanthology.org/N13-1090/" target="_blank" rel="noopener">Linguistic Regularities in Continuous Space Word Representations</a> — Mikolov, Yih &amp; Zweig, NAACL 2013. king − man + woman ≈ queen이 처음 등장한 짧은 논문입니다.
+@@ 156
+<a href="https://arxiv.org/abs/1606.07736" target="_blank" rel="noopener">Issues in evaluating semantic spaces using word analogies</a> — Linzen, 2016. 유추 테스트가 보기보다 약한 이유를 설명하는 짧은 논문입니다.
+@@ 157
+<a href="https://arxiv.org/abs/1802.05365" target="_blank" rel="noopener">Deep contextualized word representations</a> — Peters et al., NAACL 2018. ELMo: contextual embedding이 필요한 이유를 보여 줍니다.
+@@ 158
+<a href="https://arxiv.org/abs/1608.05859" target="_blank" rel="noopener">Using the Output Embedding to Improve Language Models</a> — Press &amp; Wolf, EACL 2017. Transformer가 인용한 weight tying 논문입니다.
+@@ 159
+<a href="https://web.stanford.edu/class/cs224n/" target="_blank" rel="noopener">CS224N: Natural Language Processing with Deep Learning</a> — Stanford. 1–2강에서 단어 벡터를 깊이 다룹니다. 슬라이드와 영상이 무료입니다.
+@@ 160
+다음: Day 3 — 하루 만에 배우는 신경망

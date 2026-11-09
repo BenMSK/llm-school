@@ -1,0 +1,128 @@
+@@ 1
+<span class="eyebrow">2023 · Stanford University</span>
+@@ 2
+Direct Preference Optimization: Your Language Model is Secretly a Reward Model
+@@ 3
+Showed you can skip the reward model and the reinforcement-learning loop of RLHF and train directly on preference pairs with one classification-style loss.
+@@ 4
+<a href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">arXiv:2305.18290</a> · Rafailov, Sharma, Mitchell, Ermon, Manning, Finn · NeurIPS 2023 (oral)
+@@ 5
+Because the best policy under RLHF's KL-penalized objective has a closed form, the reward can be rewritten in terms of the policy itself; plug that into the standard preference model and you get a loss that trains the language model directly on (prompt, preferred answer, rejected answer) triples, with no sampling, no reward model and no PPO.
+@@ 6
+Suppose you are teaching a friend to bake by taste. The old way has two steps. First you train a judge: you taste pairs of cakes, say which you liked, and the judge learns to give every cake a score. Then your friend bakes hundreds of practice cakes, the judge scores each one, and your friend slowly changes the recipe to get higher scores. It works, but it is slow and messy, and if the judge is a little wrong your friend learns to please the judge instead of baking well. This paper noticed something neat: you do not need the judge at all. Every time you say "I liked cake A more than cake B," you can directly nudge your friend's recipe toward A and away from B, just a little, while keeping it close to the recipe they already knew. No practice cakes, no judge, only the list of "A beats B" notes you already wrote down. The maths shows this is secretly the same as training the judge, so nothing is lost, and it is far simpler.
+@@ 7
+The RLHF pipeline from <a href="#p-instructgpt">InstructGPT</a> (<a href="#d8">Day 8</a>) has three stages: supervised fine-tuning, fitting a reward model to human preference pairs, then optimizing the policy with PPO to maximize reward while a KL penalty keeps it close to the SFT model. The last stage is the expensive and fragile one: four models in memory, thousands of sampled completions during training, and PPO's many hyperparameters and known instability. <a class="src" href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Rafailov 2023</a> The authors asked whether the preference data could be used to train the policy without ever building the reward model.
+@@ 8 attr
+RLHF pipeline versus DPO
+@@ 9
+<a class="src" href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Figure 1, Rafailov et al. 2023</a> RLHF (left) first trains a separate reward model, then uses reinforcement learning to push the policy toward high reward. DPO (right) skips both: one classification-style loss on the preference pairs trains the final model directly.
+@@ 10
+Start from the RLHF objective: maximize expected reward r(x, y) minus β times the KL divergence from the reference policy π_ref. That problem has a known exact solution,
+@@ 11
+π*(y|x) = π_ref(y|x) · exp(r(x, y)/β) / Z(x)
+@@ 12
+where Z(x) is a normalizer that sums over all possible answers and is impossible to compute. Now invert the equation to express the reward in terms of the policy: r(x, y) = β·log(π*(y|x)/π_ref(y|x)) + β·log Z(x). Human preferences are modeled with the <strong>Bradley–Terry model</strong>, a 1952 formula in which the probability that answer A beats answer B depends only on the <em>difference</em> of their rewards. <a class="src" href="https://en.wikipedia.org/wiki/Bradley%E2%80%93Terry_model" target="_blank" rel="noopener">Wikipedia</a> In a difference, the troublesome log Z(x) cancels. What remains is a loss written entirely in terms of the policy being trained:
+@@ 13
+L = −log σ( β·log(π(y_w|x)/π_ref(y_w|x)) − β·log(π(y_l|x)/π_ref(y_l|x)) )
+@@ 14
+Here y_w is the preferred answer, y_l the rejected one, and σ the logistic function. The quantity β·log(π/π_ref) acts as an <strong>implicit reward</strong>, which is the sense in which the language model is "secretly a reward model".
+@@ 15
+Take the SFT model and freeze a copy of it as π_ref.
+@@ 16
+Collect preference data: for each prompt x, a preferred completion y_w and a rejected one y_l. Existing RLHF datasets work as they are.
+@@ 17
+For each pair, run both completions through the policy and the reference to get four log-probabilities.
+@@ 18
+Compute the DPO loss above. β (typically 0.1 to 0.5) controls how far the policy may drift from the reference.
+@@ 19
+Take a gradient step. The gradient raises the likelihood of y_w and lowers that of y_l, weighted by how wrong the implicit reward currently is, so already-correct pairs contribute little.
+@@ 20
+Repeat. No sampling, no reward model: an ordinary supervised loop with two forward passes per example.
+@@ 21
+The entire algorithm; PPO needs a rollout loop, a value head, advantage estimation and clipping.
+@@ 22 attr
+Reward versus KL frontier and summarization win rates
+@@ 23
+<a class="src" href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Figure 2, Rafailov et al. 2023</a> Left: on sentiment generation, DPO (yellow) reaches higher reward at every KL distance from the starting model than PPO. Right: on summarisation, DPO's win rate against human-written references beats PPO at every sampling temperature.
+@@ 24
+Three experiments at modest scale, with GPT-4 as the judge for the open-ended tasks. <a class="src" href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Rafailov 2023</a>
+@@ 25
+Task (model)
+@@ 26
+Finding
+@@ 27
+IMDb controlled sentiment (GPT-2-large), Figure 2 left
+@@ 28
+DPO reaches higher reward at every KL budget than PPO, even PPO given the ground-truth reward
+@@ 29
+TL;DR summarization (GPT-J 6B), Figure 2 right
+@@ 30
+Win rate vs human reference summaries: DPO about 61% at temperature 0, PPO about 57% at its best temperature; DPO degrades less at high temperature
+@@ 31
+Anthropic HH single-turn dialogue (Pythia 2.8B), Figure 3
+@@ 32
+DPO is the only efficient method that beats the dataset's chosen responses; comparable to best-of-128 sampling
+@@ 33
+GPT-4 as judge, Table 2
+@@ 34
+GPT-4 agrees with humans 67% and 85% on two comparisons, versus human-to-human agreement of 65% and 87%
+@@ 35
+The last row was early evidence that a strong model is an acceptable proxy for human raters, now standard practice (<a href="#d13">Day 13</a>).
+@@ 36
+DPO made preference tuning something a single person could run. Hugging Face's TRL library added a <code>DPOTrainer</code>, <a class="src" href="https://huggingface.co/docs/trl/dpo_trainer" target="_blank" rel="noopener">TRL docs</a> and within months Zephyr-7B, trained with DPO on AI-generated preferences, surpassed the 70B Llama 2 chat model on MT-Bench. <a class="src" href="https://arxiv.org/abs/2310.16944" target="_blank" rel="noopener">Tunstall 2023</a> Then it reached the top: Meta's Llama 3 team ran six rounds of SFT, rejection sampling and DPO for post-training and reported that DPO needed less compute than PPO and did better on instruction following. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> See the <a href="#p-llama3">Llama 3 review</a>.
+@@ 37
+DPO is <strong>offline</strong>: it learns only from the pairs you already have, so if the policy drifts into regions no pair covers, nothing corrects it, whereas RLHF samples fresh completions. The loss can be satisfied by lowering the probability of <em>both</em> answers as long as the gap grows, which hurts quality, and it tends to prefer longer answers. A theoretical critique argued that the logistic transform overfits when preferences are nearly deterministic and proposed IPO. <a class="src" href="https://arxiv.org/abs/2310.12036" target="_blank" rel="noopener">Azar 2023</a> SimPO dropped the reference model and normalized by length. <a class="src" href="https://arxiv.org/abs/2405.14734" target="_blank" rel="noopener">Meng 2024</a> And for reasoning, online RL came back: <a href="#p-r1">DeepSeek-R1</a> uses sampled rollouts with verifiable rewards, which DPO cannot express. As of October 2026 the practical split is: DPO-style losses for style and preference, RL for tasks with checkable answers.
+@@ 38
+Section 3 is a one-page recap of RLHF; read it even if you know RLHF, because it fixes the notation. Section 4 is the derivation (Equations 4 to 7) and takes fifteen minutes with a pen; the key move is noticing that Z(x) cancels. Then Figure 2, Figure 3 and Table 2. Section 5.1 explains the title. Appendix A.1 has the one-page proof of the closed-form policy if you want it; skip the rest of the appendix. About 45 minutes.
+@@ 39
+Q1. Which parts of the RLHF pipeline does DPO remove?
+@@ 40
+The supervised fine-tuning stage
+@@ 41
+The separate reward model and the reinforcement-learning sampling loop
+@@ 42
+The need for human preference data
+@@ 43
+The reference model
+@@ 44
+Answer 2. DPO still starts from an SFT model, still needs preference pairs, and still uses a frozen reference. It drops the reward model and PPO.
+@@ 45
+Q2. What does the hyperparameter β control?
+@@ 46
+The learning rate
+@@ 47
+The number of preference pairs per batch
+@@ 48
+How strongly the policy is kept close to the reference model
+@@ 49
+The sampling temperature at evaluation
+@@ 50
+Answer 3. β is the weight of the KL penalty in the original RLHF objective; larger β means smaller allowed deviation from π_ref.
+@@ 51
+Q3. Why is the language model "secretly a reward model"?
+@@ 52
+Because β·log(π(y|x)/π_ref(y|x)) acts as a reward, so the trained policy defines one implicitly
+@@ 53
+Because it outputs a numerical score for every answer
+@@ 54
+Because it was pretrained on reward data
+@@ 55
+Because the reward model shares its weights with the policy
+@@ 56
+Answer 1. Inverting the closed-form optimal policy expresses the reward through the policy's log-ratio to the reference; DPO fits that implicit reward to the preferences.
+@@ 57
+<a href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Direct Preference Optimization: Your Language Model is Secretly a Reward Model</a> — Rafailov et al., Stanford, NeurIPS 2023. The paper; Section 4 is the part to work through.
+@@ 58
+<a href="https://proceedings.neurips.cc/paper_files/paper/2023/hash/a85b405ed65c6477a4fe8302b5e06ce7-Abstract-Conference.html" target="_blank" rel="noopener">NeurIPS 2023 proceedings entry</a> — NeurIPS, 2023. The published version.
+@@ 59
+<a href="https://huggingface.co/docs/trl/dpo_trainer" target="_blank" rel="noopener">DPO Trainer</a> — Hugging Face TRL documentation. The implementation most people use, with a table of the loss variants that followed.
+@@ 60
+<a href="https://arxiv.org/abs/2310.16944" target="_blank" rel="noopener">Zephyr: Direct Distillation of LM Alignment</a> — Tunstall et al., Hugging Face, 2023. The first widely used model trained with DPO on AI-generated preferences.
+@@ 61
+<a href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">The Llama 3 Herd of Models</a> — Meta AI, 2024. Section 4.1 explains why they chose DPO over PPO at 405B scale.
+@@ 62
+<a href="https://arxiv.org/abs/2310.12036" target="_blank" rel="noopener">A General Theoretical Paradigm to Understand Learning from Human Preferences</a> — Azar et al., Google DeepMind, 2023. The IPO critique of DPO's overfitting.
+@@ 63
+<a href="https://arxiv.org/abs/2405.14734" target="_blank" rel="noopener">SimPO: Simple Preference Optimization with a Reference-Free Reward</a> — Meng et al., 2024. Drops the reference model and fixes the length bias.
+@@ 64
+<a href="https://en.wikipedia.org/wiki/Bradley%E2%80%93Terry_model" target="_blank" rel="noopener">Bradley–Terry model</a> — Wikipedia. The 1952 paired-comparison model that both RLHF reward models and DPO rely on.

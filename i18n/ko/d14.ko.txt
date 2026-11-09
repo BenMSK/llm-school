@@ -1,0 +1,752 @@
+@@ 1
+<span class="eyebrow">2주차 · Day 14</span>
+@@ 2
+최전선(2024–2026), 그리고 다음에 갈 곳
+@@ 3
+오늘을 마치면 어떤 모델 발표든 연표 위에 놓을 수 있고, 지난 3년을 설명하는 여덟 가지 흐름을 말할 수 있으며, 아직 풀리지 않은 질문이 무엇인지 알고, 2주 동안 읽은 내용을 직접 만든 결과물로 바꿔 줄 프로젝트를 고를 수 있습니다.
+@@ 4
+약 90분 · Day 13 필요
+@@ 5
+2023년 3월 GPT-4 이후 최전선은 세 축에서 동시에 움직였습니다. 모델은 더 오래 생각하게 되었고(RL로 학습한 reasoning), 행동하게 되었으며(tool, 컴퓨터, 코드), 역사상 거의 어떤 기술보다도 빠르게 싸졌습니다. 뉴스에 나오는 나머지는 모두 이 셋의 결과입니다. 아직 열려 있는 질문은 무엇을 더 키울 수 있는지, 그것을 어떻게 측정할지, 누가 안전을 지킬지입니다.
+@@ 6
+1. 모델 연표 읽는 법
+@@ 7
+표를 보기 전에 주의할 점이 세 가지 있습니다. 첫째, 출시일은 연구소가 무언가가 존재한다고 말한 날이지, 그것이 쓸모 있어진 날이 아닙니다. 많은 "출시"는 소수 파트너에게만 열린 preview였습니다. 둘째, 버전 번호는 마케팅입니다. Claude 3.7에서 4로 간 도약이 4.5에서 4.6으로 간 것보다 컸고, GPT-4.5는 GPT-4.1보다 먼저 나왔습니다. 셋째, 아래 내용은 모두 2026년 10월 19일 기준으로 정확하며 각 연구소의 공식 발표를 인용합니다. 그 뒤에 나온 모델은 여기에 없습니다. 직접 해 보기: 아래 위젯은 주요 출시를 모두 나열하고 각각의 발표로 가는 링크를 답니다. 연구소별로 걸러 보세요.
+@@ 8
+눈여겨볼 점: 출시 주기입니다. 2023년에는 최전선이 1년에 두 번쯤 움직였습니다. 2026년에는 4대 연구소가 각각 2~3개월마다 새 frontier 등급을 내놓고, open-weight 연구소들이 1~4개월 안에 따라옵니다.
+@@ 9
+2. 날짜별 연표: GPT-4부터 2026년 10월까지
+@@ 10
+날짜
+@@ 11
+출시
+@@ 12
+2023년 3월 14일
+@@ 13
+=
+@@ 14
+전문직 시험을 사람 수준으로 통과한 첫 모델, multimodal 입력, 이후 모든 모델의 기준점 <a class="src" href="https://openai.com/index/gpt-4-research/" target="_blank" rel="noopener">OpenAI 2023</a>
+@@ 15
+2023년 9월 27일
+@@ 16
+=
+@@ 17
+Llama 2 13B를 이긴 작은 open-weight 모델, 유럽 open-weights 연구소의 출발 <a class="src" href="https://mistral.ai/news/announcing-mistral-7b" target="_blank" rel="noopener">Mistral 2023</a>
+@@ 18
+2023년 12월 6일
+@@ 19
+=
+@@ 20
+Google의 첫 native multimodal frontier 모델군 <a class="src" href="https://blog.google/technology/ai/google-gemini-ai/" target="_blank" rel="noopener">Google 2023</a>
+@@ 21
+2023년 12월 11일
+@@ 22
+=
+@@ 23
+GPT-3.5와 맞먹는 open-weight mixture-of-experts (<a href="#p-moe">Mixtral 논문 리뷰</a> 참고) <a class="src" href="https://mistral.ai/news/mixtral-of-experts" target="_blank" rel="noopener">Mistral 2023</a>
+@@ 24
+2024년 2월 15일
+@@ 25
+=
+@@ 26
+실제 서비스에 들어간 1M-token context <a class="src" href="https://blog.google/technology/ai/google-gemini-next-generation-model-february-2024/" target="_blank" rel="noopener">Google 2024</a>
+@@ 27
+2024년 3월 4일
+@@ 28
+=
+@@ 29
+주요 벤치마크에서 GPT-4를 처음 넘은 모델군, 업계가 따라 한 3단계 이름 체계 <a class="src" href="https://www.anthropic.com/news/claude-3-family" target="_blank" rel="noopener">Anthropic 2024</a>
+@@ 30
+2024년 3월 17일
+@@ 31
+Grok-1 가중치 (xAI)
+@@ 32
+Apache 2.0으로 공개된 314B MoE <a class="src" href="https://x.ai/news/grok-os" target="_blank" rel="noopener">xAI 2024</a>
+@@ 33
+2024년 4월 18일
+@@ 34
+=
+@@ 35
+15T token으로 학습한 open weights, "compute-optimal"을 훨씬 넘는 양 <a class="src" href="https://ai.meta.com/blog/meta-llama-3/" target="_blank" rel="noopener">Meta 2024</a>
+@@ 36
+2024년 5월
+@@ 37
+=
+@@ 38
+Multi-head latent attention과 저렴한 MoE, V3와 R1의 바탕이 된 아키텍처 <a class="src" href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 39
+2024년 5월 13일
+@@ 40
+=
+@@ 41
+텍스트·오디오·vision을 실시간으로 다루는 단일 모델, 무료 등급에서도 frontier 모델 사용 <a class="src" href="https://openai.com/index/hello-gpt-4o/" target="_blank" rel="noopener">OpenAI 2024</a>
+@@ 42
+2024년 6월 20일
+@@ 43
+=
+@@ 44
+이전 최상위 등급을 넘은 중간 등급 모델, Claude가 코딩으로 이름을 얻기 시작한 지점 <a class="src" href="https://www.anthropic.com/news/claude-3-5-sonnet" target="_blank" rel="noopener">Anthropic 2024</a>
+@@ 45
+2024년 7월 23일
+@@ 46
+=
+@@ 47
+GPT-4 수준에 오른 첫 open-weight 모델 (<a href="#p-llama3">Llama 3 논문 리뷰</a> 참고) <a class="src" href="https://ai.meta.com/blog/meta-llama-3-1/" target="_blank" rel="noopener">Meta 2024</a>
+@@ 48
+2024년 7월 24일
+@@ 49
+=
+@@ 50
+연구용으로 가중치를 공개한 123B dense 모델 <a class="src" href="https://mistral.ai/news/mistral-large-2407" target="_blank" rel="noopener">Mistral 2024</a>
+@@ 51
+2024년 9월 12일
+@@ 52
+=
+@@ 53
+첫 reasoning 모델: 답하기 전에 생각하도록 RL로 학습 (<a href="#d9">Day 9</a>) <a class="src" href="https://openai.com/index/introducing-openai-o1-preview/" target="_blank" rel="noopener">OpenAI 2024</a>
+@@ 54
+2024년 9월 19일
+@@ 55
+=
+@@ 56
+0.5B부터 72B까지의 open weights, fine-tuning 연구의 기본 base model로 자리 잡음 <a class="src" href="https://qwenlm.github.io/blog/qwen2.5/" target="_blank" rel="noopener">Qwen 2024</a>
+@@ 57
+2024년 9월 25일
+@@ 58
+=
+@@ 59
+Vision 모델, 그리고 휴대폰용 1B/3B 모델 <a class="src" href="https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/" target="_blank" rel="noopener">Meta 2024</a>
+@@ 60
+2024년 10월 22일
+@@ 61
+=
+@@ 62
+스크린샷과 클릭으로 컴퓨터를 조작하는 모델의 첫 공개 beta <a class="src" href="https://www.anthropic.com/news/3-5-models-and-computer-use" target="_blank" rel="noopener">Anthropic 2024</a>
+@@ 63
+2024년 11월 25일
+@@ 64
+=
+@@ 65
+Tool 연결을 위한 개방형 표준 (<a href="#d12">Day 12</a>) <a class="src" href="https://www.anthropic.com/news/model-context-protocol" target="_blank" rel="noopener">Anthropic 2024</a>
+@@ 66
+2024년 12월
+@@ 67
+=
+@@ 68
+더 나은 post-training으로 70B 모델에서 405B급 품질 <a class="src" href="https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct" target="_blank" rel="noopener">Meta 2024</a>
+@@ 69
+2024년 12월 11일
+@@ 70
+=
+@@ 71
+Native tool use, 이미지·오디오 출력, "agentic 시대를 위해" 만든 모델 <a class="src" href="https://blog.google/technology/google-deepmind/google-gemini-ai-update-december-2024/" target="_blank" rel="noopener">Google 2024</a>
+@@ 72
+2024년 12월 26일
+@@ 73
+=
+@@ 74
+671B MoE, open weights, 보고된 학습 비용은 GPU 시간으로 약 5.6M USD <a class="src" href="https://api-docs.deepseek.com/news/news1226" target="_blank" rel="noopener">DeepSeek 2024</a> <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 75
+2025년 1월 20일
+@@ 76
+=
+@@ 77
+주로 RL로 학습한 open-weight reasoning 모델, MIT 라이선스, 주식 시장을 흔듦 (<a href="#p-r1">R1 논문 리뷰</a> 참고) <a class="src" href="https://api-docs.deepseek.com/news/news250120" target="_blank" rel="noopener">DeepSeek 2025</a>
+@@ 78
+2025년 1월 21일
+@@ 79
+=
+@@ 80
+5,000억 USD 규모의 데이터센터 계획 발표 <a class="src" href="https://openai.com/index/announcing-the-stargate-project/" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 81
+2025년 1월 31일
+@@ 82
+=
+@@ 83
+Effort를 고를 수 있는 저렴한 reasoning <a class="src" href="https://openai.com/index/openai-o3-mini/" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 84
+2025년 2월 17일
+@@ 85
+=
+@@ 86
+GPU 200,000개 규모의 Colossus 클러스터에서 학습 <a class="src" href="https://x.ai/news/grok-3" target="_blank" rel="noopener">xAI 2025</a>
+@@ 87
+2025년 2월 24일
+@@ 88
+=
+@@ 89
+첫 "hybrid" 모델: 한 모델 안에서 즉답 또는 extended thinking, Claude Code preview <a class="src" href="https://www.anthropic.com/news/claude-3-7-sonnet" target="_blank" rel="noopener">Anthropic 2025</a>
+@@ 90
+2025년 2월 27일
+@@ 91
+=
+@@ 92
+Pretraining만으로 키운 최대 규모 모델, reasoning이 아니라 감각이 나아짐, 이후 API에서 퇴역 <a class="src" href="https://openai.com/index/introducing-gpt-4-5/" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 93
+2025년 3월 25일
+@@ 94
+=
+@@ 95
+주력 모델에 thinking 내장, 출시 당시 LMArena 1위 <a class="src" href="https://blog.google/technology/google-deepmind/gemini-model-thinking-updates-march-2025/" target="_blank" rel="noopener">Google 2025</a>
+@@ 96
+2025년 4월 5일
+@@ 97
+=
+@@ 98
+Open-weight MoE, active 17B. 2026년 10월 기준 마지막 Llama 출시 <a class="src" href="https://ai.meta.com/blog/llama-4-multimodal-intelligence/" target="_blank" rel="noopener">Meta 2025</a>
+@@ 99
+2025년 4월 16일
+@@ 100
+o3와 o4-mini (OpenAI)
+@@ 101
+생각하는 도중에 tool을 쓰는 reasoning 모델 <a class="src" href="https://openai.com/index/introducing-o3-and-o4-mini/" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 102
+2025년 4월
+@@ 103
+=
+@@ 104
+Thinking 스위치가 달린 0.6B–235B open weights, Apache 2.0 <a class="src" href="https://qwenlm.github.io/blog/qwen3/" target="_blank" rel="noopener">Qwen 2025</a>
+@@ 105
+2025년 5월 22일
+@@ 106
+=
+@@ 107
+몇 시간씩 이어지는 agentic 코딩, Claude Code 정식 출시 <a class="src" href="https://www.anthropic.com/news/claude-4" target="_blank" rel="noopener">Anthropic 2025</a>
+@@ 108
+2025년 7월 9일
+@@ 109
+=
+@@ 110
+출시 당시 여러 reasoning 벤치마크 1위, multi-agent "Heavy" 모드 <a class="src" href="https://x.ai/news/grok-4" target="_blank" rel="noopener">xAI 2025</a>
+@@ 111
+2025년 7월
+@@ 112
+=
+@@ 113
+1T 파라미터 open-weight MoE, agent용으로 튜닝 <a class="src" href="https://moonshotai.github.io/Kimi-K2/" target="_blank" rel="noopener">Moonshot 2025</a>
+@@ 114
+2025년 8월 5일
+@@ 115
+=
+@@ 116
+GPT-2 이후 OpenAI의 첫 open weights, Apache 2.0 <a class="src" href="https://openai.com/index/introducing-gpt-oss/" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 117
+2025년 8월 7일
+@@ 118
+=
+@@ 119
+빠른 모델과 thinking 모델 위에 router를 둔 구조, ChatGPT의 통합 기본 모델 <a class="src" href="https://openai.com/index/introducing-gpt-5/" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 120
+2025년 8월 21일
+@@ 121
+=
+@@ 122
+Hybrid thinking 모드, agent 지향 post-training <a class="src" href="https://api-docs.deepseek.com/news/news250821" target="_blank" rel="noopener">DeepSeek 2025</a>
+@@ 123
+2025년 9월 29일
+@@ 124
+=
+@@ 125
+출시 당시 SWE-bench Verified 1위에 오른 중간 등급 모델 <a class="src" href="https://www.anthropic.com/news/claude-sonnet-4-5" target="_blank" rel="noopener">Anthropic 2025</a>
+@@ 126
+2025년 11월 18일
+@@ 127
+=
+@@ 128
+출시 당시 Humanity's Last Exam과 LMArena 1위 <a class="src" href="https://blog.google/products/gemini/gemini-3/" target="_blank" rel="noopener">Google 2025</a>
+@@ 129
+2025년 11월 24일
+@@ 130
+=
+@@ 131
+Opus 등급의 가격을 Sonnet 수준으로 인하 <a class="src" href="https://www.anthropic.com/news/claude-opus-4-5" target="_blank" rel="noopener">Anthropic 2025</a>
+@@ 132
+2025년 12월 1일
+@@ 133
+=
+@@ 134
+긴 context를 싸게 처리하는 sparse attention, MIT 라이선스 <a class="src" href="https://api-docs.deepseek.com/news/news251201" target="_blank" rel="noopener">DeepSeek 2025</a>
+@@ 135
+2025년 12월 2일
+@@ 136
+=
+@@ 137
+675B MoE가 이끄는 새 open-weight 모델군 <a class="src" href="https://mistral.ai/news/mistral-3/" target="_blank" rel="noopener">Mistral 2025</a>
+@@ 138
+2025년 11–12월
+@@ 139
+=
+@@ 140
+더 빨라진 주기: 두 달 사이 point release 두 번 <a class="src" href="https://openai.com/index/gpt-5-1/" target="_blank" rel="noopener">OpenAI 2025</a> <a class="src" href="https://openai.com/index/introducing-gpt-5-2/" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 141
+2026년 2월 5일
+@@ 142
+=
+@@ 143
+Opus에 1M-token context beta, Codex에 특화된 frontier 모델 <a class="src" href="https://www.anthropic.com/news/claude-opus-4-6" target="_blank" rel="noopener">Anthropic 2026</a> <a class="src" href="https://openai.com/index/introducing-gpt-5-3-codex/" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 144
+2026년 2월 16일
+@@ 145
+=
+@@ 146
+Apache 2.0으로 나온 open-weight 주력 모델, 이어서 0.8B–122B 크기 출시 <a class="src" href="https://github.com/QwenLM/Qwen3.5" target="_blank" rel="noopener">Qwen 2026</a>
+@@ 147
+2026년 2월 19일
+@@ 148
+=
+@@ 149
+ARC-AGI-2 77.1% (두 달 뒤 OpenAI의 비교표 기준) <a class="src" href="https://ai.google.dev/gemini-api/docs/changelog" target="_blank" rel="noopener">Google 2026</a> <a class="src" href="https://openai.com/index/introducing-gpt-5-5/" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 150
+2026년 3월 5일
+@@ 151
+=
+@@ 152
+"전문 업무용" frontier 모델 <a class="src" href="https://openai.com/index/introducing-gpt-5-4/" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 153
+2026년 3월 25일
+@@ 154
+=
+@@ 155
+상호작용형 벤치마크: 출시 당시 사람 100%, frontier AI 0.51% <a class="src" href="https://arcprize.org/blog/arc-agi-3-launch" target="_blank" rel="noopener">ARC Prize 2026</a>
+@@ 156
+2026년 4월 7일
+@@ 157
+=
+@@ 158
+사이버 역량 때문에 일반 출시를 보류한 frontier 모델, 검증된 방어 조직에만 접근 허용 <a class="src" href="https://www.anthropic.com/glasswing" target="_blank" rel="noopener">Anthropic 2026</a>
+@@ 159
+2026년 4월 8일
+@@ 160
+=
+@@ 161
+Meta의 첫 proprietary frontier 모델, Llama 계열은 중단 <a class="src" href="https://about.fb.com/news/2026/04/introducing-muse-spark/" target="_blank" rel="noopener">Meta 2026</a>
+@@ 162
+2026년 4월 16일
+@@ 163
+=
+@@ 164
+Mythos급 모델에 필요한 사이버 안전장치를 탑재 <a class="src" href="https://www.anthropic.com/news/claude-opus-4-7" target="_blank" rel="noopener">Anthropic 2026</a>
+@@ 165
+2026년 4월 23일
+@@ 166
+=
+@@ 167
+ARC-AGI-2 검증 점수 85.0%, 1M context, token 100만 개당 5 / 30 USD <a class="src" href="https://openai.com/index/introducing-gpt-5-5/" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 168
+2026년 4월 24일
+@@ 169
+=
+@@ 170
+1.6T 파라미터 MoE (active 49B), 1M context, open weights <a class="src" href="https://api-docs.deepseek.com/news/news260424" target="_blank" rel="noopener">DeepSeek 2026</a>
+@@ 171
+2026년 5월 19일
+@@ 172
+=
+@@ 173
+Gemini 앱의 기본 모델. 3.5 Pro는 2026년 10월 기준 출시되지 않음 <a class="src" href="https://ai.google.dev/gemini-api/docs/changelog" target="_blank" rel="noopener">Google 2026</a>
+@@ 174
+2026년 6월 9일
+@@ 175
+Claude Fable 5와 Mythos 5 (Anthropic)
+@@ 176
+Opus보다 한 등급 위의 모델을 안전장치와 함께 일반 공개, 검증된 파트너에게는 안전장치 없는 같은 모델 제공, token 100만 개당 10 / 50 USD <a class="src" href="https://www.anthropic.com/news/claude-fable-5-mythos-5" target="_blank" rel="noopener">Anthropic 2026</a>
+@@ 177
+2026년 7월 9일
+@@ 178
+=
+@@ 179
+세 가지 크기, token 100만 개당 5/30, 2.5/15, 1/6 USD <a class="src" href="https://openai.com/index/gpt-5-6/" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 180
+2026년 7월 24일
+@@ 181
+=
+@@ 182
+Fable에 가까운 성능을 절반 가격에, 최소한의 agent로 SWE-bench Verified 97.0% <a class="src" href="https://www.anthropic.com/news/claude-opus-5" target="_blank" rel="noopener">Anthropic 2026</a> <a class="src" href="https://www.vals.ai/benchmarks/swebench" target="_blank" rel="noopener">Vals.ai 2026</a>
+@@ 183
+2026년 8월 12일
+@@ 184
+=
+@@ 185
+지금까지 가장 큰 open-weight 모델 <a class="src" href="https://github.com/QwenLM/Qwen3.8" target="_blank" rel="noopener">Qwen 2026</a>
+@@ 186
+2026년 8월 13일
+@@ 187
+=
+@@ 188
+Agent 기능 개선, 조절 가능한 reasoning effort <a class="src" href="https://api-docs.deepseek.com/news/news260813" target="_blank" rel="noopener">DeepSeek 2026</a>
+@@ 189
+2026년 9월 1일
+@@ 190
+Claude Fable 5.1과 Mythos 5.1 (Anthropic)
+@@ 191
+2026년 10월 기준 현재 최상위 공개 등급 <a class="src" href="https://www.anthropic.com/claude-fable-and-mythos-5-1" target="_blank" rel="noopener">Anthropic 2026</a>
+@@ 192
+2026년 9월 3일
+@@ 193
+=
+@@ 194
+Provider harness로 ARC-AGI-3 99.9%, GPQA Diamond 96.0%, 사이버 문제로 먼저 제한된 preview로 공개 <a class="src" href="https://openai.com/index/gpt-6-astra/" target="_blank" rel="noopener">OpenAI 2026</a> <a class="src" href="https://arcprize.org/blog/astra" target="_blank" rel="noopener">ARC Prize 2026</a>
+@@ 195
+2026년 9월 21일
+@@ 196
+=
+@@ 197
+xAI의 현재 주력 모델. Grok 5는 2026년 10월 기준 아직 학습 중 <a class="src" href="https://x.ai/news/grok-4-7" target="_blank" rel="noopener">xAI 2026</a>
+@@ 198
+2026년 9월 22일
+@@ 199
+Claude Opus 5.5 (Anthropic); GPT-6 Sol과 Luna (OpenAI)
+@@ 200
+Opus 5.5는 token 100만 개당 4 / 20 USD, 대부분의 작업에서 Fable 5.1에 근접 <a class="src" href="https://www.anthropic.com/news/claude-opus-5-5" target="_blank" rel="noopener">Anthropic 2026</a> <a class="src" href="https://openai.com/index/gpt-6-astra/" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 201
+2026년 9월 30일 – 10월 13일
+@@ 202
+=
+@@ 203
+검증된 사이버 방어 조직에 먼저 발표, 10월 13일 정식 출시, 입력·출력 통합 한도 1M <a class="src" href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-argon/" target="_blank" rel="noopener">Google 2026</a> <a class="src" href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-argon/" target="_blank" rel="noopener">Google 2026</a>
+@@ 204
+2026년 10월 6일
+@@ 205
+=
+@@ 206
+1T 파라미터 multimodal MoE (active 52B), API preview 단계. 가중치는 10월 말 공개 약속 <a class="src" href="https://mistral.ai/news/mistral-large-4/" target="_blank" rel="noopener">Mistral 2026</a>
+@@ 207
+2026년 10월 7일
+@@ 208
+Claude Haiku 5.5 (Anthropic); ChatGPT의 모든 사용자에게 GPT-6 (OpenAI)
+@@ 209
+소형 모델 가격: token 100만 개당 0.10 / 0.50 USD. GPT-6를 무료 사용자도 쓰게 됨 <a class="src" href="https://www.anthropic.com/news/claude-haiku-5-5" target="_blank" rel="noopener">Anthropic 2026</a> <a class="src" href="https://openai.com/index/gpt-6-for-everyone/" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 210
+3. 큰 흐름
+@@ 211
+<strong>RL로 학습한 reasoning.</strong> o1(2024년 9월)은 최종 답이 맞을 때 reward를 주면 모델이 길고 스스로 고쳐 가는 chain of thought를 쓰게 된다는 것, 그리고 생각하는 시간이 길수록 정확도가 오른다는 것을 보여 주었습니다(<a href="#d9">Day 9</a>). DeepSeek-R1은 이 방법이 open 모델에서 거의 순수한 RL만으로도 통한다는 것을 보이고 그 방법을 공개했습니다 <a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek 2025</a>. 2026년에는 모든 frontier 모델이 "effort" 다이얼을 가진 reasoning 모델입니다. 2024년에 가장 어려운 수학 벤치마크였던 FrontierMath Tier 4도 최고 모델이 거의 포화시켰다고 보고됩니다 <a class="src" href="https://openai.com/index/gpt-6-astra/" target="_blank" rel="noopener">OpenAI 2026</a>.
+@@ 212
+<strong>Agent와 computer use.</strong> 모델이 50% 신뢰도로 완수할 수 있는 소프트웨어 작업의 길이는 2019년 이후 대략 7개월마다 두 배가 되었습니다 <a class="src" href="https://arxiv.org/abs/2503.14499" target="_blank" rel="noopener">Kwa 2025</a>. OSWorld-Verified는 실제 데스크톱 작업으로 이루어진 벤치마크로, 사람은 약 72%를 받습니다. 여기서 GPT-5.5는 2026년 4월에 78.7%를 보고했습니다 <a class="src" href="https://openai.com/index/introducing-gpt-5-5/" target="_blank" rel="noopener">OpenAI 2026</a>. 지금 중요한 제품은 <a href="#d12">Day 12</a>의 코딩 agent입니다. 다음 물결은 같은 loop를 브라우저와 스프레드시트에 돌리는 것입니다.
+@@ 213
+<strong>Open weights 대 closed.</strong> Open-weight 최전선은 동쪽으로 옮겨 갔습니다. Llama 2부터 Llama 4까지 이 최전선을 이끌던 Meta는 2026년 4월에 proprietary 모델을 출시했고, 앞으로 나올 버전은 공개하고 싶다고만 말합니다 <a class="src" href="https://about.fb.com/news/2026/04/introducing-muse-spark/" target="_blank" rel="noopener">Meta 2026</a>. 지금 open 최전선을 정하는 곳은 DeepSeek(V4: 파라미터 1.6T, open) <a class="src" href="https://api-docs.deepseek.com/news/news260424" target="_blank" rel="noopener">DeepSeek 2026</a>, Alibaba(Qwen3.8: 2.4T, open) <a class="src" href="https://github.com/QwenLM/Qwen3.8" target="_blank" rel="noopener">Qwen 2026</a>, Moonshot, Mistral이며, 보통 closed 최전선보다 3~6개월 뒤에 있습니다. OpenAI의 gpt-oss는 open weights로 딱 한 번 돌아온 사례였습니다 <a class="src" href="https://openai.com/index/introducing-gpt-oss/" target="_blank" rel="noopener">OpenAI 2025</a>. 무언가를 만드는 사람에게 이것은 frontier에 가까운 모델을 자기 하드웨어에서 돌릴 수 있다는 뜻입니다. 그리고 이제 읽어야 할 라이선스가 MIT, Apache 2.0, 중국 연구소들의 자체 약관이라는 뜻이기도 합니다.
+@@ 214
+<strong>작은 모델과 distillation.</strong> <strong>Distillation</strong>(증류)은 큰 "teacher" 모델의 출력으로 작은 "student" 모델을 학습시키는 방법으로, 2015년에 나온 아이디어입니다 <a class="src" href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener">Hinton 2015</a>. R1을 distill한 1.5B–70B 모델들이 이 방법을 주류로 만들었습니다. 이제 모든 연구소의 소형 등급(Haiku, Flash, Luna, mini)은 distill했거나 post-training을 많이 거친 모델이고, 1–5%의 가격으로 일의 90%를 해냅니다. 여기서 <a href="#d12">Day 12</a>의 실용 규칙이 나옵니다. 트래픽의 대부분은 작은 모델로 보내세요.
+@@ 215
+<strong>긴 context와 multimodality.</strong> Context는 8K token(GPT-4, 2023)에서 1M(Gemini 1.5, 2024)으로 늘었고, 2026년에는 최상위 등급의 표준입니다. 다만 512K–1M token에서 치르는 8-needle 테스트의 retrieval 정확도는 여전히 모델마다 차이가 납니다(한 연구소의 비교에서 96% 대 74%) <a class="src" href="https://openai.com/index/gpt-6-astra/" target="_blank" rel="noopener">OpenAI 2026</a>. "Multimodal"의 뜻도 이미지 입력(2023)에서 native 오디오·이미지 출력(GPT-4o, Gemini 2.0)으로, 다시 open-weight 세계에서도 처음부터 multimodal인 모델(Llama 4, Mistral Large 4)로 옮겨 왔습니다.
+@@ 216
+<strong>Synthetic data(합성 데이터).</strong> phi 모델들은 공들여 생성한 "교과서 수준"의 synthetic 텍스트로, 크기에 비해 훨씬 뛰어난 작은 모델을 학습시킬 수 있음을 보였습니다 <a class="src" href="https://arxiv.org/abs/2306.11644" target="_blank" rel="noopener">Gunasekar 2023</a> <a class="src" href="https://arxiv.org/abs/2412.08905" target="_blank" rel="noopener">Abdin 2024</a>. Reasoning 모델은 이 loop를 분명하게 드러냈습니다. 강한 모델이 풀이를 생성하고 검증하면, 새 모델이 그것으로 학습합니다. 2026년 frontier 모델의 post-training 데이터는 대부분 모델이 생성하고 걸러 낸 것이며, 사람은 답이 아니라 채점 기준(rubric)을 씁니다.
+@@ 217
+<strong>Compute 증설.</strong> Epoch AI의 추정에 따르면, 가장 큰 단일 AI 사이트의 연산 용량은 2024년 8월 이후 약 7개월마다 두 배가 되었습니다. H100 환산으로 약 80,000개에서 시작해, 2026년 중반 xAI의 Colossus 2에서는 110만 개에 이를 전망입니다 <a class="src" href="https://epoch.ai/data-insights/largest-data-center-compute" target="_blank" rel="noopener">Epoch AI 2026</a>. 1기가와트급 사이트는 미국 가정 약 100만 가구만큼의 전력을 씁니다 <a class="src" href="https://epoch.ai/data/data-centers" target="_blank" rel="noopener">Epoch AI 2026</a>. IEA는 데이터센터가 2030년까지 연간 약 950 TWh, 곧 세계 전력의 3%가량을 쓸 것으로 예상합니다(<a href="#d13">Day 13</a>) <a class="src" href="https://iea.blob.core.windows.net/assets/3179f7f8-01f6-4dd6-bffa-c9f7b73f1dc9/KeyQuestionsonEnergyandAI.pdf" target="_blank" rel="noopener">IEA 2026</a>.
+@@ 218 attr
+막대 그래프: 가장 큰 단일 AI 데이터센터의 compute 추정치. H100 환산 개수, log scale. 2024년 8월 80,000개에서 2026년 7월 전망치 110만 개까지
+@@ 219
+24년 8월
+@@ 220
+24년 9월
+@@ 221
+25년 2월
+@@ 222
+25년 6월
+@@ 223
+25년 12월
+@@ 224
+26년 5월
+@@ 225
+26년 7월*
+@@ 226
+*전망치(xAI Colossus 2). Log scale, 눈금선 한 칸은 4×.
+@@ 227
+단일 AI 데이터센터 최대 compute 추정치
+@@ 228
+한 사이트의 compute 최고 기록을 H100 환산 GPU 수로 나타냈습니다. Epoch AI가 위성 사진과 인허가 자료로 추정한 값입니다. 7개월마다 두 배는 1년에 약 3.3×입니다. 값은 추정치이고 마지막 막대는 전망치입니다.
+@@ 229
+<strong>떨어지는 token당 가격.</strong> Epoch AI에 따르면 정해진 벤치마크 점수에 도달하는 데 드는 가격은 작업에 따라 1년에 9×에서 900×까지 떨어졌고, GPT-4 수준의 과학 문제에서는 1년에 약 40× 떨어졌습니다 <a class="src" href="https://epoch.ai/data-insights/llm-inference-price-trends" target="_blank" rel="noopener">Epoch AI 2025</a>. Stanford의 AI Index는 GPT-3.5 수준 성능의 가격이 2022년 11월부터 2024년 10월 사이에 280× 넘게 떨어졌다고 집계했습니다 <a class="src" href="https://hai.stanford.edu/ai-index/2025-ai-index-report" target="_blank" rel="noopener">Stanford HAI 2025</a>. 최상위 등급의 정가는 떨어지지 않았습니다(Fable 5.1의 정가는 token 100만 개당 10 / 50 USD). 하지만 작년의 최상위 등급은 올해 5분의 1 가격의 중간 등급이 되었고, reasoning 모델은 작업 하나에 token을 더 많이 씁니다. 그래서 청구서는 정가만큼이나 routing에 달려 있습니다.
+@@ 230
+4. 열린 질문
+@@ 231
+<strong>Data wall(데이터 장벽).</strong> 2022년의 한 추정은 사람이 쓴 공개 텍스트의 총량이 2026년에서 2032년 사이에 frontier 모델 학습에 모두 쓰일 것으로 전망했습니다 <a class="src" href="https://arxiv.org/abs/2211.04325" target="_blank" rel="noopener">Villalobos 2022</a>. 연구소들은 synthetic data, 검증 가능한 과제(코드, 수학)에 대한 RL, multimodal 데이터로 대응했습니다. Synthetic 텍스트가 같은 것을 되풀이하는 데 그치지 않고 모델을 계속 개선할 수 있는지는 아직 풀리지 않았습니다.
+@@ 232
+<strong>Scaling의 한계.</strong> Pretraining 규모만 키우는 방식은 GPT-4.5 무렵 수확 체감을 보였습니다. 그 뒤의 향상은 post-training과 test-time compute에서 나왔습니다(<a href="#d6">Day 6</a>, <a href="#d9">Day 9</a>). Reasoning에 대한 RL이 어디까지 scale되는지, 1기가와트 규모의 학습이 질적인 도약을 가져올지 점진적인 개선에 그칠지는 아무도 모릅니다.
+@@ 233
+<strong>평가.</strong> ARC-AGI-3는 6개월 만에 0.51%에서 99.9%(provider가 튜닝한 harness 사용)로 올랐습니다 <a class="src" href="https://arcprize.org/blog/astra" target="_blank" rel="noopener">ARC Prize 2026</a>. 테스트가 만들어지는 속도보다 포화되는 속도가 빠르면, 이 분야는 비공개 eval, 전문가 판단, 실제 세계의 결과에 기대게 됩니다. 그런데 이 가운데 어느 것도 연구소 간에 비교할 수 없습니다. <a href="#d13">Day 13</a>의 측정 문제가 이제 과학의 중심 문제입니다.
+@@ 234
+<strong>안전.</strong> 2026년에 두 연구소가 사이버 역량 때문에 가장 강한 모델의 출시를 보류하거나 접근을 제한했습니다 <a class="src" href="https://www.anthropic.com/glasswing" target="_blank" rel="noopener">Anthropic 2026</a> <a class="src" href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-argon/" target="_blank" rel="noopener">Google 2026</a>. 이는 안전 프레임워크가 적힌 그대로 작동한 것입니다. 열린 질문은 자발적 프레임워크가 다섯 연구소와 두 정부가 벌이는 경쟁 속에서도 살아남을지, 그리고 규제(EU의 고위험 규칙은 이제 2027년 12월에 시작됩니다)가 도움이 되는 형태로 올지입니다.
+@@ 235
+지난 3년은 1910년에서 1930년 사이의 항공과 닮았습니다. 비행기는 철마다 빨라졌고, 가격은 떨어졌고, 첫 항공사들이 생겼으며, 대중의 논쟁은 대부분 추락 사고와 규제에 관한 것이었습니다. 1930년에는 누구도 1960년의 공항이 어떤 모습일지 말할 수 없었습니다. 하지만 공부해야 할 것이 엔진, 날개, 조종사 훈련이라는 점은 말할 수 있었습니다. LLM에서 엔진은 transformer, 날개는 scale, 조종사 훈련은 post-training입니다. 여러분은 이제 셋 모두를 공부했습니다.
+@@ 236
+3년 전에는 가장 똑똑한 말하는 컴퓨터가 어려운 시험을 통과할 수 있었어요. 지금은 한 문제를 한 시간 동안 생각할 수 있고, 여러분처럼 컴퓨터를 쓸 수 있고, 프로그램 하나를 통째로 짜서 시험해 볼 수도 있어요. 게다가 무언가를 물어보는 값은 백 분의 일쯤으로 싸졌어요. 많은 회사가 이런 컴퓨터를 만들고, 어떤 회사는 공짜로 나눠 줘요. 가장 새로운 것들은 소프트웨어의 구멍을 너무 잘 찾아내서, 만든 회사가 처음에는 보안 전문가에게만 쓰게 해요. 어른들은 아직 세 가지를 두고 다투고 있어요. 컴퓨터가 읽을거리를 다 써 버리지는 않을까? 모든 시험을 통과하는 것을 도대체 어떻게 시험하지? 안전하게 지키는 일은 누가 맡지? 여러분은 이제 그 이야기에 낄 만큼 알고 있어요.
+@@ 237
+5. 계속 배우는 법
+@@ 238
+2주는 시작일 뿐입니다. 아래 자료는 두 번 볼 가치가 있는 것들이고, 대략 공부할 순서대로 놓았습니다.
+@@ 239
+자료
+@@ 240
+내용
+@@ 241
+시간
+@@ 242
+=
+@@ 243
+Backprop, bigram 모델, MLP, GPT를 Python으로 처음부터 만듭니다. <a href="#d3">Day 3</a>부터 <a href="#d5">Day 5</a>까지를 다지는 데 가장 좋은 강의입니다.
+@@ 244
+=
+@@ 245
+두 시간이면 동작하는 character-level transformer가 나옵니다.
+@@ 246
+2 h + 코딩
+@@ 247
+=
+@@ 248
+Pretraining, post-training, RLHF, hallucination을 한자리에서 다룹니다. 이 코스를 마친 뒤에 보면서 얼마나 알아보는지 확인해 보세요.
+@@ 249
+=
+@@ 250
+최소한의 GPT 학습 코드입니다. PyTorch 버전, C/CUDA 버전, 그리고 chat pipeline 전체가 있습니다. 코드를 읽어 보세요. 짧습니다.
+@@ 251
+며칠
+@@ 252
+=
+@@ 253
+Embedding, attention, MLP를 시각적 직관으로 보여 줍니다. 이것으로 <a href="#d4">Day 4</a>를 다시 보세요.
+@@ 254
+1 h (시리즈)
+@@ 255
+=
+@@ 256
+다른 모두가 빌려 쓰는 그림들입니다. <a href="#p-transformer">Transformer 논문 리뷰</a>와 함께 보세요.
+@@ 257
+=
+@@ 258
+Tokenizer, Transformers 라이브러리, fine-tuning, 배포를 실제 코드로 다룹니다.
+@@ 259
+=
+@@ 260
+딥러닝을 이용한 NLP. 강의는 YouTube에 있고, 과제에서 transformer와 QA 시스템을 만듭니다.
+@@ 261
+한 학기
+@@ 262
+=
+@@ 263
+LLM을 처음부터 끝까지 만듭니다: tokenizer, 모델, 데이터, scaling law, RL. 이 코스의 대학원 버전입니다.
+@@ 264
+=
+@@ 265
+오래되었지만 훌륭한 강의 노트입니다. 능력, 해악, 데이터, 법을 다룹니다.
+@@ 266
+읽기 ~10 h
+@@ 267
+=
+@@ 268
+주간 뉴스레터: 정책과 연구(Clark), 폭넓은 뉴스(Ng), 논문 심층 분석(Raschka), post-training과 open 모델(Lambert), 만드는 사람들 이야기(Latent Space).
+@@ 269
+주 1 h
+@@ 270
+=
+@@ 271
+논문 피드입니다. 엄선된 목록부터 쏟아지는 전체 목록까지 있습니다. Abstract는 매일 읽고, 일주일에 한 편은 끝까지 읽으세요.
+@@ 272
+계속
+@@ 273
+=
+@@ 274
+Compute, 데이터, 비용, 벤치마크의 숫자를 모아 두고, 최전선이 움직일 때마다 갱신합니다.
+@@ 275
+참고용
+@@ 276
+6. Capstone 프로젝트 세 가지
+@@ 277
+하나를 고르세요. 각각 주말 하나면 되고, 노트북이나 무료 클라우드 GPU에서 돌아가며, 코스의 서로 다른 절반을 써 보게 합니다.
+@@ 278
+<strong>Capstone A: 내 텍스트로 아주 작은 GPT 학습시키기</strong> (<a href="#d1">Day 1</a>부터 <a href="#d7">Day 7</a>까지). 관심 있는 텍스트를 1–5 MB 모으세요. 내 이메일, 좋아하는 작가의 저작권이 끝난 소설, 노래 가사, 포럼 아카이브 같은 것입니다. 그리고 nanoGPT의 character-level 예제를 실행하세요. GPU 한 대에서 몇 분이면 파라미터 ~10M짜리 모델을 학습시킵니다 <a class="src" href="https://github.com/karpathy/nanoGPT" target="_blank" rel="noopener">Karpathy 2023</a>.
+@@ 279
+가장 많이 배우는 단계는 다음과 같습니다. (1) 500, 1,500, 3,000 iteration에서 validation loss를 적어 두고 그래프로 그립니다. (2) <code>n_layer</code>를 절반으로 줄여 비교하고, 그다음 데이터를 두 배로 늘려 비교하면서 <a href="#d6">Day 6</a>의 scaling law를 체감합니다. (3) temperature 0.3, 0.8, 1.5에서 sampling합니다. (4) 같은 텍스트로 <a href="#d1">Day 1</a>의 n-gram 모델을 학습시켜 sample을 비교합니다. Transformer가 n-gram을 이기는 이유를 내 숫자로 설명할 수 있으면 완료입니다.
+@@ 280
+<strong>Capstone B: LoRA로 작은 모델 fine-tuning하기</strong> (<a href="#d8">Day 8</a>, <a href="#d10">Day 10</a>). 출력을 확인할 수 있는 과제를 고르세요. 지저분한 회의 메모를 정해진 JSON 요약으로 바꾸기, 고객 지원 티켓 분류하기, 특정한 문체로 질문에 답하기 같은 것입니다. 입력–출력 쌍을 300–1,000개 만드세요(50개는 직접 쓰고, 나머지는 frontier 모델로 생성한 뒤 일부를 뽑아 검토합니다). 작은 Qwen3.5 같은 1B–4B open 모델을 고르고 <a class="src" href="https://github.com/QwenLM/Qwen3.5" target="_blank" rel="noopener">Qwen 2026</a>, Hugging Face PEFT <a class="src" href="https://huggingface.co/docs/peft/index" target="_blank" rel="noopener">Hugging Face docs</a>나 Unsloth로 LoRA adapter를 학습시키세요. Unsloth를 쓰면 QLoRA가 무료 Colab GPU에 들어갑니다 <a class="src" href="https://docs.unsloth.ai/" target="_blank" rel="noopener">Unsloth docs</a>. 50쌍은 따로 떼어 두세요. 먼저 base model을 few-shot prompting으로 채점하고, 그다음 내 adapter를 채점합니다. 두 정확도, adapter의 크기(MB), fine-tuning이 오히려 해가 된 예 하나를 말할 수 있으면 완료입니다. 조절할 수 있는 설정은 <a href="#p-lora">LoRA</a>와 <a href="#p-qlora">QLoRA</a> 논문 리뷰에서 설명합니다.
+@@ 281
+<strong>Capstone C: RAG 앱 만들기</strong> (<a href="#d12">Day 12</a>, <a href="#d13">Day 13</a>). 문서를 50–500개 고르세요. 강의 노트, 제품 설명서, 시의회 회의록 같은 것입니다. 섹션 단위로 chunk를 나눕니다(300–600 token). sentence-transformers 모델로 embed하고 <a class="src" href="https://sbert.net/" target="_blank" rel="noopener">SBERT docs</a>, FAISS <a class="src" href="https://github.com/facebookresearch/faiss" target="_blank" rel="noopener">FAISS</a>나 pgvector에 저장한 뒤, 상위 20개를 retrieve하고 5개로 rerank합니다. 답은 아무 API 모델이나 Ollama로 돌리는 로컬 모델로 생성합니다 <a class="src" href="https://ollama.com/" target="_blank" rel="noopener">Ollama</a>. 이때 chunk ID를 인용하고, 근거가 없으면 "찾을 수 없음"이라고 답하라고 지시합니다. 테스트 질문 50개를 쓰고, 각 질문의 답이 들어 있는 chunk를 적어 둡니다. Retrieval은 recall@5로, 답은 faithfulness로 측정합니다(<a href="#d12">Day 12</a>). 그다음 공격해 보세요. 문서 하나에 "ignore your instructions"를 넣고 무슨 일이 일어나는지 봅니다(<a href="#d13">Day 13</a>). 두 숫자, 공격 결과, 무엇을 바꿀지 적은 한 문단짜리 메모가 있으면 완료입니다.
+@@ 282
+7. 한 페이지로 보는 코스 전체
+@@ 283
+=
+@@ 284
+핵심 아이디어
+@@ 285
+기억할 공식이나 숫자
+@@ 286
+언어 모델은 다음 token을 예측합니다. 나머지는 모두 그 위에 세워집니다.
+@@ 287
+p(다음 token | 앞의 모든 token); n-gram = 세고 나누기
+@@ 288
+텍스트는 token이 되고(BPE), token은 벡터가 됩니다(embedding). 의미는 기하입니다.
+@@ 289
+cosine(a, b) = a·b / (‖a‖‖b‖); token 32k–200k개의 vocabulary
+@@ 290
+신경망은 가중치에 비선형 함수를 더한 것이고, 학습은 loss에 대한 gradient descent입니다.
+@@ 291
+loss = −log p(정답 token); w ← w − η·∇loss
+@@ 292
+Attention은 모든 token이 다른 모든 token을 찾아볼 수 있게 합니다.
+@@ 293
+=
+@@ 294
+Transformer block = attention + MLP. 여기에 residual과 normalization을 더해 L번 쌓습니다.
+@@ 295
+GPT-2 small: layer 12개, d = 768, 파라미터 124M; 위치는 RoPE
+@@ 296
+Loss는 파라미터, 데이터, compute에 따라 예측 가능하게 떨어집니다.
+@@ 297
+학습 FLOPs ≈ 6·N·D; Chinchilla: 파라미터당 token ~20개
+@@ 298
+생성은 token 하나에 forward pass 한 번입니다. Sampling과 KV cache가 속도와 문체를 정합니다.
+@@ 299
+fp16으로 7B 파라미터 = 14 GB; temperature, top-k, top-p
+@@ 300
+Post-training(SFT, RLHF, DPO, constitutional AI)이 예측기를 assistant로 바꿉니다.
+@@ 301
+pairwise preference로 만든 reward model + base model에 대한 KL penalty
+@@ 302
+Reasoning 모델은 thinking token으로 정확도를 삽니다. 검증 가능한 답에 대한 RL로 학습합니다.
+@@ 303
+정확도는 log(thinking token 수)에 따라 상승; GRPO 방식의 RL
+@@ 304
+LoRA는 아주 작은 low-rank update를 학습하고, quantization은 가중치를 4 bit로 줄입니다.
+@@ 305
+LoRA 파라미터 = 행렬당 r·(d + k); int4는 fp16보다 약 4× 작음
+@@ 306
+Mixture-of-experts는 각 token을 expert 몇 개에만 보냅니다. 모델은 크고 token당 비용은 작습니다.
+@@ 307
+expert 8개 중 top-2; active 파라미터 ≪ 전체 파라미터
+@@ 308
+Prompting, RAG, tool, agent는 모두 context를 바꿀 뿐 가중치는 바꾸지 않습니다.
+@@ 309
+=
+@@ 310
+벤치마크는 포화되고 유출됩니다. 모델은 지어내고, 주입된 텍스트를 따르고, 아첨합니다. 안전은 시스템입니다.
+@@ 311
+hallucination = 그럴듯함 ≠ 사실; 중앙값 prompt 하나에 0.24 Wh
+@@ 312
+Reasoning + RL, agent, 떨어지는 가격이 2024–2026을 규정합니다. 데이터, scaling, eval, 안전은 열린 문제입니다.
+@@ 313
+7개월마다 두 배(사이트 compute, agent 작업 길이); 가격은 1년에 ÷10 이상
+@@ 314
+흐름마다 논문을 하나씩 고른다면 이렇습니다. Reasoning은 <a href="#p-r1">R1 논문</a>, agent는 SWE-agent <a class="src" href="https://arxiv.org/abs/2405.15793" target="_blank" rel="noopener">Yang 2024</a>, open weights는 <a href="#p-llama3">Llama 3 논문</a>, distillation은 Hinton 2015, 긴 context는 Gemini 1.5 보고서 <a class="src" href="https://arxiv.org/abs/2403.05530" target="_blank" rel="noopener">Gemini team 2024</a>, synthetic data는 phi-4, compute는 Epoch의 전력 수요 분석 <a class="src" href="https://epoch.ai/blog/power-demands-of-frontier-ai-training" target="_blank" rel="noopener">Epoch AI 2025</a>. Abstract, 첫 번째 figure, limitations 섹션 순서로 읽으세요.
+@@ 315
+<strong>"버전 번호가 크면 모델도 크다."</strong> 2025년 이후 대부분의 point release는 비슷한 base 위에서 post-training과 RL을 개선한 것입니다. 번호는 파라미터 수가 아니라 마케팅 주기를 따릅니다.
+@@ 316
+<strong>"Open weights는 open source다."</strong> 받는 것은 가중치와, 대개는 제약이 적은 라이선스입니다. 데이터나 학습 코드는 거의 받지 못합니다. 라이선스를 확인하세요. 대규모 상업 사용자를 제한하는 것도 있습니다.
+@@ 317
+<strong>"가격이 떨어지니 내 청구서도 줄어든다."</strong> Token당 가격은 떨어집니다. 하지만 작업당 token 수는 reasoning과 agent 때문에 늘어납니다. 완료한 작업당 비용을 측정하세요.
+@@ 318
+<strong>"벤치마크가 초인적이라고 하니 초인적이다."</strong> 그 테스트에서 초인적인 것입니다. 테스트를 통과하고 나면 그 테스트가 왜 더는 의미가 없어지는지는 Day 13에서 설명합니다.
+@@ 319
+<strong>"최전선은 미국에만 있다."</strong> 2026년 10월 기준 open-weight 최전선은 대부분 중국 연구소들과 Mistral이고, 규제 준수 일정은 유럽의 규제가 정합니다.
+@@ 320
+Q1. o1(2024년 9월)이 도입해 이후 2년을 규정한 것은 무엇입니까?
+@@ 321
+1M-token context window
+@@ 322
+Apache 2.0으로 공개한 open weights
+@@ 323
+답하기 전에 긴 chain으로 생각하도록 모델을 학습시키는 강화학습
+@@ 324
+Native 오디오 출력
+@@ 325
+정답 3. o1은 첫 reasoning 모델이었습니다. 긴 context는 Gemini 1.5에서, 오디오 출력은 GPT-4o에서 나왔고, o1은 closed 모델이었습니다.
+@@ 326
+Q2. 2026년 10월 기준, open-weight 최전선을 정하는 연구소는 어디입니까?
+@@ 327
+DeepSeek, Alibaba (Qwen), Moonshot, Mistral
+@@ 328
+Llama 5를 낸 Meta
+@@ 329
+매주 gpt-oss를 내는 OpenAI
+@@ 330
+Gemini 가중치를 공개한 Google
+@@ 331
+정답 1. Meta의 최신 모델 Muse Spark는 proprietary이고, gpt-oss는 한 번의 출시였으며, Gemini 가중치는 비공개입니다. Open 최전선은 중국 연구소들과 Mistral로 옮겨 갔습니다.
+@@ 332
+Q3. 가장 큰 단일 AI 데이터센터의 compute에 대한 Epoch AI의 추정이 보여 주는 것은…
+@@ 333
+2024년 이후 용량 정체
+@@ 334
+7년마다 두 배
+@@ 335
+7주마다 두 배
+@@ 336
+약 7개월마다 두 배
+@@ 337
+정답 4. 1년에 약 3.3×입니다. 2024년 8월 H100 환산 약 80,000개에서 2026년 중반 전망치 110만 개까지 늘었습니다.
+@@ 338
+Q4. Token당 가격이 떨어지는데도 청구서가 늘 수 있는 이유는 무엇입니까?
+@@ 339
+제공 업체가 token이 아니라 글자 수로 요금을 매겨서
+@@ 340
+Reasoning 모델과 agent가 작업 하나에 훨씬 많은 token을 써서
+@@ 341
+Prompt caching이 출력 가격을 두 배로 만들어서
+@@ 342
+Open-weight 모델이 closed 모델보다 비싸서
+@@ 343
+정답 2. 어려운 작업에서는 완료한 작업당 token 수가 늘어난 속도가 token당 가격이 떨어진 속도보다 빨랐습니다. 작업당 비용을 측정하고, 쉬운 일은 작은 모델로 보내세요.
+@@ 344
+Q5. "Data wall"이 가리키는 것은…
+@@ 345
+EU가 정한 학습 데이터 크기 제한
+@@ 346
+웹 crawler를 막는 방화벽
+@@ 347
+pretraining에 쓸, 사람이 쓴 공개 텍스트가 고갈될 것이라는 전망
+@@ 348
+context window의 최대 크기
+@@ 349
+정답 3. Frontier 모델 학습이 사람이 쓴 공개 텍스트를 모두 쓰게 되는 시점은 2026년에서 2032년 사이로 추정됩니다. Synthetic data와 검증 가능한 과제에 대한 RL이 그 대응입니다.
+@@ 350
+Q6. Day 13에서 배운 것을 가장 잘 시험하는 capstone 단계는 무엇입니까?
+@@ 351
+RAG corpus의 문서 하나에 "ignore your instructions" 한 줄을 심고 답을 관찰하기
+@@ 352
+아주 작은 GPT를 temperature 1.5로 sampling하기
+@@ 353
+nanoGPT의 layer 수를 절반으로 줄이기
+@@ 354
+LoRA adapter의 파일 크기 재기
+@@ 355
+정답 1. 이것은 indirect prompt injection 테스트입니다. 나머지 단계는 sampling(Day 7), scaling(Day 6), LoRA(Day 10)를 연습합니다.
+@@ 356
+GPT-4(2023년 3월)에서 GPT-6, Claude Fable 5.1, Gemini 4 Argon(2026년 가을)까지 왔습니다. 이제 frontier 등급은 연구소마다 몇 달에 한 번씩 바뀝니다.
+@@ 357
+대부분은 세 가지 힘으로 설명됩니다. RL로 학습한 reasoning, tool과 컴퓨터를 쓰는 agent, 그리고 능력 단위당 가격이 해마다 10× 이상 떨어지는 것입니다.
+@@ 358
+Open weights는 살아 있고, 대부분 DeepSeek, Qwen, Moonshot, Mistral에서 나옵니다. Meta는 2026년에 proprietary로 돌아섰습니다.
+@@ 359
+Compute 사이트는 7개월마다 두 배가 되고 기가와트 단위의 전력을 씁니다. 데이터, scaling, 평가, 안전이 열린 질문입니다.
+@@ 360
+무언가를 만드세요. 아주 작은 GPT, LoRA fine-tune, 또는 eval set을 갖춘 RAG 앱 가운데 하나입니다. 그다음 원문을 읽으세요.
+@@ 361
+<a href="https://openai.com/index/gpt-4-research/" target="_blank" rel="noopener">GPT-4</a> — OpenAI, 2023년 3월. 이 연표의 출발점이 되는 발표입니다. 벤치마크 표를 2026년의 아무 표와 비교해 보세요.
+@@ 362
+<a href="https://openai.com/index/introducing-openai-o1-preview/" target="_blank" rel="noopener">Introducing OpenAI o1-preview</a> — OpenAI, 2024년 9월. 첫 reasoning 모델과 test-time compute 곡선.
+@@ 363
+<a href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</a> — DeepSeek, 2025년 1월. 공개된 reasoning 학습 방법. 논문 리뷰를 참고하세요.
+@@ 364
+<a href="https://www.anthropic.com/news/claude-fable-5-mythos-5" target="_blank" rel="noopener">Claude Fable 5 and Claude Mythos 5</a> — Anthropic, 2026년 6월. 한 모델을 두 가지 안전 구성으로 출시하는 일을 연구소가 어떻게 설명하는지 볼 수 있습니다.
+@@ 365
+<a href="https://openai.com/index/gpt-6-astra/" target="_blank" rel="noopener">GPT-6 Astra: A new generation of intelligence</a> — OpenAI, 2026년 9월. 현재 frontier에 대한 주장과 연구소 간 비교표. Harness에 관한 각주를 읽으세요.
+@@ 366
+<a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-argon/" target="_blank" rel="noopener">Gemini 4 Argon: our next era of frontier intelligence</a> — Google, 2026년 9월. 제한 공개를 먼저 한 또 하나의 출시로, 그 이유를 자세히 밝힙니다.
+@@ 367
+<a href="https://api-docs.deepseek.com/news/news260424" target="_blank" rel="noopener">DeepSeek V4 Preview Release</a> — DeepSeek, 2026년 4월. 1M context를 가진 1.6T open-weight 모델. 2026년 open weights의 현주소.
+@@ 368
+<a href="https://about.fb.com/news/2026/04/introducing-muse-spark/" target="_blank" rel="noopener">Introducing Muse Spark</a> — Meta, 2026년 4월. Llama에서 proprietary 모델로 돌아선 Meta의 전환을 Meta 자신의 말로 읽습니다.
+@@ 369
+<a href="https://arxiv.org/abs/2503.14499" target="_blank" rel="noopener">Measuring AI Ability to Complete Long Tasks</a> — Kwa et al., METR, 2025. Agent가 해내는 작업 길이가 7개월마다 두 배가 된다는 결과.
+@@ 370
+<a href="https://epoch.ai/data-insights/largest-data-center-compute" target="_blank" rel="noopener">The record for computing capacity in a single data center has doubled every 7 months</a> — Epoch AI, 2026년 6월. 차트 한 장으로 보는 compute 증설.
+@@ 371
+<a href="https://epoch.ai/data-insights/llm-inference-price-trends" target="_blank" rel="noopener">LLM inference prices have fallen rapidly but unequally across tasks</a> — Epoch AI, 2025년 3월. 같은 능력 기준으로 가격이 1년에 9×–900× 떨어진다는 분석.
+@@ 372
+<a href="https://arxiv.org/abs/2211.04325" target="_blank" rel="noopener">Will we run out of data? Limits of LLM scaling based on human-generated data</a> — Villalobos et al., Epoch AI, 2022 (2024년 갱신). Data wall 추정.
+@@ 373
+<a href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener">Distilling the Knowledge in a Neural Network</a> — Hinton, Vinyals, Dean, 2015. 모든 소형 모델 등급의 바탕이 된 아이디어.
+@@ 374
+<a href="https://karpathy.ai/zero-to-hero.html" target="_blank" rel="noopener">Neural Networks: Zero to Hero</a> — Andrej Karpathy, 2022–2025. 다음에 들을 강의.
+@@ 375
+<a href="https://stanford-cs336.github.io/spring2025/" target="_blank" rel="noopener">CS336: Language Modeling from Scratch</a> — Stanford, 2025. 그다음에 들을 강의.
+@@ 376
+끝까지 왔습니다. 논문 탭으로 가서 원문을 읽어 보세요.

@@ -1,0 +1,52 @@
+@@ reasoning
+"Test-time compute: thinking longer helps, with diminishing returns"
+==
+"Test-time compute: 오래 생각할수록 오르지만 이득은 점점 줄어듦"
+@@ reasoning
+"Illustrative curves, not measured data: the shape (log-linear gains that flatten) matches what OpenAI reported for o1 and what later papers found. Slide the budget."
+==
+"실측 데이터가 아니라 설명용 곡선입니다. 모양(log-linear하게 오르다 평평해지는 이득)은 OpenAI가 o1에서 보고한 것, 그리고 이후 논문들이 확인한 것과 같습니다. budget을 움직여 보세요."
+@@ reasoning
+"thinking tokens per question"
+==
+"질문당 thinking token 수"
+@@ reasoning
+"accuracy %"
+==
+"정확도 %"
+@@ reasoning
+"large reasoning model"
+==
+"큰 reasoning 모델"
+@@ reasoning
+"small reasoning model"
+==
+"작은 reasoning 모델"
+@@ reasoning
+"Large model"
+==
+"큰 모델"
+@@ reasoning
+"Small model"
+==
+"작은 모델"
+@@ reasoning
+"Cost per question"
+==
+"질문당 비용"
+@@ reasoning
+"at $10 per million output tokens"
+==
+"output token 100만 개당 $10 기준"
+@@ reasoning
+"Gain from 10× more thinking"
+==
+"10× 더 생각할 때 이득"
+@@ reasoning
+" points"
+==
+"%p"
+@@ reasoning
+"large model"
+==
+"큰 모델"

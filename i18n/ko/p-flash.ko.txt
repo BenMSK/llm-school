@@ -1,0 +1,170 @@
+@@ 1
+=
+@@ 2
+=
+@@ 3
+큰 attention 행렬을 GPU 메모리에 아예 쓰지 않는 방법으로, exact attention을 몇 배 빠르고 훨씬 가볍게 만들었습니다.
+@@ 4
+=
+@@ 5
+GPU에서 attention이 느린 까닭은 곱셈을 너무 많이 해서가 아니라, N×N score 행렬을 느린 메모리에 넣었다 뺐다 하기 때문입니다. FlashAttention은 Q, K, V를 칩 안의 작고 빠른 메모리에 들어가는 block으로 나누고, softmax를 조금씩 이어서 계산하며, backward pass에서는 저장하는 대신 다시 계산합니다. 그래서 메모리 이동은 훨씬 적으면서도 정확히 같은 숫자를 돌려줍니다.
+@@ 6
+아주 작은 책상에서 엄청나게 큰 직소 퍼즐을 맞추는데, 조각들은 차고에 있는 상자에 들어 있다고 해 봐요. 느린 방법은 이래요. 조각 하나마다 차고까지 걸어가서, 조각 하나를 가져오고, 맞춰 보고, 다시 걸어가서 제자리에 넣어요. 퍼즐을 맞추는 시간보다 걸어 다니는 시간이 훨씬 길어요. FlashAttention은 똑똑한 방법이에요. 조각을 쟁반 한가득 책상으로 가져와서, 그 쟁반으로 할 수 있는 일을 전부 하고, 짧은 메모 몇 줄만 적어 둔 다음, 다음 쟁반을 가지러 가요. 차고 바닥에 퍼즐 전체를 펼쳐 놓을 필요가 없으니 자리를 아끼고, 걷는 일이 훨씬 줄어드니 훨씬 빨리 끝나요. 다 맞춘 퍼즐은 완전히 똑같은 그림이에요. 딱 하나 어려운 점이 있어요. 한 단계(각 조각이 다른 모든 조각과 비교해 얼마나 중요한지 알아내는 일)는 원래 모든 것을 한꺼번에 봐야 하거든요. 이 논문을 쓴 사람들은 그 일을 쟁반 하나씩 해내는 방법을 찾아냈어요. 작은 누적 합계를 계속 적어 두고, 새 쟁반이 올 때마다 그 값을 고쳐 주는 거예요.
+@@ 7
+Self-attention(<a href="#d4">Day 4</a>)은 모든 token을 다른 모든 token과 비교하므로, token N개짜리 sequence에 대해 N×N 크기의 score 행렬을 만듭니다. 시간과 메모리는 N²에 비례해 늘어납니다. 많은 "efficient attention" 논문이 sparsity나 low-rank 기법으로 이 행렬을 근사했지만, 대부분은 실제 하드웨어에서 더 빨라지지 않았습니다. <a class="src" href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">Dao 2022</a>
+@@ 8
+저자들의 진단은 이렇습니다. 병목은 연산이 아니라 <strong>memory IO</strong>입니다. A100 GPU에는 1.5~2.0 TB/s 속도의 high-bandwidth memory(HBM)가 40~80 GB 있지만, 108개의 연산 유닛 각각에는 약 19 TB/s로 동작하는 on-chip SRAM이 192 KB밖에 없습니다. 표준 구현은 S = Q·Kᵀ를 계산해 S를 HBM에 쓰고, softmax를 위해 다시 읽고, P를 쓰고, V와 곱하기 위해 또 읽습니다. 곱셈기가 놀고 있는 동안 N×N 크기의 왕복이 이어집니다.
+@@ 9 attr
+GPU 메모리 계층, FlashAttention tiling, GPT-2에서의 속도 향상
+@@ 10
+<a class="src" href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">Figure 1, Dao et al. 2022</a> 왼쪽: GPU 메모리 피라미드입니다. 맨 위에는 작지만 매우 빠른 SRAM이, 그 아래에는 크지만 느린 HBM이 있습니다. 가운데: FlashAttention은 SRAM에 들어가는 작은 block 단위로 attention을 처리하며, 전체 N×N 행렬을 HBM에 쓰는 일이 없습니다. 오른쪽: fused kernel은 GPT-2에서 PyTorch attention보다 몇 배 빠릅니다.
+@@ 11
+HBM 읽기와 쓰기 횟수를 세고, 그 횟수를 최소화하도록 알고리즘을 설계합니다. 두 가지 기법이 이 일을 해냅니다. <strong>Tiling</strong>: K와 V를 SRAM에 들어갈 만큼 작은 block으로 처리하고, 출력을 block 하나씩 update합니다. 걸림돌은 softmax입니다. softmax에는 한 행 전체의 최댓값과 합이 필요하기 때문입니다. 해법은 <strong>online softmax</strong>입니다. 행마다 running max m과 running sum ℓ을 유지하다가, 어떤 block이 최댓값을 올릴 때마다 앞서 계산한 부분 결과를 다시 scaling합니다. <a class="src" href="https://arxiv.org/abs/1805.02867" target="_blank" rel="noopener">Milakov 2018</a> <strong>Recomputation</strong>: backward pass에서 gradient를 위해 N×N 확률 행렬을 저장하는 대신, 출력과 행별 통계 두 개(크기 N)만 저장하고 attention block을 그때그때 다시 계산합니다. 이 모든 것이 fused CUDA kernel 하나 안에서 실행됩니다. 그 결과 HBM 접근 횟수는 Θ(N·d + N²)이 아니라 Θ(N²d²/M)이 됩니다. 여기서 d는 head dimension(64~128)이고 M은 SRAM 크기이며, 현실적인 값에서는 크게 줄어듭니다.
+@@ 12 attr
+표준 attention은 N×N score 행렬을 느린 HBM에 여러 번 쓰고, FlashAttention은 block을 빠른 SRAM에 두고 출력만 씀
+@@ 13
+표준 attention
+@@ 14
+=
+@@ 15
+=
+@@ 16
+=
+@@ 17
+=
+@@ 18
+쓰기
+@@ 19
+읽기/쓰기
+@@ 20
+=
+@@ 21
+=
+@@ 22
+Q, K, V의 block
+@@ 23
+score, softmax, P·V
+@@ 24
+=
+@@ 25
+모든 block 반복
+@@ 26
+=
+@@ 27
+O만
+@@ 28
+왼쪽: 세 단계로 이루어진 표준 attention은 느린 HBM까지 N×N 크기의 왕복을 여러 번 합니다. 오른쪽: FlashAttention은 block을 빠른 SRAM으로 흘려보내며 N×d 출력만 씁니다. 대역폭 수치는 논문 Section 2.1에 나온 A100 기준입니다.
+@@ 29
+Q를 행 block으로, K와 V를 열 block으로 나눕니다. 각각의 block 하나씩이 SRAM에 들어가도록 크기를 정합니다.
+@@ 30
+K/V block 하나를 불러옵니다. 각 Q block에 대해 score block Q_i·K_jᵀ를 칩 위에서 계산합니다.
+@@ 31
+행별 running max m과 running sum ℓ을 update합니다. 새 block의 최댓값이 더 크면 지금까지 쌓은 부분 출력을 다시 scaling합니다(online softmax 보정).
+@@ 32
+SRAM 안에서 O_i += P_ij·V_j를 누적합니다. S나 P는 HBM에 쓰지 않습니다. 마지막 block이 끝나면 O, m, ℓ을 씁니다.
+@@ 33
+Backward pass: Q, K, V, O와 저장해 둔 통계를 불러오고, 이로부터 P의 각 block을 다시 계산해 gradient를 구합니다. 연산은 늘지만 메모리 이동은 훨씬 줄어듭니다.
+@@ 34
+출력이 exact하므로, 논문은 속도와 메모리, 그리고 더 긴 context로 무엇을 얻는지를 측정합니다. <a class="src" href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">Dao 2022</a>
+@@ 35
+측정 항목
+@@ 36
+=
+@@ 37
+BERT-large, 목표 정확도까지 학습 (Table 1)
+@@ 38
+20.0분 (MLPerf 1.1 기록)
+@@ 39
+17.4분 (15% 더 빠름)
+@@ 40
+GPT-2 small 학습, 8×A100 (Table 2)
+@@ 41
+9.5일 (Hugging Face)
+@@ 42
+2.7일 (3.5×)
+@@ 43
+GPT-2 medium 학습 (Table 2)
+@@ 44
+21.0일
+@@ 45
+6.9일 (3.0×)
+@@ 46
+=
+@@ 47
+1K context에서 18.2
+@@ 48
+4K context에서 17.5, 그래도 ~30% 더 빠름
+@@ 49
+Path-X, 16K token (Table 6)
+@@ 50
+이전 Transformer는 모두 chance 수준
+@@ 51
+Path-256, 64K token, block-sparse (Table 6)
+@@ 52
+chance 수준
+@@ 53
+Attention 메모리
+@@ 54
+=
+@@ 55
+최대 20× 작음
+@@ 56
+attention 연산만 놓고 보면 GPT-2에서 PyTorch 구현보다 최대 7.6× 빨랐습니다(Figure 1). 기억해 둘 것은 perplexity 행입니다. context는 네 배, 시간은 더 짧고, 모델은 더 좋습니다.
+@@ 57
+긴 context가 당연해진 것은 FlashAttention 덕분입니다. 제대로 된 학습·서비스 stack은 모두 FlashAttention이나 그 후속판을 받아들였습니다. PyTorch에서는 <code>torch.nn.functional.scaled_dot_product_attention</code> 뒤에 있는 fused backend 가운데 하나이고, <a class="src" href="https://docs.pytorch.org/docs/2.14/generated/torch.nn.functional.scaled_dot_product_attention.html" target="_blank" rel="noopener">PyTorch docs</a> 공식 라이브러리는 대부분의 오픈소스 학습 코드가 의존하는 dependency입니다. <a class="src" href="https://github.com/Dao-AILab/flash-attention" target="_blank" rel="noopener">Dao-AILab</a> 연구자들이 생각하는 방식도 바꿨습니다. 쓸모 있는 질문은 "FLOPs가 얼마인가"가 아니라 "메모리 계층 사이를 몇 바이트가 오가는가"입니다. KV cache가 왜 inference를 좌우하는지(<a href="#d7">Day 7</a>), grouped-query attention 같은 <a href="#d11">Day 11</a>의 아키텍처가 왜 존재하는지도 같은 시각으로 설명됩니다.
+@@ 58
+첫 버전은 GPU 세대마다 손으로 쓴 CUDA kernel이 필요했고, 하드웨어의 한계에도 한참 못 미쳤습니다. A100의 이론상 최대 FLOPs의 25~40%에 그쳤습니다. <a class="src" href="https://arxiv.org/abs/2307.08691" target="_blank" rel="noopener">Dao 2023</a> <strong>FlashAttention-2</strong>(2023)는 GPU thread 사이의 작업 배분을 다시 짜고 non-matmul 연산을 줄여 최대치의 50~73%에 도달했고, 다시 약 2× 빨라졌습니다. end-to-end GPT 학습은 A100 한 장당 225 TFLOPs/s, 곧 model-FLOPs utilization 72%를 기록했습니다. <strong>FlashAttention-3</strong>(2024)는 H100에 맞춰 새로 만들어졌습니다. 칩의 비동기 유닛을 이용해 행렬 곱과 softmax를 겹쳐 실행하고 FP8 지원을 더했습니다. FA-2보다 1.5~2× 빠르고, FP16에서 최대 740 TFLOPs/s(utilization 75%), FP8에서는 1.2 PFLOPs/s에 가깝습니다. <a class="src" href="https://arxiv.org/abs/2407.08608" target="_blank" rel="noopener">Shah 2024</a> attention은 여전히 N에 대해 quadratic이고 상수만 작아졌을 뿐입니다. 그래서 2026년 10월 기준, 아주 긴 context는 sparse 또는 linear-time 변형에도 기댑니다.
+@@ 59
+Section 2.1(GPU 메모리 계층에 관한 한 쪽)과 Figure 1부터 시작하세요. 그다음은 Algorithm 1이 있는 Section 3.1로, 약 스무 줄에 담긴 논문의 핵심입니다. Section 3.2에서는 Theorem 2의 statement만 읽고 증명은 넘어갑니다. Section 4는 표입니다. Table 1, 2, 4가 위에서 인용한 표이고, Table 6이 긴 sequence 결과입니다. Appendix B와 C(증명과 전체 backward 알고리즘)는 직접 구현할 계획이 아니라면 건너뛰어도 됩니다. 약 1시간.
+@@ 60
+Q1. FlashAttention을 왜 "exact"라고 부릅니까?
+@@ 61
+64-bit float을 씁니다
+@@ 62
+표준 알고리즘과 같은 attention 출력을 계산하고, 메모리 이동만 달라집니다
+@@ 63
+context에서 token을 하나도 버리지 않습니다
+@@ 64
+이전 Transformer에서 쓰던 softmax 근사를 없앴습니다
+@@ 65
+정답 2. sparse나 low-rank 근사와 달리 수식이 똑같습니다. tiling과 recomputation은 결과를 바꾸지 않고 작업 순서만 바꿉니다.
+@@ 66
+Q2. FlashAttention이 GPU의 high-bandwidth memory에 쓰지 않는 것은 무엇입니까?
+@@ 67
+query 행렬 Q
+@@ 68
+출력 O
+@@ 69
+모델 가중치
+@@ 70
+N×N attention score 행렬과 확률 행렬
+@@ 71
+정답 4. Q, K, V, O(모두 N×d)는 여전히 HBM에 있습니다. N×N 중간 결과는 block 단위로 SRAM 안에 머뭅니다.
+@@ 72
+Q3. backward pass는 attention 확률을 저장하지 않고 어떻게 얻습니까?
+@@ 73
+Q, K, V와 저장해 둔 행별 통계로부터 block 단위로 다시 계산합니다
+@@ 74
+CPU 메모리에 저장합니다
+@@ 75
+low-rank 근사를 씁니다
+@@ 76
+attention gradient를 아예 건너뜁니다
+@@ 77
+정답 1. recomputation은 FLOPs를 더 쓰는 대신 메모리 접근을 훨씬 줄입니다. 저장해 둔 max와 sum 덕분에 다시 계산한 softmax는 exact합니다.
+@@ 78
+=
+@@ 79
+=
+@@ 80
+=
+@@ 81
+=
+@@ 82
+=
+@@ 83
+=
+@@ 84
+=
+@@ 85
+=
