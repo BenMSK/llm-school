@@ -1,0 +1,124 @@
+@@ 1
+<span class="eyebrow">2025 · DeepSeek-AI</span>
+@@ 2
+DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning
+@@ 3
+Showed that reinforcement learning with simple correctness rewards, and no human-written reasoning examples, teaches a model to think at length, check itself, and match OpenAI's o1, with open weights.
+@@ 4
+<a href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">arXiv:2501.12948</a> · DeepSeek-AI, Guo et al. (200 authors) · Nature 645, 633–638, 17 September 2025
+@@ 5
+Reward DeepSeek-V3-Base only for correct, well-formatted final answers, optimize with GRPO, and it teaches itself long chains of thought with reflection and self-verification, lifting AIME 2024 from 15.6% to 77.9%; add a small cold-start set and two more stages for readability, and the result, DeepSeek-R1, scores 79.8% on AIME and 97.3% on MATH-500, level with OpenAI's o1.
+@@ 6
+Imagine teaching a child to solve puzzles, but you are not allowed to show them how. You can only say "right" or "wrong" after each attempt, plus "please write your answer neatly in the box." At first the child guesses quickly and is wrong most of the time. But every time a longer, more careful attempt happens to be right, you say "right," and the child notices: being careful pays. Over thousands of puzzles the child starts writing more, checking their own steps, going back when something looks off, even saying "wait, let me try another way," all by themselves. Nobody taught those habits; they grew because they led to more "rights." That is what this paper did with a computer, and the computer got as good at hard maths as the best secret models. The first version had a problem: its notes were messy and mixed two languages. So the team first showed it a small number of tidy examples, then trained again, and the result was both clever and readable. Then they gave it away for free.
+@@ 7
+In September 2024 OpenAI's o1 showed that a model trained to think before answering could jump from 12% to 74% on the AIME math competition, and that accuracy kept rising with more thinking time. <a class="src" href="https://openai.com/index/learning-to-reason-with-llms/" target="_blank" rel="noopener">OpenAI 2024</a> The recipe was secret. Open research had tried process reward models that score each step, <a class="src" href="https://arxiv.org/abs/2305.20050" target="_blank" rel="noopener">Lightman 2023</a> tree search, and fine-tuning on big sets of reasoning traces. DeepSeek asked a cleaner question: can reasoning emerge from reinforcement learning alone, with no human-written reasoning examples and only verifiable outcome rewards? (<a href="#d9">Day 9</a>)
+@@ 8 attr
+PPO versus GRPO
+@@ 9
+<a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">Figure 3, DeepSeek-AI 2025</a> PPO (top) needs a separate value model as large as the policy. GRPO (bottom) drops it: it samples a group of answers to the same question and scores each one by how it compares with the others in its group.
+@@ 10
+Two choices keep the method simple. The optimizer is <strong>GRPO</strong> (Group Relative Policy Optimization) from DeepSeekMath: for each question, sample a group of answers, score each, and use its reward minus the group mean, divided by the group's standard deviation, as its advantage. <a class="src" href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">Shao 2024</a> There is no value network, which saves a policy-sized model's memory. The rewards are <strong>rule-based</strong>: an accuracy reward (does the boxed answer match, does the code pass the tests) and a format reward (is the thinking inside <code>&lt;think&gt;</code> tags). No neural reward model is used for reasoning, because the authors found such models get gamed. With only this signal, R1-Zero developed longer responses, self-verification and reflection, including the "aha moment" where it interrupts itself mid-solution to re-examine its approach. <a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek-AI 2025</a>
+@@ 11 attr
+The multi-stage pipeline of DeepSeek-R1
+@@ 12
+<a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">Figure 2, DeepSeek-AI 2025</a> The full R1 pipeline: a small cold-start set of long reasoning examples, reasoning-focused RL, rejection sampling to build supervised data, and a final RL stage for helpfulness and safety.
+@@ 13
+<strong>R1-Zero.</strong> Apply GRPO with accuracy and format rewards directly to DeepSeek-V3-Base (671B total, 37B active). AIME 2024 pass@1 climbs from 15.6% to 77.9% (86.7% with 16-sample majority voting), but outputs are hard to read and mix languages.
+@@ 14
+<strong>Cold start.</strong> Collect a few thousand long, readable chain-of-thought examples and fine-tune V3-Base on them, so RL starts from a model that already writes tidy reasoning.
+@@ 15
+<strong>Reasoning RL.</strong> Repeat the R1-Zero procedure from the cold-start model, adding a language-consistency reward against mixed-language chains.
+@@ 16
+<strong>Rejection sampling and SFT.</strong> Sample many answers from the RL checkpoint, keep correct and readable ones (about 600k), add about 200k non-reasoning samples (writing, QA, translation), and fine-tune V3-Base on all 800k for two epochs.
+@@ 17
+<strong>RL for all scenarios.</strong> A final RL stage mixes rule-based reasoning rewards with helpfulness and harmlessness reward models on general prompts. This is DeepSeek-R1.
+@@ 18
+<strong>Distillation.</strong> Fine-tune Qwen2.5 and Llama 3 models (1.5B to 70B) on the same 800k samples, with no RL.
+@@ 19
+Try it: the widget shows an illustrative accuracy-versus-thinking-tokens curve; the paper's Figure 1 shows the real one, with response length and accuracy growing together during R1-Zero training.
+@@ 20
+More thinking tokens buy accuracy with diminishing returns, which is why the paper lists overthinking as a limitation.
+@@ 21 attr
+AIME accuracy and response length of DeepSeek-R1-Zero during RL training
+@@ 22
+<a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">Figure 1, DeepSeek-AI 2025</a> DeepSeek-R1-Zero during pure RL training. Left: AIME accuracy climbs from about 15% to over 70% (pass@1) with no supervised examples. Right: the model's answers grow from a few hundred tokens to over 10,000 on their own: it learns to think longer.
+@@ 23
+Table 4 of the January 2025 preprint puts R1 beside OpenAI's o1 models and the strongest non-reasoning models of the time. <a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek-AI 2025</a>
+@@ 24
+DeepSeek-R1
+@@ 25
+OpenAI o1-1217
+@@ 26
+o1-mini
+@@ 27
+DeepSeek-V3
+@@ 28
+GPT-4o-0513
+@@ 29
+AIME 2024 (pass@1)
+@@ 30
+MATH-500 (pass@1)
+@@ 31
+GPQA Diamond (pass@1)
+@@ 32
+Codeforces rating
+@@ 33
+SWE-bench Verified (resolved)
+@@ 34
+The distilled models were almost as striking: DeepSeek-R1-Distill-Qwen-32B scored 72.6 on AIME and 94.3 on MATH-500, above o1-mini (63.6 and 90.0). Running the same RL directly on a 32B base reached only 47.0 on AIME, so for small models reasoning transfers better through data than through RL. One number changed between versions: the preprint reported 71.0% for R1-Zero on AIME; the Nature version reports 77.9%. <a class="src" href="https://www.nature.com/articles/s41586-025-09422-z" target="_blank" rel="noopener">Guo 2025</a>
+@@ 35
+R1 was the first open-weights model to match o1, released under an MIT license with the full recipe, <a class="src" href="https://huggingface.co/deepseek-ai/DeepSeek-R1" target="_blank" rel="noopener">Hugging Face</a> and it made "RL with verifiable rewards" the standard way to build reasoning models through 2025 and 2026. It showed that reflective, self-correcting reasoning need not be hand-written; it is what a model converges to when rewarded only for being right. The distilled models put real math and code reasoning on laptops. And in September 2025 it was published in Nature after formal peer review, reported to be a first for a major LLM. <a class="src" href="https://www.nature.com/articles/s41586-025-09422-z" target="_blank" rel="noopener">Guo 2025</a> <a href="#d14">Day 14</a> follows what came next.
+@@ 36
+The paper's own list is long: R1 is weaker than V3 at structured output and tool use; it overthinks easy questions; it mixes languages other than Chinese and English; few-shot prompting makes it worse; gains on software engineering were small because those rewards are slow to evaluate; and learned reward models for uncheckable tasks get gamed. The appendix on unsuccessful attempts explains why process reward models and tree search were abandoned, which saved other labs a detour. The method also needs verifiable tasks, which math and code provide and most of life does not. As of October 2026 the open questions are how to reward unverifiable work, how to keep reasoning traces faithful, and how to spend thinking tokens only where they pay.
+@@ 37
+Read Section 2.2 (reward design) and 2.3 with Figure 1, the training curves for accuracy and response length, and the "aha moment" table; that is the heart of the paper and takes twenty minutes. Then Section 3 and the pipeline figure for how R1 differs from R1-Zero, the main comparison table, and Section 6 for limitations. The appendix on unsuccessful attempts is the most useful page for anyone planning their own experiments. The Nature version is shorter (eleven pages); the arXiv version is easier to read end to end. About an hour.
+@@ 38
+Q1. What reward signal trained DeepSeek-R1-Zero?
+@@ 39
+A neural reward model trained on human preferences
+@@ 40
+Human ratings of each reasoning step
+@@ 41
+Rule-based checks: is the final answer correct, and is the output in the required format
+@@ 42
+Similarity to o1's outputs
+@@ 43
+Answer 3. Accuracy and format rewards only. The authors avoided neural reward models for reasoning because they were gamed during RL.
+@@ 44
+Q2. Why did the authors add cold-start data before RL for DeepSeek-R1?
+@@ 45
+R1-Zero's outputs were hard to read and mixed languages, and a readable starting point also sped up RL
+@@ 46
+RL does not work without supervised data
+@@ 47
+To teach the model the answers to AIME problems
+@@ 48
+To reduce the model's size
+@@ 49
+Answer 1. R1-Zero proved RL alone works; the cold start fixes readability and gives RL a better starting distribution.
+@@ 50
+Q3. How were the small DeepSeek-R1-Distill models made?
+@@ 51
+By running GRPO on each small base model
+@@ 52
+By pruning R1's experts
+@@ 53
+By quantizing R1 to 4-bit
+@@ 54
+By supervised fine-tuning Qwen and Llama models on about 800k samples generated by R1, with no RL
+@@ 55
+Answer 4. Distillation through R1's samples worked better than applying RL directly to small models, according to the paper's comparison.
+@@ 56
+<a href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</a> — DeepSeek-AI, 2025 (v2, January 2026). The arXiv version with the full appendix.
+@@ 57
+<a href="https://www.nature.com/articles/s41586-025-09422-z" target="_blank" rel="noopener">DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning</a> — Guo et al., Nature 645, 633–638, September 2025. The peer-reviewed version.
+@@ 58
+<a href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models</a> — Shao et al., DeepSeek, 2024. Introduces GRPO, the optimizer R1 uses.
+@@ 59
+<a href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek-V3 Technical Report</a> — DeepSeek-AI, 2024. The 671B mixture-of-experts base model R1 starts from.
+@@ 60
+<a href="https://huggingface.co/deepseek-ai/DeepSeek-R1" target="_blank" rel="noopener">deepseek-ai/DeepSeek-R1 model card</a> — Hugging Face, 2025. Weights, license and the six distilled models.
+@@ 61
+<a href="https://openai.com/index/learning-to-reason-with-llms/" target="_blank" rel="noopener">Learning to reason with LLMs</a> — OpenAI, September 2024. The o1 announcement that R1 set out to match.
+@@ 62
+<a href="https://arxiv.org/abs/2305.20050" target="_blank" rel="noopener">Let's Verify Step by Step</a> — Lightman et al., OpenAI, 2023. The process-reward-model approach that R1's appendix explains it abandoned.

@@ -1,0 +1,297 @@
+@@ 1
+<span class="eyebrow">Week 2 · Day 12</span>
+@@ 2
+Using LLMs well: prompting, RAG, tools, and agents
+@@ 3
+After today you can write prompts that work, bolt a model onto your own documents with retrieval, give it tools, and read an agent loop without being fooled by the word "agent".
+@@ 4
+About 90 min · Builds on Day 11
+@@ 5
+A model is a function from text to text. Everything in this lesson is a way of controlling what goes in: better instructions (prompting), fresh facts (retrieval), the results of actions (tools), and a loop that feeds the model's own output back in (agents). None of it changes the weights. All of it changes the context.
+@@ 6
+1. Prompting that works
+@@ 7
+A <strong>prompt</strong> is everything the model sees before it writes: the system message, your request, any examples, any pasted documents. The model does not know what you meant. It only knows what you wrote, and it predicts the most likely continuation given that text (<a href="#d7">Day 7</a>). So most "bad answers" are under-specified prompts. Five ingredients fix most of them.
+@@ 8
+Ingredient
+@@ 9
+Before
+@@ 10
+After
+@@ 11
+Clear task
+@@ 12
+"Fix this email."
+@@ 13
+"Rewrite this email so it is polite, under 120 words, and asks for a reply by Friday."
+@@ 14
+"Is this a good price?"
+@@ 15
+"I am buying a used 2019 e-bike in Berlin. Listing: 900 EUR, 4,000 km, new battery. Is this a good price, and why?"
+@@ 16
+Examples
+@@ 17
+"Classify these reviews."
+@@ 18
+"Label each review POS, NEG or MIXED. Examples: 'Loved it' → POS. 'Broke in a week' → NEG. 'Great screen, awful battery' → MIXED."
+@@ 19
+Output format
+@@ 20
+"List the risks."
+@@ 21
+"Return a JSON array of objects with keys <code>risk</code> and <code>severity</code> (low/medium/high). No prose."
+@@ 22
+Role / audience
+@@ 23
+"Explain inflation."
+@@ 24
+"You are a patient tutor. Explain inflation to a 12-year-old in three short paragraphs with one everyday example."
+@@ 25
+Why does the role line help? It is not magic. The pretraining corpus contains tutors, lawyers, and comedians, and a role sentence moves the model into the part of its distribution where those texts live. Both Anthropic's and OpenAI's own guides say the same thing in different words: be explicit, give context, show examples, and tell the model what to do when it is unsure <a class="src" href="https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview" target="_blank" rel="noopener">Anthropic docs 2026</a>.
+@@ 26
+Common failure modes, and the fix for each:
+@@ 27
+<strong>Ambiguity.</strong> "Summarize this" could mean one line or one page. Say the length and the reader.
+@@ 28
+<strong>Buried instructions.</strong> A rule in the middle of a 30-page paste is often missed; put instructions at the top or bottom, and repeat the key constraint at the end.
+@@ 29
+<strong>Negative instructions only.</strong> "Don't be verbose" is weaker than "Answer in at most three sentences."
+@@ 30
+<strong>Asking for a fact the model cannot have.</strong> Anything after its training cutoff, or anything private, must be pasted in or retrieved (section 5).
+@@ 31
+<strong>Letting it guess.</strong> Add "If the answer is not in the text, say 'not found'." This single line removes a surprising share of made-up answers.
+@@ 32
+2. Few-shot and chain-of-thought
+@@ 33
+<strong>Few-shot prompting</strong> is giving the model a handful of worked examples inside the prompt. GPT-3's 2020 paper showed that a 175B model could learn a new formatting or classification task from a few examples with no weight updates at all, a behavior the authors called in-context learning <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a>. Examples do two jobs: they define the task more precisely than an instruction can, and they fix the output format. Three to five good examples usually beat twenty sloppy ones. Vary them, and make sure the label balance does not accidentally teach "always say POS".
+@@ 34
+<strong>Chain-of-thought (CoT) prompting</strong> is asking the model to write out intermediate steps before the final answer. Wei et al. showed in 2022 that this lifts multi-step arithmetic and logic accuracy sharply, but only once models are large enough (around 100B parameters at the time) <a class="src" href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noopener">Wei 2022</a>. The simplest version is two words: adding "Let's think step by step" to the prompt pushed a 2022 model from 17.7% to 78.7% on a grade-school math benchmark with zero examples <a class="src" href="https://arxiv.org/abs/2205.11916" target="_blank" rel="noopener">Kojima 2022</a>. Why it works is covered in <a href="#d9">Day 9</a>: each written step is extra computation, and every later token can attend to it. The <a href="#p-cot">chain-of-thought paper review</a> has the details and the limits.
+@@ 35
+As of October 2026, most frontier models are <strong>reasoning models</strong>: they produce a hidden or visible chain of thought on their own, with an "effort" knob you set per request (see <a href="#d9">Day 9</a>). For them, "think step by step" is redundant; what still matters is telling them how much to think and what to check.
+@@ 36
+3. Structured outputs and constrained decoding
+@@ 37
+Apps do not want prose. They want a JSON object the code can parse. Two mechanisms exist. <strong>JSON mode</strong> is a prompt-level promise: the model is trained and instructed to emit valid JSON. <strong>Constrained decoding</strong> is stronger: at every step, the sampler masks out any token that would break a grammar or schema, so an invalid output is impossible, not just unlikely. A 2023 paper showed how to compile a regular expression or JSON schema into a finite-state machine that tells the sampler which tokens are legal next, with almost no overhead <a class="src" href="https://arxiv.org/abs/2307.09702" target="_blank" rel="noopener">Willard 2023</a>. OpenAI shipped schema-enforced "Structured Outputs" in August 2024, reporting 100% schema compliance on its evals versus under 40% for prompting alone with an older model <a class="src" href="https://openai.com/index/introducing-structured-outputs-in-the-api/" target="_blank" rel="noopener">OpenAI 2024</a>.
+@@ 38
+Practical rules: keep schemas flat and small; make every field required or give it a default; put an <code>explanation</code> field <em>before</em> the answer field if you want the model to reason first, because tokens are generated left to right.
+@@ 39
+4. Embeddings for search: cosine similarity, chunking, reranking
+@@ 40
+An <strong>embedding model</strong> turns a piece of text into a vector of numbers (often 768 to 3,072 of them) so that texts with similar meaning land near each other (<a href="#d2">Day 2</a>). Similarity is usually <strong>cosine similarity</strong>: the cosine of the angle between two vectors.
+@@ 41
+cos(a, b) = (a · b) / (‖a‖ · ‖b‖), ranging from −1 (opposite) to 1 (same direction)
+@@ 42
+Two sentences about refund policy might score 0.82; a refund sentence and a sentence about hiking might score 0.11. Modern embedding models are trained with contrastive objectives so that a question and the passage that answers it are pulled together, a recipe set by Sentence-BERT and dense passage retrieval in 2019–2020 <a class="src" href="https://arxiv.org/abs/1908.10084" target="_blank" rel="noopener">Reimers 2019</a> <a class="src" href="https://arxiv.org/abs/2004.04906" target="_blank" rel="noopener">Karpukhin 2020</a>. The MTEB benchmark compares dozens of them on retrieval, clustering and classification <a class="src" href="https://arxiv.org/abs/2210.07316" target="_blank" rel="noopener">Muennighoff 2022</a>.
+@@ 43
+A <strong>vector database</strong> stores millions of these vectors and finds the nearest ones fast. Exact search over 10 million 1,024-dimensional vectors means 10 billion multiplications per query, so databases use approximate indexes such as HNSW, a layered graph you walk greedily toward your query <a class="src" href="https://arxiv.org/abs/1603.09320" target="_blank" rel="noopener">Malkov 2016</a>, or the compressed indexes in FAISS <a class="src" href="https://arxiv.org/abs/1702.08734" target="_blank" rel="noopener">Johnson 2017</a>. For a small project, a Postgres table with the pgvector extension is enough <a class="src" href="https://github.com/pgvector/pgvector" target="_blank" rel="noopener">pgvector</a>.
+@@ 44
+<strong>Chunking</strong> is splitting documents into pieces before embedding. A whole 40-page manual embedded as one vector is a blurry average; a 300-token section is specific. Typical chunks are 200–800 tokens with some overlap, split on headings or paragraphs rather than fixed character counts, and each chunk carries its source (file, page, section) so the answer can cite it.
+@@ 45
+<strong>Reranking</strong> fixes the weakness of embeddings: they compress each text separately, so they miss fine interactions between the question and the passage. A <strong>cross-encoder reranker</strong> reads the question and a candidate passage together and scores the pair; it is too slow to run on a million passages but fine on the top 50 from the vector search. This two-stage design dates from BERT-based passage reranking in 2019 <a class="src" href="https://arxiv.org/abs/1901.04085" target="_blank" rel="noopener">Nogueira 2019</a>, and hosted rerankers are now an ordinary API call <a class="src" href="https://docs.cohere.com/docs/rerank-overview" target="_blank" rel="noopener">Cohere docs</a>.
+@@ 46
+Stage
+@@ 47
+Input → output
+@@ 48
+Typical cost per query
+@@ 49
+Embed query
+@@ 50
+text → 1 vector
+@@ 51
+milliseconds
+@@ 52
+Vector search (ANN)
+@@ 53
+1 vector → top 50 chunks
+@@ 54
+Rerank (cross-encoder)
+@@ 55
+50 pairs → best 5
+@@ 56
+tens of milliseconds
+@@ 57
+Generate
+@@ 58
+prompt + 5 chunks → answer
+@@ 59
+seconds
+@@ 60
+5. The RAG pipeline
+@@ 61
+<strong>Retrieval-augmented generation (RAG)</strong> is: find the relevant text first, then let the model read it while answering. The name comes from a 2020 paper from Facebook AI Research that paired a dense retriever with a seq2seq generator and trained them end to end, beating pure parametric models on open-domain question answering while making it possible to update knowledge by swapping the index rather than retraining <a class="src" href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Lewis 2020</a>. The <a href="#p-rag">RAG paper review</a> walks through that original design. Modern practice keeps the idea and drops the joint training: the retriever and the LLM are off-the-shelf, glued together by a prompt.
+@@ 62
+Try it: the widget below runs the modern pipeline on a tiny document set. Step through it and watch what the model actually receives.
+@@ 63
+Notice that the model never "searches" anything. Your app searches, then pastes the top chunks into the prompt with their sources, and asks the model to answer only from them and to cite the chunk it used. The model's job shrinks from "know everything" to "read these five paragraphs carefully".
+@@ 64
+The modern pipeline in one line: <strong>chunk → embed → retrieve → rerank → prompt with citations</strong>. A survey of the many variants (query rewriting, hybrid keyword + vector search, iterative retrieval) is a good map once the basic loop works <a class="src" href="https://arxiv.org/abs/2312.10997" target="_blank" rel="noopener">Gao 2023</a>.
+@@ 65
+RAG turns a closed-book exam into an open-book exam. The student (model) is the same. But instead of trusting memory, it gets a librarian (retriever) who fetches the three most relevant pages and puts sticky notes on them. The answer is better and, just as important, it can say which page it came from.
+@@ 66
+<strong>When RAG beats long context, and vice versa.</strong> Since 2024 frontier models accept 1M-token windows <a class="src" href="https://arxiv.org/abs/2403.05530" target="_blank" rel="noopener">Gemini team 2024</a>, so why not paste everything? Three reasons. Cost: a 1M-token prompt at Opus 5.5's list price of 4 USD per million input tokens is 4 USD per question, before caching <a class="src" href="https://www.anthropic.com/news/claude-opus-5-5" target="_blank" rel="noopener">Anthropic 2026</a>. Latency: reading a million tokens takes seconds to tens of seconds. Accuracy: models answer worse when the relevant passage sits in the middle of a long context, the "lost in the middle" effect <a class="src" href="https://arxiv.org/abs/2307.03172" target="_blank" rel="noopener">Liu 2023</a>. A 2024 study comparing the two found long context wins on average when budget is no object, RAG is far cheaper, and a simple router that sends easy questions to RAG and hard ones to long context keeps most of the accuracy at a fraction of the cost <a class="src" href="https://arxiv.org/abs/2407.16833" target="_blank" rel="noopener">Li 2024</a>. Rule of thumb: corpus bigger than the window, changes often, or must be cited → RAG. One document, one careful read → long context.
+@@ 67
+<strong>Evaluating RAG.</strong> Separate the two halves. Retrieval is measured with recall@k: of the chunks a human marked as needed, what fraction appear in the top k? Generation is measured with faithfulness (is every claim supported by the retrieved text?) and answer relevance; the RAGAS framework scores these automatically using an LLM as the grader <a class="src" href="https://arxiv.org/abs/2309.15217" target="_blank" rel="noopener">Es 2023</a>. LLM-as-judge is convenient and correlates with human raters above 80% agreement on open-ended tasks, but it has known biases (it prefers longer answers and its own style), so spot-check it <a class="src" href="https://arxiv.org/abs/2306.05685" target="_blank" rel="noopener">Zheng 2023</a>. Build a test set of 50 real questions with known sources before you tune anything.
+@@ 68
+6. Tool use and function calling
+@@ 69
+A model cannot check the weather, run code, or read your calendar. But it can <em>write a request</em> to do so. <strong>Function calling</strong> (also "tool use") works like this: the app describes available tools in the prompt as JSON schemas (name, description, parameters). When the model decides a tool is needed, it emits a structured call instead of prose. The app sees the call, executes the real function, and appends the result to the conversation as a tool message. The model then continues. The model never runs anything; it only fills in a form.
+@@ 70
+OpenAI added function calling to its API in June 2023 <a class="src" href="https://openai.com/index/function-calling-and-other-api-updates/" target="_blank" rel="noopener">OpenAI 2023</a>, and every major API now offers the same shape <a class="src" href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview" target="_blank" rel="noopener">Anthropic docs 2026</a> <a class="src" href="https://platform.openai.com/docs/guides/function-calling" target="_blank" rel="noopener">OpenAI docs 2026</a>. Under the hood it is post-training: models are fine-tuned on many examples of "when a tool fits, emit this exact format", the same way they were taught to chat (<a href="#d8">Day 8</a>). The 2023 Toolformer paper showed models can even teach themselves when to insert API calls by checking whether the call lowers their own loss <a class="src" href="https://arxiv.org/abs/2302.04761" target="_blank" rel="noopener">Schick 2023</a>. Good tool descriptions matter as much as good prompts: say what the tool returns, when to use it, and when not to.
+@@ 71
+7. Agents: the loop, planning, memory, coding agents, MCP
+@@ 72
+An <strong>agent</strong> is a model running in a loop with tools: think, call a tool, observe the result, think again, until the task is done. The pattern was named <strong>ReAct</strong> (Reason + Act) in 2022: interleaving reasoning traces with actions beat either alone on question answering and on text-based games, and produced trajectories a human could audit <a class="src" href="https://arxiv.org/abs/2210.03629" target="_blank" rel="noopener">Yao 2022</a>. Try it: the widget below steps through one agent task.
+@@ 73
+Each turn around the loop is a fresh model call with the whole history so far in the context. The "memory" of the agent is literally the transcript. When the transcript gets long, the app summarizes or trims it, which is where many agents quietly lose track.
+@@ 74
+Three ingredients separate a toy loop from a useful one. <strong>Planning</strong>: ask the model to write a short plan first, then execute step by step and revise the plan on surprises. <strong>Memory</strong>: short-term memory is the context window; long-term memory is a file or database the agent can read and write, often through RAG over its own notes. Reflexion showed that letting an agent write a sentence about why it failed, and feeding that back on the next attempt, improves success rates without any training <a class="src" href="https://arxiv.org/abs/2303.11366" target="_blank" rel="noopener">Shinn 2023</a>. <strong>Stopping rules</strong>: a maximum number of steps, a budget in tokens, and a clear definition of "done". Anthropic's engineering guide makes the same point from the other direction: most production systems are not open-ended agents but fixed workflows (prompt chains, routers, parallel calls) with one agentic step where it is needed <a class="src" href="https://www.anthropic.com/engineering/building-effective-agents" target="_blank" rel="noopener">Anthropic 2024</a>.
+@@ 75
+<strong>Coding agents</strong> are where this works best as of October 2026, because code gives the agent a tool that tells the truth: the test either passes or it does not. SWE-bench measures exactly this, resolving real GitHub issues in real repositories <a class="src" href="https://arxiv.org/abs/2310.06770" target="_blank" rel="noopener">Jimenez 2023</a>; the first agent scaffold for it, SWE-agent, got 12.5% in 2024 <a class="src" href="https://arxiv.org/abs/2405.15793" target="_blank" rel="noopener">Yang 2024</a>, and the top of the Verified leaderboard sat at 97% by September 2026 <a class="src" href="https://www.vals.ai/benchmarks/swebench" target="_blank" rel="noopener">Vals.ai 2026</a>. The products: Claude Code, a terminal agent that reads your repo, edits files and runs commands <a class="src" href="https://code.claude.com/docs/en/overview" target="_blank" rel="noopener">Anthropic docs 2026</a>; OpenAI Codex, which runs tasks in a cloud sandbox and in a CLI <a class="src" href="https://openai.com/codex/" target="_blank" rel="noopener">OpenAI 2026</a>; Cursor, an editor with an agent mode <a class="src" href="https://cursor.com/docs" target="_blank" rel="noopener">Cursor docs 2026</a>; Gemini CLI <a class="src" href="https://blog.google/technology/developers/introducing-gemini-cli-open-source-ai-agent/" target="_blank" rel="noopener">Google 2025</a>;
+and GitHub Copilot's coding agent, which takes an issue and opens a pull request <a class="src" href="https://github.blog/news-insights/product-news/github-copilot-meet-the-new-coding-agent/" target="_blank" rel="noopener">GitHub 2025</a>. The same loop now drives <strong>computer use</strong>, where the tools are screenshots, clicks and keystrokes, first shipped as a public beta by Anthropic in October 2024 <a class="src" href="https://www.anthropic.com/news/3-5-models-and-computer-use" target="_blank" rel="noopener">Anthropic 2024</a> and by OpenAI's Operator in January 2025 <a class="src" href="https://openai.com/index/introducing-operator/" target="_blank" rel="noopener">OpenAI 2025</a>.
+@@ 76
+<strong>The Model Context Protocol (MCP)</strong>, released by Anthropic in November 2024, is a plug standard. Before it, every app had to write custom glue for every tool. MCP defines one way for a "server" (your database, Slack, a file system, a browser) to advertise its tools and data, and one way for any model app (a "client") to call them <a class="src" href="https://www.anthropic.com/news/model-context-protocol" target="_blank" rel="noopener">Anthropic 2024</a>. Think USB for tools: write the server once, and Claude Code, Cursor, ChatGPT or your own agent can all use it <a class="src" href="https://modelcontextprotocol.io/" target="_blank" rel="noopener">MCP docs</a>. It carries no intelligence; it is plumbing, and that is the point.
+@@ 77
+Imagine a very smart friend locked in a room with a letterbox. They can read any note you push through and write back, but they cannot leave. Prompting is writing clear notes. RAG is sliding the right pages of a book through the slot before you ask your question. Tools are letting your friend write "please check the weather" on a note, and you go check and push the answer back. An agent is just doing that over and over: note out, note in, note out, note in, until the job is done. Your friend never leaves the room. All the magic is in what passes through the slot.
+@@ 78
+8. A worked mini-example: one agent, two tool calls
+@@ 79
+Task given to the agent: "Find the total of last month's invoices in <code>invoices.csv</code> and email it to finance." Tools available: <code>run_python(code)</code> and <code>send_email(to, subject, body)</code>.
+@@ 80
+Three details to notice. The model wrote code rather than doing arithmetic in its head, which is the right instinct: tools are for things models are bad at. The second call depended on the first result, so the loop had to be sequential. And the final message reports what was <em>observed</em> (the tool said "sent"), not what was intended. A well-built agent also asks before irreversible actions; many apps require a human click before <code>send_email</code> runs.
+@@ 81
+9. Reliability and cost: latency, caching, guardrails, evals
+@@ 82
+<strong>Latency</strong> has two parts: time to first token (dominated by reading the prompt) and tokens per second after that (<a href="#d7">Day 7</a>). A 50,000-token system prompt makes every request slow and expensive. <strong>Prompt caching</strong> fixes the repeated part: the provider stores the KV cache for a prefix you reuse, and charges a fraction for cache hits. Anthropic's cached reads cost about one tenth of normal input <a class="src" href="https://www.anthropic.com/news/prompt-caching" target="_blank" rel="noopener">Anthropic 2024</a>; OpenAI applies caching automatically to repeated prefixes at half price <a class="src" href="https://openai.com/index/api-prompt-caching/" target="_blank" rel="noopener">OpenAI 2024</a>. Put the stable parts (instructions, tool definitions, reference documents) first and the changing parts (the user's message) last, so the prefix matches.
+@@ 83
+<strong>Cost</strong> is tokens in plus tokens out, at very different prices per model. As of October 2026, list prices per million tokens run from 0.10 USD in / 0.50 USD out for a small model such as Claude Haiku 5.5 <a class="src" href="https://www.anthropic.com/news/claude-haiku-5-5" target="_blank" rel="noopener">Anthropic 2026</a> to 10 USD / 50 USD for the largest public tier, Claude Fable 5.1 <a class="src" href="https://www.anthropic.com/claude-fable-and-mythos-5-1" target="_blank" rel="noopener">Anthropic 2026</a>; GPT-5.6's three sizes are 1/6, 2.5/15 and 5/30 <a class="src" href="https://openai.com/index/gpt-5-6/" target="_blank" rel="noopener">OpenAI 2026</a>. A 100× spread. The standard move is routing: a cheap model classifies or drafts, an expensive one handles the hard 10%. Reasoning models add a hidden multiplier, since thinking tokens are billed as output; set the effort level per task.
+@@ 84
+<strong>Guardrails</strong> are checks outside the model: an input filter for prompt injection and off-topic requests, an output filter for leaked secrets or disallowed content, a schema check on structured outputs, and an allow-list on which tools an agent may call without a human. Frameworks such as NeMo Guardrails express these as rules around the model rather than hoping the prompt holds <a class="src" href="https://arxiv.org/abs/2310.10501" target="_blank" rel="noopener">Rebedea 2023</a>. The attacks they defend against are <a href="#d13">Day 13</a>.
+@@ 85
+<strong>Evals for apps</strong> are the thing most teams skip and regret. Collect 50–200 real inputs with expected outputs, run every prompt change against them, and track the score like a unit test <a class="src" href="https://platform.openai.com/docs/guides/evals" target="_blank" rel="noopener">OpenAI docs 2026</a>. Grade with exact match where possible, with an LLM judge where not, and with a human on a sample. Without this, every prompt tweak is a guess, and the guess that fixes one case silently breaks three others. Anthropic's note on <em>context engineering</em> makes the same argument for agents: the unit you design and test is the whole context the model sees at each step, not a single prompt string <a class="src" href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents" target="_blank" rel="noopener">Anthropic 2025</a>.
+@@ 86
+Hybrid retrieval combines keyword search (BM25) with vectors, because exact identifiers like error codes or part numbers embed poorly. Late-interaction models such as ColBERT keep one vector per token and score with a cheap max-sim, sitting between bi-encoders and cross-encoders in cost and quality <a class="src" href="https://arxiv.org/abs/2004.12832" target="_blank" rel="noopener">Khattab 2020</a>. For agents, METR's measurements suggest the length of software tasks that models complete at 50% success has been doubling roughly every seven months since 2019, a useful number for guessing what next year's agents can do <a class="src" href="https://arxiv.org/abs/2503.14499" target="_blank" rel="noopener">Kwa 2025</a>.
+@@ 87
+<strong>"RAG teaches the model new facts."</strong> It does not touch the weights. It pastes text into the prompt at query time. Remove the retriever and the model knows exactly what it knew before.
+@@ 88
+<strong>"The model runs the tool."</strong> The model writes a JSON request. Your code runs the function. Which also means your code decides what the model is allowed to do.
+@@ 89
+<strong>"An agent is a different kind of model."</strong> An agent is an ordinary model called in a loop by ordinary code. The loop, the tools and the stopping rules are the engineering.
+@@ 90
+<strong>"Longer prompts are always better."</strong> Beyond what is relevant, extra text costs money, adds latency, and can bury the instruction that mattered.
+@@ 91
+<strong>"If it worked on three examples, it works."</strong> Three examples is a demo. An eval set is the product.
+@@ 92
+Q1. In a RAG system, where does the retrieved text end up?
+@@ 93
+In the model's weights, after a quick fine-tune
+@@ 94
+In the embedding model
+@@ 95
+Inside the prompt sent to the model for that one query
+@@ 96
+In the vector database's cache of answers
+@@ 97
+Answer 3. RAG is prompt-time: the app searches, then pastes the top chunks into the context. Nothing is trained, and the vector database stores chunks, not answers.
+@@ 98
+Q2. Why does a cross-encoder reranker run only on the top 50 results from vector search?
+@@ 99
+It reads query and passage together, so it cannot precompute passage vectors and is too slow for millions of passages
+@@ 100
+It can only output 50 scores
+@@ 101
+Vector search already returns results in perfect order
+@@ 102
+Rerankers only work on English text
+@@ 103
+Answer 1. A cross-encoder scores each (query, passage) pair from scratch, which is accurate but linear in the number of candidates. Vector search is fast because passage vectors are precomputed once.
+@@ 104
+Q3. During function calling, what does the model itself do?
+@@ 105
+Executes the function in a sandbox
+@@ 106
+Queries the internet directly
+@@ 107
+Updates its weights with the result
+@@ 108
+Emits a structured call (name and arguments) that the application executes
+@@ 109
+Answer 4. The model only writes the request in a fixed format. The app runs the real function and returns the result as a new message.
+@@ 110
+Q4. Which situation favors long context over RAG?
+@@ 111
+A corpus of 2 million support tickets that changes daily
+@@ 112
+One 80-page contract that must be read carefully once
+@@ 113
+Answers that must cite a specific source paragraph
+@@ 114
+A chatbot handling 10,000 cheap queries an hour
+@@ 115
+Answer 2. One document, one careful read: paste it. Huge or changing corpora, strict citations, and cost-sensitive high volume all point to retrieval.
+@@ 116
+Q5. What is the "memory" of a simple ReAct-style agent between steps?
+@@ 117
+A hidden state vector kept inside the model
+@@ 118
+The model's weights, updated after each action
+@@ 119
+The transcript of previous thoughts, calls and results, resent in the context each turn
+@@ 120
+The vector database
+@@ 121
+Answer 3. Each turn is a fresh model call with the whole history so far. There is no hidden state across calls; long-term memory has to be added as files or a database.
+@@ 122
+Q6. Prompt caching saves money because…
+@@ 123
+the provider reuses the KV cache for a repeated prompt prefix instead of recomputing it
+@@ 124
+the model memorizes your previous answers
+@@ 125
+cached prompts are sent to a smaller model
+@@ 126
+it compresses your prompt with BPE a second time
+@@ 127
+Answer 1. The expensive part of a long prompt is computing keys and values for every token; caching stores that for a stable prefix. The model and its answers are unchanged.
+@@ 128
+Prompts fail when they are under-specified. Give the task, the context, examples, the format, and what to do when unsure.
+@@ 129
+Chain-of-thought buys accuracy with tokens; reasoning models do it on their own, so set the effort instead.
+@@ 130
+RAG = chunk → embed → retrieve → rerank → prompt with citations. It changes the context, never the weights.
+@@ 131
+Tool use is the model filling in a JSON form; the app executes. An agent is that in a loop with a stopping rule.
+@@ 132
+Reliability comes from outside the model: caching, routing, guardrails, and an eval set you run on every change.
+@@ 133
+<a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</a> — Lewis et al., Facebook AI Research, NeurIPS 2020. The origin of the term and the end-to-end retriever + generator design.
+@@ 134
+<a href="https://arxiv.org/abs/2210.03629" target="_blank" rel="noopener">ReAct: Synergizing Reasoning and Acting in Language Models</a> — Yao et al., Princeton / Google, ICLR 2023 (arXiv 2022). The think–act–observe loop every agent framework copies.
+@@ 135
+<a href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noopener">Chain-of-Thought Prompting Elicits Reasoning in Large Language Models</a> — Wei et al., Google, NeurIPS 2022. Why "show your work" helps, and why only at scale.
+@@ 136
+<a href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Language Models are Few-Shot Learners</a> — Brown et al., OpenAI, NeurIPS 2020. In-context learning: the reason examples in a prompt work at all.
+@@ 137
+<a href="https://arxiv.org/abs/2307.09702" target="_blank" rel="noopener">Efficient Guided Generation for Large Language Models</a> — Willard and Louf, 2023. Constrained decoding via finite-state machines; the basis of schema-enforced outputs.
+@@ 138
+<a href="https://arxiv.org/abs/2004.04906" target="_blank" rel="noopener">Dense Passage Retrieval for Open-Domain Question Answering</a> — Karpukhin et al., Facebook AI, EMNLP 2020. How question and passage encoders are trained to agree.
+@@ 139
+<a href="https://arxiv.org/abs/1603.09320" target="_blank" rel="noopener">Efficient and robust approximate nearest neighbor search using HNSW graphs</a> — Malkov and Yashunin, 2016. The index inside most vector databases.
+@@ 140
+<a href="https://arxiv.org/abs/2307.03172" target="_blank" rel="noopener">Lost in the Middle: How Language Models Use Long Contexts</a> — Liu et al., Stanford, TACL 2024. The U-shaped accuracy curve that argues for retrieval even with big windows.
+@@ 141
+<a href="https://arxiv.org/abs/2407.16833" target="_blank" rel="noopener">Retrieval Augmented Generation or Long-Context LLMs? A Comprehensive Study and Hybrid Approach</a> — Li et al., Google DeepMind, 2024. The cost–accuracy comparison and a simple router.
+@@ 142
+<a href="https://arxiv.org/abs/2309.15217" target="_blank" rel="noopener">RAGAS: Automated Evaluation of Retrieval Augmented Generation</a> — Es et al., 2023. Faithfulness and relevance metrics you can run without labels.
+@@ 143
+<a href="https://openai.com/index/function-calling-and-other-api-updates/" target="_blank" rel="noopener">Function calling and other API updates</a> — OpenAI, June 2023. The announcement that fixed the shape of tool use across the industry.
+@@ 144
+<a href="https://www.anthropic.com/news/model-context-protocol" target="_blank" rel="noopener">Introducing the Model Context Protocol</a> — Anthropic, November 2024. Short, plain description of why a tool standard was needed.
+@@ 145
+<a href="https://www.anthropic.com/engineering/building-effective-agents" target="_blank" rel="noopener">Building effective agents</a> — Anthropic, December 2024. The clearest argument for workflows first, agents only where needed.
+@@ 146
+<a href="https://arxiv.org/abs/2405.15793" target="_blank" rel="noopener">SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering</a> — Yang et al., Princeton, NeurIPS 2024. Shows how much the tool interface, not just the model, decides agent success.
+@@ 147
+<a href="https://arxiv.org/abs/2306.05685" target="_blank" rel="noopener">Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena</a> — Zheng et al., LMSYS, NeurIPS 2023. What LLM graders get right and wrong; read before trusting one.
+@@ 148
+Next: Day 13 — Evaluating LLMs, safety, and what they get wrong

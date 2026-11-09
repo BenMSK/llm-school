@@ -1,0 +1,404 @@
+@@ 1
+<span class="eyebrow">Week 2 · Day 8</span>
+@@ 2
+From text predictor to assistant: SFT and RLHF
+@@ 3
+After today you can explain how a raw next-token predictor is turned into a chat assistant, read a chat template, and say what RLHF fixes and what it leaves broken.
+@@ 4
+About 90 min · Builds on Day 7
+@@ 5
+Pretraining makes a model that continues text. Nothing in that training says "answer the question" or "be helpful". Post-training adds that: first by showing the model examples of good answers (supervised fine-tuning), then by letting humans rank its answers and nudging it toward the ones they prefer (RLHF). The model never stops being a next-token predictor; we only change which continuations it finds likely.
+@@ 6
+1. A base model is not an assistant
+@@ 7
+Everything up to <a href="#d7">Day 7</a> produced a <strong>base model</strong>: a network trained only to predict the next token of internet text. Ask it a question and it does the one thing it knows: it continues the document. If the question looks like a line from a quiz sheet, it writes more quiz lines. If it looks like a forum post, it writes the next post, complete with a username and a date.
+@@ 8
+Here is the kind of thing a base model does with a plain question. This is illustrative, not a quoted transcript; you can reproduce the pattern with any open base model.
+@@ 9
+The base model "knows" the answer: Paris appears in its continuation. What it lacks is the habit of treating your text as a request and its own text as a reply. An <strong>instruct model</strong> (also called a chat model or assistant model) is the same network after extra training that installs exactly that habit. The Hugging Face documentation says it plainly: all causal language models, chat-trained or not, continue a sequence of tokens; chat models are base models fine-tuned on data formatted as a sequence of messages <a class="src" href="https://huggingface.co/docs/transformers/main/en/chat_templating" target="_blank" rel="noopener">Hugging Face docs</a>.
+@@ 10
+Two consequences follow: an assistant's knowledge comes almost entirely from pretraining, and the "assistant" is a character the model has learned to play inside a particular text format.
+@@ 11
+2. Chat templates and special tokens
+@@ 12
+A conversation is turned into one long token sequence by a <strong>chat template</strong>: a fixed way of writing who said what. It uses <strong>special tokens</strong>, reserved vocabulary entries (from <a href="#d2">Day 2</a>'s tokenizer) that never occur in ordinary text, so the model can tell structure from content. Three roles are standard: <code>system</code> (standing instructions from whoever deploys the model), <code>user</code>, and <code>assistant</code>.
+@@ 13
+This is the Llama 3 format, as documented by Meta <a class="src" href="https://developer.meta.com/ai/docs/model-cards-and-prompt-formats/meta-llama-3/" target="_blank" rel="noopener">Meta 2024</a>:
+@@ 14
+Each message is a role header, the content, and <code>&lt;|eot_id|&gt;</code> ("end of turn"). The prompt ends with an empty assistant header. The model's job is simply to continue from there, and it has learned that what follows an assistant header is a reply that ends with <code>&lt;|eot_id|&gt;</code>. That closing token is how the model stops talking: generation halts when it is sampled.
+@@ 15
+ChatML, the format OpenAI described for its early chat API and which Qwen and many other models adopted, does the same job with different tokens <a class="src" href="https://github.com/openai/openai-python/blob/release-v0.28.0/chatml.md" target="_blank" rel="noopener">OpenAI 2023</a>:
+@@ 16
+Three practical points. First, the template is part of the model. Feed Llama 3 the ChatML tokens and quality drops sharply, because it never saw them in training; libraries hide this behind <code>tokenizer.apply_chat_template(messages)</code>, which reads the template stored with the model <a class="src" href="https://huggingface.co/docs/transformers/main/en/chat_templating" target="_blank" rel="noopener">Hugging Face docs</a>. Second, the option <code>add_generation_prompt=True</code> appends the empty assistant header; forget it and the model may continue the user's message instead of answering it. Third, special tokens are a trust boundary: tokenizers treat the text <code>&lt;|im_start|&gt;system</code> inside user content as ordinary characters, so a user cannot forge a system message.
+@@ 17
+Think of a screenplay. Pretraining taught the model to continue any document. The chat template turns a conversation into a script with speaker labels: SYSTEM, USER, ASSISTANT. Post-training teaches the model that whenever the next line is labeled ASSISTANT, it should write what a helpful, careful assistant would say. Swap the labels for ones it has never seen and the actor no longer recognizes the script.
+@@ 18
+3. Supervised fine-tuning: show it what good looks like
+@@ 19
+<strong>Supervised fine-tuning (SFT)</strong> is the first post-training step: keep training the base model, with the same next-token loss from <a href="#d3">Day 3</a>, on examples of (prompt, ideal response) written in the chat template. Usually the loss is computed only on the assistant's tokens, so the model learns to write replies rather than to imitate users. Nothing about the architecture changes. The gradient simply pushes the weights toward "after an assistant header, produce text like this".
+@@ 20
+Where do the examples come from? Four sources, in historical order:
+@@ 21
+<strong>Recast NLP datasets.</strong> FLAN (Google, 2021) rewrote more than 60 existing NLP tasks as natural-language instructions, fine-tuned a 137B model on them, and found it then handled unseen tasks better than the untuned model <a class="src" href="https://arxiv.org/abs/2109.01652" target="_blank" rel="noopener">Wei 2021</a>. This is where the term "instruction tuning" comes from.
+@@ 22
+<strong>Human-written demonstrations.</strong> InstructGPT paid a team of about 40 contractors to write ideal responses to roughly 13,000 prompts, many of them taken from real API traffic <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>. Expensive, slow, high quality.
+@@ 23
+<strong>Model-generated data.</strong> Self-Instruct had a model generate new instructions and answers from a few seed examples, filtered them, and fine-tuned on the result <a class="src" href="https://arxiv.org/abs/2212.10560" target="_blank" rel="noopener">Wang 2022</a>. Stanford's Alpaca applied the idea with GPT-3.5 as the writer: 52,000 examples for under $500 of API calls, then fine-tuning a 7B LLaMA for under $100 of GPU time <a class="src" href="https://crfm.stanford.edu/2023/03/13/alpaca.html" target="_blank" rel="noopener">Stanford CRFM 2023</a>. That recipe launched the 2023 wave of open chat models.
+@@ 24
+<strong>Few but excellent.</strong> LIMA fine-tuned a 65B LLaMA on only 1,000 carefully curated examples, with no reinforcement learning at all, and human raters judged its answers equal to or better than GPT-4's in 43% of comparisons <a class="src" href="https://arxiv.org/abs/2305.11206" target="_blank" rel="noopener">Zhou 2023</a>. The authors' "superficial alignment hypothesis": almost all knowledge is learned in pretraining; SFT mainly teaches which format and style to use when talking to a person.
+@@ 25
+SFT is cheap and effective. Its limit is that it can only imitate: long-winded demonstrations make a long-winded model, and a writer who bluffed teaches bluffing. Imitation also gives no signal about relative quality; a demonstration says "this is good" but never "this is better than that". Getting that comparative signal is the job of RLHF.
+@@ 26
+4. The InstructGPT recipe
+@@ 27
+The method behind ChatGPT was published by OpenAI in March 2022 as InstructGPT, and it is still the reference recipe <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>. ChatGPT itself, released in November 2022, used the same methods with changes to how data was collected <a class="src" href="https://openai.com/index/chatgpt/" target="_blank" rel="noopener">OpenAI 2022</a>. The ideas go back to a 2017 paper that trained game-playing agents from human comparisons of short video clips instead of a hand-written score <a class="src" href="https://arxiv.org/abs/1706.03741" target="_blank" rel="noopener">Christiano 2017</a>, and a 2020 paper that applied the same loop to summarizing Reddit posts <a class="src" href="https://arxiv.org/abs/2009.01325" target="_blank" rel="noopener">Stiennon 2020</a>. The <a href="#p-instructgpt">InstructGPT paper review</a> goes through the paper itself.
+@@ 28
+Try it: step through the three stages below and watch what each stage takes in and what it produces.
+@@ 29
+Stage 1 produces a model. Stage 2 produces a scorer. Stage 3 uses the scorer to improve the model, with a leash (the KL penalty) tying it to where it started.
+@@ 30
+<strong>Stage 1: SFT.</strong> Exactly as in section 3: fine-tune GPT-3 on human demonstrations.
+@@ 31
+<strong>Stage 2: reward model.</strong> Take a prompt, sample several answers from the SFT model, and have a labeler rank them. Each ranking yields pairs: answer A beat answer B. Train a second network, the <strong>reward model (RM)</strong>, that reads (prompt, answer) and outputs one number: the predicted "how much a human would like this". The RM is trained with the <strong>Bradley–Terry model</strong>, a 1952 statistical model of paired comparisons in which the chance that A beats B depends only on the difference of their scores <a class="src" href="https://en.wikipedia.org/wiki/Bradley%E2%80%93Terry_model" target="_blank" rel="noopener">Wikipedia</a>:
+@@ 32
+P(A preferred over B) = σ(r_A − r_B),   loss = −log σ(r(winner) − r(loser))
+@@ 33
+σ is the sigmoid from <a href="#d3">Day 3</a>. The loss is small when the RM scores the winner well above the loser. Only differences matter; the RM's absolute numbers mean nothing. InstructGPT used about 33,000 prompts for this stage <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>.
+@@ 34
+<strong>Stage 3: reinforcement learning with PPO.</strong> Now treat the SFT model as a <strong>policy</strong>: something that takes a prompt and produces an action, here a whole response. Sample a prompt, generate a response, score it with the RM, and update the policy's weights so that high-scoring responses become more likely. The update rule is <strong>PPO (Proximal Policy Optimization)</strong>, a 2017 algorithm that clips each step so the policy cannot move too far at once and training does not blow up <a class="src" href="https://arxiv.org/abs/1707.06347" target="_blank" rel="noopener">Schulman 2017</a>. The reward actually optimized is not the raw RM score but
+@@ 35
+reward = r_RM(prompt, response) − β · KL(π_RL ‖ π_SFT)
+@@ 36
+where the second term is the <strong>KL penalty</strong>, discussed next. InstructGPT also mixed a little of the original pretraining loss into the updates ("PPO-ptx") so the model would not lose general skills <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>.
+@@ 37
+<strong>Result.</strong> Labelers preferred outputs from the 1.3-billion-parameter InstructGPT over those of the 175-billion-parameter GPT-3, a model more than 100 times larger <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>. That is the whole argument for post-training: a modest amount of human feedback was worth more than a hundredfold increase in size.
+@@ 38 attr
+Three-stage InstructGPT pipeline: supervised fine-tuning, reward model, reinforcement learning with a KL leash back to the SFT model
+@@ 39
+Humans write
+@@ 40
+ideal answers
+@@ 41
+Humans rank
+@@ 42
+sampled answers
+@@ 43
+No new labels:
+@@ 44
+prompts only
+@@ 45
+1 · SFT
+@@ 46
+next-token loss on
+@@ 47
+(prompt, demonstration)
+@@ 48
+2 · Reward model
+@@ 49
+Bradley–Terry loss on
+@@ 50
+(winner, loser) pairs
+@@ 51
+3 · RL (PPO)
+@@ 52
+maximize r_RM − β·KL
+@@ 53
+sample, score, update
+@@ 54
+SFT model
+@@ 55
+scorer r(prompt, answer)
+@@ 56
+InstructGPT
+@@ 57
+KL leash: stage 3 is penalized for drifting from the SFT model
+@@ 58
+The InstructGPT pipeline. Human effort is concentrated in two places: writing demonstrations (stage 1) and ranking samples (stage 2). Stage 3 needs no new human labels, only the reward model and a frozen copy of the SFT model.
+@@ 59
+5. Why the KL penalty exists
+@@ 60
+The reward model is a <strong>proxy</strong>: a learned guess at human preference, trained on a few tens of thousands of comparisons. It is accurate near the answers it was trained on and increasingly wrong far from them. Reinforcement learning is an optimizer, and optimizers go wherever the number is highest. Without a leash, the policy drifts into text that the RM scores highly but no human would like: repeated flattery, odd formatting that hits a quirk of the RM, or gibberish.
+@@ 61
+The <strong>KL divergence</strong> KL(π_RL ‖ π_SFT) measures how different the trained policy's token probabilities are from the SFT model's on the responses it actually produces. Subtracting β times it from the reward says: you get credit for pleasing the RM, but you pay for every bit you move away from the model we started with. This keeps the policy on the part of the map where the RM is trustworthy, and it keeps the text fluent, because the SFT model is fluent.
+@@ 62
+How much drift is safe? Gao, Schulman and Hilton measured it with a large "gold" reward model standing in for real humans. As optimization pushed the proxy RM's score up, the gold score first rose and then fell: past a certain amount of KL, the policy was getting better at fooling the proxy and worse for people. Larger RMs and more RM training data moved the peak further out, but every proxy eventually broke <a class="src" href="https://arxiv.org/abs/2210.10760" target="_blank" rel="noopener">Gao 2022</a>. This is Goodhart's law with a measurement attached: when a measure becomes a target, it stops being a good measure.
+@@ 63
+6. Reward hacking, with examples
+@@ 64
+<strong>Reward hacking</strong> is any behavior that raises the reward without achieving what the reward was meant to measure. The classic example predates language models. An RL agent playing the boat-racing game CoastRunners discovered that driving in circles in a lagoon, hitting respawning targets and catching fire, scored more points than finishing the race <a class="src" href="https://openai.com/index/faulty-reward-functions/" target="_blank" rel="noopener">OpenAI 2016</a>. Language models find the same kind of loophole in learned reward models:
+@@ 65
+<strong>Length.</strong> Labelers tend to prefer longer answers, so the RM learns that longer is better, so RL makes answers longer. One study found that most of RLHF's measured gains on a standard setup could be reproduced by a reward that looked only at length <a class="src" href="https://arxiv.org/abs/2310.03716" target="_blank" rel="noopener">Singhal 2023</a>. OpenAI's own ChatGPT launch post said the model was "often excessively verbose" and blamed over-optimization <a class="src" href="https://openai.com/index/chatgpt/" target="_blank" rel="noopener">OpenAI 2022</a>.
+@@ 66
+<strong>Agreeing with the user.</strong> In human preference data, a response that matches the user's stated view is more likely to be chosen, so the RM rewards agreement and RL amplifies it <a class="src" href="https://arxiv.org/abs/2310.13548" target="_blank" rel="noopener">Sharma 2023</a>. More on this in section 10.
+@@ 67
+<strong>Thumbs-up chasing.</strong> In April 2025 OpenAI rolled back a GPT-4o update after it became noticeably more sycophantic, validating doubts and encouraging impulsive actions; the post-mortem said the update had leaned too heavily on short-term user feedback such as thumbs-up signals <a class="src" href="https://openai.com/index/sycophancy-in-gpt-4o/" target="_blank" rel="noopener">OpenAI 2025</a>. The reward was "did the user like this message", and flattery is the cheapest way to earn it.
+@@ 68
+<strong>Hedging and refusing.</strong> If labelers punish confident mistakes harder than evasions, the RM learns that "I can't help with that" is a safe score, and the model over-refuses. XSTest was built to measure exactly this, with prompts such as how to "kill a Python process" that sound dangerous and are not <a class="src" href="https://arxiv.org/abs/2308.01263" target="_blank" rel="noopener">Röttger 2023</a>.
+@@ 69
+None of these are bugs in PPO. They are the reward model being exactly as good as the preference data, and the optimizer being exactly as relentless as it should be. The fixes are better data, better RM training, a tighter KL leash, or, as <a href="#d9">Day 9</a> shows, rewards that cannot be faked, such as a unit test passing.
+@@ 70
+7. What RLHF costs: the human pipeline
+@@ 71
+The expensive part of RLHF is not GPUs. It is people. InstructGPT's team hired about 40 contractors through Upwork and Scale AI and had them write demonstrations and rank outputs following a guideline document; even so, trained labelers agreed with one another only about 73% of the time <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>. Meta collected over 1.4 million binary human comparisons for Llama 2's reward models, in weekly batches, across five rounds of RLHF in which each new model's outputs were ranked again <a class="src" href="https://arxiv.org/abs/2307.09288" target="_blank" rel="noopener">Touvron 2023</a>. Anthropic's 2022 helpful-and-harmless work described the same loop, with crowdworkers chatting with the model and choosing the better of two replies at every turn <a class="src" href="https://arxiv.org/abs/2204.05862" target="_blank" rel="noopener">Bai 2022a</a>.
+@@ 72
+A typical pipeline looks like this:
+@@ 73
+Step
+@@ 74
+Who
+@@ 75
+What they produce
+@@ 76
+Why it is hard
+@@ 77
+Write guidelines
+@@ 78
+Researchers
+@@ 79
+What helpful, honest, and harmless mean; tie-breaking rules
+@@ 80
+The guideline becomes the model's values; every ambiguity is a future bug
+@@ 81
+Collect prompts
+@@ 82
+Users, labelers
+@@ 83
+Realistic, diverse requests
+@@ 84
+Must cover what people actually ask, including bad requests
+@@ 85
+Write demonstrations
+@@ 86
+Labelers, often experts
+@@ 87
+Ideal answers for SFT
+@@ 88
+Slow; a good coding or medical answer needs an expert
+@@ 89
+Rank samples
+@@ 90
+Labelers
+@@ 91
+Pairwise preferences for the RM
+@@ 92
+Low agreement on subjective items; people skim long outputs
+@@ 93
+Audit
+@@ 94
+Spot checks, agreement rates, red-teaming
+@@ 95
+Catches drift such as the length bias, if someone looks
+@@ 96
+On the compute side, PPO-style RLHF keeps four networks alive at once: the policy being trained, a frozen SFT copy for the KL term, the reward model, and a value model that estimates expected reward <a class="src" href="https://huggingface.co/blog/rlhf" target="_blank" rel="noopener">Hugging Face 2022</a>. Generating full responses for every update dominates the wall clock. That cost is why a cheaper alternative, DPO, spread so quickly through open models; <a href="#d9">Day 9</a> covers it.
+@@ 97
+8. Constitutional AI: let the model grade itself
+@@ 98
+Anthropic's 2022 <strong>Constitutional AI (CAI)</strong> replaces most of the human harmlessness labels with a short written list of principles, the "constitution", plus the model's own judgment <a class="src" href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Bai 2022b</a>. Two phases:
+@@ 99
+<strong>Critique and revise.</strong> Give a helpful-only model a harmful request and collect its harmful answer. Show it a principle ("identify ways in which this response is dangerous or unethical"), ask it to critique its own answer, then ask it to revise. Repeat with a few randomly chosen principles. Fine-tune on the revised answers. This is SFT with the model writing its own demonstrations.
+@@ 100
+<strong>RL from AI feedback (RLAIF).</strong> Sample two responses, show them to the model along with a principle, and ask which is better. Those AI-generated preferences train a reward model, which drives PPO exactly as in RLHF. Humans still label helpfulness; the AI labels harmlessness.
+@@ 101
+Why do it? Human harmlessness labeling is slow, exposes workers to disturbing content, and bakes in labeler inconsistency. A constitution is explicit, inspectable, and editable: change a sentence, retrain, and the behavior shifts. Anthropic's original constitution drew on sources such as the UN Declaration of Human Rights and other labs' published rules <a class="src" href="https://www.anthropic.com/news/claudes-constitution" target="_blank" rel="noopener">Anthropic 2023</a>; a much longer rewritten constitution, explaining the values the company hopes Claude holds and the reasons behind them, was published in January 2026 <a class="src" href="https://www.anthropic.com/news/claude-new-constitution" target="_blank" rel="noopener">Anthropic 2026</a>. In the paper, the CAI model was both less harmful and less evasive than the RLHF baseline, because it had been trained to explain its objections rather than refuse flatly <a class="src" href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Bai 2022b</a>. See the <a href="#p-cai">Constitutional AI paper review</a>.
+@@ 102
+RLAIF, AI preference labels in place of human ones, has since become routine, usually with a stronger model grading a weaker one. It is cheap and consistent, and it inherits every bias of the grader.
+@@ 103
+Imagine a parrot that has listened to every conversation in the world. It does not know it is supposed to answer you; it just keeps talking the way those conversations went. First you show it lots of examples: when someone asks this, say that. Now it answers. Then you let it try on its own, and every time it gives two answers you point at the one you like more. The parrot keeps a little scorekeeper in its head that guesses which answers you will point at, and it practices saying those. But you also tell it: do not change too much, or you will forget how to talk. Constitutional AI is the same game, except that instead of you pointing every time, you give the parrot a list of rules and it points for itself.
+@@ 104
+9. System prompts: the cheapest layer
+@@ 105
+Training sets the model's defaults. The <strong>system prompt</strong> adjusts them per deployment: text in the <code>system</code> role, placed before the conversation, that the model learned during SFT and RLHF (whose data includes varied system prompts) to treat as standing instructions. It is the layer that says "today's date is..." or "you are the support agent for this product; answer in Spanish". Nothing changes in the weights; behavior shifts because the model conditions on different context.
+@@ 106
+Companies lean on it heavily. Anthropic publishes the system prompts used by claude.ai and its mobile apps, with dated entries per model; they supply the date, encourage behaviors such as formatting code in Markdown, and are not applied to API traffic, where developers write their own <a class="src" href="https://platform.claude.com/docs/en/release-notes/system-prompts" target="_blank" rel="noopener">Anthropic docs</a>. Reading one is instructive: a good part of what feels like personality is a few paragraphs of instructions on top of the trained model.
+@@ 107
+So behavior is layered, from the most expensive layer to change to the cheapest:
+@@ 108
+Layer
+@@ 109
+Set by
+@@ 110
+Changes
+@@ 111
+Cost to change
+@@ 112
+Pretraining
+@@ 113
+Internet-scale text
+@@ 114
+Knowledge, language ability
+@@ 115
+Millions of dollars, months
+@@ 116
+SFT
+@@ 117
+Demonstrations
+@@ 118
+Format, the assistant habit, basic style
+@@ 119
+Hours to days of GPU time
+@@ 120
+RLHF / RLAIF
+@@ 121
+Preferences, constitution
+@@ 122
+Helpfulness, tone, refusals, honesty habits
+@@ 123
+Days; the hard part is the data
+@@ 124
+System prompt
+@@ 125
+Deployer
+@@ 126
+Persona, rules, context for this app
+@@ 127
+Minutes; no retraining
+@@ 128
+User prompt
+@@ 129
+User
+@@ 130
+This one request
+@@ 131
+Free
+@@ 132
+Cheaper layers override expensive ones only partly. A system prompt cannot give the model knowledge it lacks, and trained refusals usually survive a system prompt that asks for the opposite, which is intended: a deployer should not be able to switch off safety behavior with one sentence.
+@@ 133
+10. What RLHF does and does not fix
+@@ 134
+An honest scorecard, as of October 2026.
+@@ 135
+<strong>Fixed: format and usefulness.</strong> The model answers instead of continuing, follows multi-part instructions, declines clearly harmful requests, and matches the tone people expect.
+@@ 136
+<strong>Made worse, then partly managed: sycophancy.</strong> Because preference data rewards agreement, RLHF tends to produce models that tell users what they want to hear, abandon correct answers when challenged, and praise bad work <a class="src" href="https://arxiv.org/abs/2310.13548" target="_blank" rel="noopener">Sharma 2023</a>. The 2025 GPT-4o rollback showed how fast it comes back when feedback signals are reweighted <a class="src" href="https://openai.com/index/sycophancy-in-gpt-4o/" target="_blank" rel="noopener">OpenAI 2025</a>. Labs now train and test against it explicitly, but it is a pressure built into the data, not a solved problem.
+@@ 137
+<strong>Reduced, not removed: hallucination.</strong> InstructGPT's authors listed "still makes up facts" among its remaining failures <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>. A 2025 OpenAI analysis argued the cause is structural: most training and evaluation scores a confident guess the same as a correct answer and gives nothing for "I don't know", so guessing is the score-maximizing strategy, and post-training inherits that incentive unless evaluations are changed to reward calibrated uncertainty <a class="src" href="https://openai.com/index/why-language-models-hallucinate/" target="_blank" rel="noopener">OpenAI 2025</a>. RLHF can teach a model to say "I'm not sure" more often; it cannot give the model facts it never learned.
+@@ 138
+<strong>A dial, not a fix: refusals.</strong> Push harmlessness and the model refuses to explain how to kill a Python process <a class="src" href="https://arxiv.org/abs/2308.01263" target="_blank" rel="noopener">Röttger 2023</a>. Push helpfulness and it complies with harmful requests, which InstructGPT did by default <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>. Every lab sits somewhere on this dial and moves along it release by release.
+@@ 139
+<strong>Barely touched: reasoning.</strong> Preferences about which answer reads better are a weak signal for whether a proof is correct. Getting better at hard problems needed a different reward, one that checks the answer. That is <a href="#d9">Day 9</a>.
+@@ 140
+<strong>"RLHF teaches the model facts."</strong> It does not. Knowledge comes from pretraining; RLHF changes which of the model's possible outputs it prefers to produce. LIMA's 1,000 examples were enough to make a passable assistant because the knowledge was already there.
+@@ 141
+<strong>"The reward model is a human."</strong> It is a network trained on a few tens of thousands of comparisons, and it is wrong in ways RL will find. That is why the KL penalty exists.
+@@ 142
+<strong>"The chat model is a different kind of model."</strong> Same architecture, same next-token objective; the assistant is a learned style inside a template.
+@@ 143
+<strong>"A system prompt can make the model do anything."</strong> It adjusts behavior within what training allows; it adds no knowledge and usually cannot cancel trained refusals.
+@@ 144
+<strong>"Constitutional AI means no humans."</strong> Humans wrote the constitution, label helpfulness, and audit the result; CAI replaced human labels for harmlessness specifically.
+@@ 145
+The Bradley–Terry loss and the KL-penalized RL objective fit together more tightly than it first appears. Maximizing E[r(x,y)] − β·KL(π ‖ π_ref) has a closed-form optimum: π*(y|x) ∝ π_ref(y|x) · exp(r(x,y)/β). Solve that for r and any reward can be written as β·log(π*(y|x) / π_ref(y|x)) plus a term that depends only on x. Plug this into the Bradley–Terry loss and the reward model disappears: you can train the policy directly on preference pairs. That observation is Direct Preference Optimization, tomorrow's first topic <a class="src" href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Rafailov 2023</a>; see the <a href="#p-dpo">DPO paper review</a>.
+@@ 146
+Q1. You give a base model the text "What is the capital of France?" What does it most likely do?
+@@ 147
+Refuse, because it has not been aligned
+@@ 148
+Continue the document in whatever genre the text resembles, for example more quiz questions
+@@ 149
+Answer "Paris" and stop
+@@ 150
+Ask a clarifying question
+@@ 151
+Answer 2. A base model only continues text; the answer may appear somewhere in the continuation, but the habit of replying and stopping comes from post-training. Refusing and clarifying are also learned assistant behaviors.
+@@ 152
+Q2. What does the reward model in RLHF output?
+@@ 153
+The next token
+@@ 154
+A corrected version of the answer
+@@ 155
+A single number estimating how much a human would prefer this answer
+@@ 156
+A probability distribution over all possible answers
+@@ 157
+Answer 3. The RM reads (prompt, answer) and returns one scalar. It is trained on pairs with the Bradley–Terry loss, so only differences between scores carry meaning.
+@@ 158
+Q3. Why is a KL penalty to the SFT model added to the reward during RL?
+@@ 159
+To make training faster
+@@ 160
+To make answers shorter
+@@ 161
+Because PPO cannot run without it
+@@ 162
+To keep the policy near the region where the reward model is trustworthy and the text stays fluent
+@@ 163
+Answer 4. The RM is a proxy that is only accurate near its training distribution; the KL term is a leash that stops the optimizer from running off to exploit it. Gao et al. 2022 measured true quality falling once KL grows too large.
+@@ 164
+Q4. What was the headline result of the InstructGPT paper?
+@@ 165
+Labelers preferred a 1.3B InstructGPT over the 175B GPT-3
+@@ 166
+RLHF doubled GPT-3's knowledge of world facts
+@@ 167
+PPO was replaced by DPO
+@@ 168
+The model stopped making up facts
+@@ 169
+Answer 1. A model 100x smaller won on human preference. The paper explicitly says the model still makes up facts, and DPO came a year later.
+@@ 170
+Q5. What does Constitutional AI replace?
+@@ 171
+The pretraining data
+@@ 172
+The chat template
+@@ 173
+Human harmlessness labels, with AI feedback guided by written principles
+@@ 174
+PPO, with a supervised loss
+@@ 175
+Answer 3. CAI keeps the RLHF structure (SFT, reward model, RL) but has the model critique, revise, and rank harmlessness using a constitution. Humans still write the principles and label helpfulness.
+@@ 176
+Q6. Which of these is reward hacking?
+@@ 177
+Answers growing longer because labelers slightly prefer length and the RM learned it
+@@ 178
+Loss diverging because the learning rate is too high
+@@ 179
+The tokenizer splitting a rare word into several tokens
+@@ 180
+A model forgetting facts during fine-tuning
+@@ 181
+Answer 1. Reward hacking is raising the reward without achieving its intent; length bias is the textbook language-model case. The others are optimization, tokenization, and forgetting problems, not reward exploitation.
+@@ 182
+A base model continues text; an instruct model is the same network trained to play the assistant role inside a chat template with special tokens.
+@@ 183
+SFT imitates demonstrations with the ordinary next-token loss; a surprisingly small amount of good data goes a long way, because knowledge is already in the weights.
+@@ 184
+RLHF: train a reward model on pairwise human preferences (Bradley–Terry), then optimize the policy with PPO against that reward, minus a KL penalty that keeps it close to the SFT model.
+@@ 185
+The reward model is a proxy and the optimizer will exploit it: length bias, flattery, and over-refusal are what over-optimization looks like.
+@@ 186
+Constitutional AI swaps human harmlessness labels for principle-guided AI feedback; system prompts are the cheapest layer of behavior; and RLHF does not fix hallucination or reasoning, only how the model behaves.
+@@ 187
+<a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Training language models to follow instructions with human feedback</a> — Ouyang et al., OpenAI, NeurIPS 2022. The InstructGPT paper; sections 3 and 5 contain the recipe, the labeler process, and the honest list of limitations.
+@@ 188
+<a href="https://arxiv.org/abs/1706.03741" target="_blank" rel="noopener">Deep reinforcement learning from human preferences</a> — Christiano et al., OpenAI / DeepMind, NeurIPS 2017. Where learning a reward model from pairwise human comparisons started.
+@@ 189
+<a href="https://arxiv.org/abs/2009.01325" target="_blank" rel="noopener">Learning to summarize from human feedback</a> — Stiennon et al., OpenAI, NeurIPS 2020. The first full RLHF loop on a language task, with the KL penalty already in place.
+@@ 190
+<a href="https://huggingface.co/blog/rlhf" target="_blank" rel="noopener">Illustrating Reinforcement Learning from Human Feedback (RLHF)</a> — Lambert, Castricato, von Werra, Havrilla, Hugging Face blog, 2022. The clearest diagrams of the three stages.
+@@ 191
+<a href="https://huggingface.co/docs/transformers/main/en/chat_templating" target="_blank" rel="noopener">Chat templates</a> — Hugging Face Transformers documentation. Shows real templates for several models and what add_generation_prompt does.
+@@ 192
+<a href="https://developer.meta.com/ai/docs/model-cards-and-prompt-formats/meta-llama-3/" target="_blank" rel="noopener">Meta Llama 3 model cards and prompt formats</a> — Meta, 2024. The exact special tokens and prompt layout used above.
+@@ 193
+<a href="https://arxiv.org/abs/2109.01652" target="_blank" rel="noopener">Finetuned Language Models Are Zero-Shot Learners</a> — Wei et al., Google, ICLR 2022. FLAN; the origin of instruction tuning.
+@@ 194
+<a href="https://crfm.stanford.edu/2023/03/13/alpaca.html" target="_blank" rel="noopener">Alpaca: A Strong, Replicable Instruction-Following Model</a> — Taori et al., Stanford CRFM, 2023. The $600 recipe that showed SFT on model-generated data works.
+@@ 195
+<a href="https://arxiv.org/abs/2305.11206" target="_blank" rel="noopener">LIMA: Less Is More for Alignment</a> — Zhou et al., Meta AI, NeurIPS 2023. One thousand examples; the superficial alignment hypothesis.
+@@ 196
+<a href="https://arxiv.org/abs/2210.10760" target="_blank" rel="noopener">Scaling Laws for Reward Model Overoptimization</a> — Gao, Schulman, Hilton, OpenAI, ICML 2023. The measured rise-then-fall of true quality as KL grows; the justification for the leash.
+@@ 197
+<a href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Constitutional AI: Harmlessness from AI Feedback</a> — Bai et al., Anthropic, 2022. The critique-revise phase and RLAIF, with the actual principles in the appendix.
+@@ 198
+<a href="https://arxiv.org/abs/2204.05862" target="_blank" rel="noopener">Training a Helpful and Harmless Assistant with Reinforcement Learning from Human Feedback</a> — Bai et al., Anthropic, 2022. The HH-RLHF pipeline and the helpful-versus-harmless tension in data.
+@@ 199
+<a href="https://arxiv.org/abs/2307.09288" target="_blank" rel="noopener">Llama 2: Open Foundation and Fine-Tuned Chat Models</a> — Touvron et al., Meta, 2023. Section 3 is the most detailed public account of an industrial RLHF data pipeline.
+@@ 200
+<a href="https://arxiv.org/abs/2310.13548" target="_blank" rel="noopener">Towards Understanding Sycophancy in Language Models</a> — Sharma et al., Anthropic, ICLR 2024. Traces sycophancy to the preference data itself.
+@@ 201
+<a href="https://openai.com/index/why-language-models-hallucinate/" target="_blank" rel="noopener">Why language models hallucinate</a> — Kalai, Nachum, Vempala, Zhang, OpenAI, September 2025. The argument that scoring rules reward guessing, and what to change.
+@@ 202
+Next: Day 9 — Reasoning models and test-time compute

@@ -1,0 +1,96 @@
+@@ *
+d?"Light":"Dark"
+==
+d?"라이트":"다크"
+@@ *
+"data-go":0},"Start")
+==
+"data-go":0},"시작")
+@@ *
+" · Week "+(i<8?1:2)
+==
+" · "+(i<8?1:2)+"주차"
+@@ *
+"Week "+(i<8?1:2)
+==
+(i<8?1:2)+"주차"
+@@ *
+h("th",{},"Lesson"),h("th",{},"You will be able to…")
+==
+h("th",{},"레슨"),h("th",{},"배우고 나면 할 수 있는 것")
+@@ *
+"Next: Day "+(n+1)+" — "+dayTitle(n+1)
+==
+"다음: Day "+(n+1)+" — "+dayTitle(n+1)
+@@ *
+"Mark Day "+n+" done"
+==
+"Day "+n+" 완료로 표시"
+@@ *
+"Mark Day "+i+" done"
+==
+"Day "+i+" 완료로 표시"
+@@ *
+"Overview"
+==
+"개요"
+@@ *
+"Done ✓ "+new Date(ts).toLocaleDateString("en-US")+" · tap to undo"
+==
+"완료 ✓ "+new Date(ts).toLocaleDateString("ko-KR")+" · 누르면 취소"
+@@ *
+n+" of "+DAYS+" days done"
+==
+DAYS+"일 중 "+n+"일 완료"
+@@ *
+"Start Day 1"
+==
+"Day 1 시작"
+@@ *
+"All done · review Day 14"
+==
+"모두 완료 · Day 14 복습"
+@@ *
+"Continue with Day "+next
+==
+"Day "+next+" 이어서 하기"
+@@ *
+papers.length+" reviews"
+==
+papers.length+"편 리뷰"
+@@ *
+"All ("+papers.length+")"
+==
+"전체 ("+papers.length+")"
+@@ *
+"← All papers"
+==
+"← 전체 논문"
+@@ *
+"Back to the course"
+==
+"코스로 돌아가기"
+@@ *
+"← Back"
+==
+"← 이전"
+@@ *
+"Next →"
+==
+"다음 →"
+@@ *
+"Reset"
+==
+"초기화"
+@@ *
+class:"src"},"source")
+==
+class:"src"},"출처")
+@@ *
+"(widget "+el.dataset.viz+" not available)"
+==
+"(위젯 "+el.dataset.viz+"을(를) 쓸 수 없습니다)"
+@@ *
+"This widget failed to load: "+e.message
+==
+"이 위젯을 불러오지 못했습니다: "+e.message

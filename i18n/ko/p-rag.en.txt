@@ -1,0 +1,134 @@
+@@ 1
+<span class="eyebrow">2020 · Facebook AI Research / University College London / New York University</span>
+@@ 2
+Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks
+@@ 3
+Gave a text generator a search engine: fetch relevant Wikipedia passages at query time and condition the answer on them, so knowledge can be updated and traced.
+@@ 4
+<a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">arXiv:2005.11401</a> · Lewis, Perez, Piktus, Petroni, Karpukhin, Goyal, Küttler, Lewis, Yih, Rocktäschel, Riedel, Kiela · NeurIPS 2020
+@@ 5
+Pair a dense retriever over 21 million Wikipedia chunks with a seq2seq generator, train them end to end by averaging over the top retrieved passages, and you beat closed-book models on open-domain question answering while generating text that is more specific and more often factual.
+@@ 6
+Two students take a hard history test. The first has to answer from memory only. He has read a lot, so he does fine, but when he is not sure he sometimes makes up a confident-sounding answer, and if a fact changed after he studied, he has no way to know. The second student is allowed to bring a library card. For each question she first jots down the key words, runs to the shelves, grabs the five most useful pages, reads them, and then writes her answer in her own words. She is right more often, she can point to the page she used, and if the library swaps in a newer encyclopedia next year, her answers update automatically, with no re-studying. This paper built the second student out of two programs, a finder that is good at picking pages and a writer that is good at composing answers, and trained them together so the finder learns which pages actually help the writer. Almost every chatbot that answers questions about a company's own documents today works this way.
+@@ 7
+Large pre-trained models carry a surprising amount of factual knowledge in their weights <a class="src" href="https://arxiv.org/abs/1909.01066" target="_blank" rel="noopener">Petroni 2019</a>, but that <strong>parametric memory</strong> has three problems: it cannot be updated without retraining, it cannot say where an answer came from, and it is unreliable, so models invent facts. On knowledge-intensive tasks such as open-domain question answering, a closed-book T5 with 11B parameters still trailed systems that retrieved documents and extracted a span. Those retrieve-and-extract systems, including REALM, could only copy answers out of the retrieved text <a class="src" href="https://arxiv.org/abs/2002.08909" target="_blank" rel="noopener">Guu 2020</a>. The authors wanted a model that could retrieve and then generate freely, trained with nothing but question–answer pairs <a class="src" href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Lewis 2020</a>.
+@@ 8
+Treat the retrieved document as a hidden variable and marginalise over it. Given input x, a retriever p_η(z|x) scores passages z, a generator p_θ(y|x, z) writes the output given the input and one passage, and the model's answer probability sums over the top-k passages weighted by their retrieval scores. Two versions differ in where the sum sits. <strong>RAG-Sequence</strong> uses one passage for the whole output and sums over passages at the end. <strong>RAG-Token</strong> lets every output token draw on a different passage, summing per token. Because the sum is differentiable, the loss on the final answer trains the generator and the query encoder together, with no labels saying which passage was the right one. The document encoder and its index are kept frozen, since re-encoding 21 million chunks after every update is too expensive and turned out to be unnecessary.
+@@ 9 attr
+Overview of retrieval-augmented generation
+@@ 10
+<a class="src" href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Figure 1, Lewis et al. 2020</a> The question is encoded, the nearest documents are found in an index (MIPS, maximum inner product search), and a seq2seq generator writes the answer while reading the question plus the retrieved text. Retriever and generator are trained together.
+@@ 11
+Build the <strong>non-parametric memory</strong>: split a December 2018 Wikipedia dump into disjoint 100-word chunks, about 21 million of them; embed each with a BERT-base document encoder from Dense Passage Retrieval <a class="src" href="https://arxiv.org/abs/2004.04906" target="_blank" rel="noopener">Karpukhin 2020</a>; store the vectors in a FAISS index for fast maximum-inner-product search.
+@@ 12
+Encode the question with a second BERT-base query encoder and fetch the top-k chunks (k of 5 or 10 during training).
+@@ 13
+Concatenate the question with each chunk and feed it to the generator, BART-large, a 406M-parameter seq2seq Transformer.
+@@ 14
+Combine: RAG-Sequence multiplies the retrieval score by the whole-sequence likelihood for each chunk and sums; RAG-Token sums over chunks at each token step.
+@@ 15
+Train on (question, answer) pairs only, minimising the negative log-likelihood of the answer; gradients reach BART and the query encoder.
+@@ 16
+Decode with beam search; RAG-Sequence needs a per-document beam and a "thorough" or "fast" merge (Section 2.5).
+@@ 17 attr
+RAG pipeline: a question is encoded, used to search a vector index of Wikipedia chunks, and the top passages are fed with the question into a BART generator that writes the answer
+@@ 18
+question x
+@@ 19
+query encoder
+@@ 20
+vector index
+@@ 21
+21M Wikipedia
+@@ 22
+100-word chunks
+@@ 23
+doc encoder frozen
+@@ 24
+BART generator
+@@ 25
+Σ over z → answer y
+@@ 26
+trained end to end from (x, y) pairs; gradients reach the query encoder and BART
+@@ 27
+The RAG pipeline from Figure 1 of the paper. The retrieval score for each passage weights its contribution to the answer; the index itself is never updated during training.
+@@ 28
+Open-domain QA, exact match
+@@ 29
+Natural Questions
+@@ 30
+TriviaQA
+@@ 31
+WebQuestions
+@@ 32
+CuratedTrec
+@@ 33
+T5-11B, closed book
+@@ 34
+REALM
+@@ 35
+DPR, retrieve and extract
+@@ 36
+RAG-Token
+@@ 37
+RAG-Sequence
+@@ 38
+From Table 1 <a class="src" href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Lewis 2020</a>. On three of four datasets RAG set a new state of the art without ever being told which passage holds the answer. The generation results are more telling. On Jeopardy-style question writing, human judges rated RAG's output more factual than BART's in 42.7% of 452 pairs against 7.1% the other way (Table 4). In the ablation with the retriever frozen, Natural Questions fell from 43.5 to 37.8, so learning to retrieve mattered. And the hot-swap test in Section 4.5 is the demo everyone repeats: with a 2016 index the model answered 70% of questions about 2016 world leaders; swapping to the 2018 index raised the 2018 questions to 68% and dropped the 2016 ones to 4%, with no retraining.
+@@ 39
+The paper gave the pattern its name. "RAG" now describes any system that retrieves text and puts it in a language model's context, which is how almost every enterprise assistant answers questions about private documents, and the subject of <a href="#d12">Day 12</a>. The paper also settled two design choices that stuck: dense retrieval with a learned bi-encoder (the retriever itself is two <a href="#p-bert">BERT</a> encoders) over small fixed-size chunks, and the argument that external memory is the right place for facts because it can be inspected, cited and swapped.
+@@ 40
+The generator is small by any later standard, the knowledge source is only Wikipedia, chunks are 100 words with no overlap, and exact match on short answers is a narrow lens. Marginalising over k passages scales badly with k; Fusion-in-Decoder instead encodes each passage separately and lets the decoder attend over all of them, which beat RAG on the same benchmarks a few months later <a class="src" href="https://arxiv.org/abs/2007.01282" target="_blank" rel="noopener">Izacard 2020</a>. Modern practice drops the joint training entirely: an off-the-shelf embedding model retrieves, and the passages are simply pasted into the prompt of a large instruction-tuned model, with rerankers and query rewriting layered on top <a class="src" href="https://arxiv.org/abs/2312.10997" target="_blank" rel="noopener">Gao 2023</a>. Long context windows (<a href="#d11">Day 11</a>) and agents that search iteratively (<a href="#d12">Day 12</a>) compete with and extend the idea, but retrieval errors still propagate straight into answers, and evaluating a RAG system is still mostly evaluating its retriever (<a href="#d13">Day 13</a>).
+@@ 41
+Figure 1 and Section 2.1, which has the two marginalisation formulas, are the whole method. Sections 2.2–2.4 cover the retriever, the generator and the decision to freeze the document encoder; Section 2.5 the decoding. Table 1 and Table 2 are the results, Table 4 the human evaluation. Do not skip Section 4.4 (the frozen-retriever ablation and the effect of k) or 4.5 (index hot-swapping), which are short. Appendix A has the exact k values used at test time. About 60 minutes.
+@@ 42
+Q1. Which component was kept frozen during training?
+@@ 43
+The BART generator
+@@ 44
+The query encoder
+@@ 45
+The document encoder and its index
+@@ 46
+Nothing; everything was trained
+@@ 47
+Answer 3. Re-encoding 21M chunks after each update is too costly, and the authors found it unnecessary; the query encoder and BART are fine-tuned.
+@@ 48
+Q2. What is the difference between RAG-Sequence and RAG-Token?
+@@ 49
+They use different tokenizers
+@@ 50
+Whether one retrieved passage is used for the whole answer or each token can draw on a different passage
+@@ 51
+RAG-Token retrieves one token at a time
+@@ 52
+They are trained on different datasets
+@@ 53
+Answer 2. The sum over passages sits outside the sequence likelihood in RAG-Sequence and inside each token step in RAG-Token. Same data, same tokenizer.
+@@ 54
+Q3. What happened when the 2018 Wikipedia index was swapped for a 2016 one?
+@@ 55
+Nothing changed
+@@ 56
+The model had to be retrained
+@@ 57
+Exact match on Natural Questions doubled
+@@ 58
+Questions about 2016 world leaders became mostly right and 2018 ones mostly wrong, with no retraining
+@@ 59
+Answer 4. 70% versus 4% on the 2016 questions depending on the index. That is the whole case for keeping facts outside the weights.
+@@ 60
+<a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</a> — Lewis et al., Facebook AI Research, UCL, NYU, NeurIPS, 2020. The paper; Section 2.1 and Section 4.5 are the parts to remember.
+@@ 61
+<a href="https://proceedings.neurips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html" target="_blank" rel="noopener">NeurIPS 2020 proceedings entry</a> — NeurIPS, 2020. The published version.
+@@ 62
+<a href="https://ai.meta.com/blog/retrieval-augmented-generation-streamlining-the-creation-of-intelligent-natural-language-processing-models/" target="_blank" rel="noopener">Retrieval Augmented Generation: Streamlining the creation of intelligent NLP models</a> — Meta AI blog, 2020. The announcement, with the authors' own framing of parametric versus non-parametric memory.
+@@ 63
+<a href="https://huggingface.co/docs/transformers/model_doc/rag" target="_blank" rel="noopener">RAG in Hugging Face Transformers</a> — Hugging Face docs. Runnable RAG-Sequence and RAG-Token models with the original index.
+@@ 64
+<a href="https://arxiv.org/abs/2004.04906" target="_blank" rel="noopener">Dense Passage Retrieval for Open-Domain Question Answering</a> — Karpukhin et al., Facebook AI Research, EMNLP, 2020. The retriever RAG is built on.
+@@ 65
+<a href="https://arxiv.org/abs/2002.08909" target="_blank" rel="noopener">REALM: Retrieval-Augmented Language Model Pre-Training</a> — Guu et al., Google, ICML, 2020. The closest predecessor, retrieving during pre-training but extracting spans.
+@@ 66
+<a href="https://arxiv.org/abs/2007.01282" target="_blank" rel="noopener">Leveraging Passage Retrieval with Generative Models (Fusion-in-Decoder)</a> — Izacard, Grave, Facebook AI Research, 2020. The follow-up that scaled to many more passages.
+@@ 67
+<a href="https://arxiv.org/abs/2312.10997" target="_blank" rel="noopener">Retrieval-Augmented Generation for Large Language Models: A Survey</a> — Gao et al., 2023. Map of everything that came after, from naive to modular RAG.

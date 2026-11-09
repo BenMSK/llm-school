@@ -1,0 +1,118 @@
+@@ 1
+<span class="eyebrow">2020 / 2022 · OpenAI · DeepMind</span>
+@@ 2
+Scaling Laws and Chinchilla
+@@ 3
+Two papers that turned "bigger is better" into equations, then corrected the equation: for a fixed compute budget, grow the data as fast as you grow the model.
+@@ 4
+<a href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">arXiv:2001.08361</a> · Kaplan, McCandlish, Henighan, Brown, Chess, Child, Gray, Radford, Wu, Amodei · 2020 &nbsp;|&nbsp; <a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">arXiv:2203.15556</a> · Hoffmann, Borgeaud, Mensch, Buchatskaya, Cai, Rutherford, de Las Casas, Hendricks, Welbl, Clark and 12 others · NeurIPS 2022
+@@ 5
+Test loss falls as a smooth power law in parameters N, training tokens D and compute C; Kaplan et al. read their fits as "spend extra compute mostly on bigger models", and Hoffmann et al. re-measured with learning-rate schedules matched to each run and found N and D should grow in equal proportion, roughly 20 tokens per parameter.
+@@ 6
+Suppose you are baking a giant cake for a contest and you have exactly one hundred dollars. You can spend it on a bigger oven (a bigger brain) or on more ingredients (more reading). The first team measured lots of small cakes and found a neat rule: every time you double the money, the cake gets better by a steady, predictable amount, no surprises. They also concluded you should put most of the money into the oven. Everyone followed that advice and built enormous ovens with modest piles of ingredients. Two years later, a second team re-ran the experiment more carefully, baking four hundred practice cakes. Their rule said: split the money evenly. A medium oven with four times the ingredients beats a huge oven that is half empty. To prove it, they baked "Chinchilla", a cake one quarter the size of their earlier giant, using the same hundred dollars but far more flour, and it won almost every taste test. Since then the best models have been fed far more text than their size alone would suggest, and the "steady improvement" rule is how labs predict what the next, bigger model will do before they build it.
+@@ 7
+Before 2020 nobody could say how much better a language model would get if you made it ten times larger, or whether the money was better spent on data. <a href="#p-gpt2">GPT-2</a> had shown a clean improvement across four sizes, and earlier work had found power-law trends in other domains <a class="src" href="https://arxiv.org/abs/1712.00409" target="_blank" rel="noopener">Hestness 2017</a>, but there was no quantitative rule for language models and no way to plan a training budget. Kaplan et al. set out to measure the dependence of cross-entropy loss on model size, dataset size and compute across many orders of magnitude <a class="src" href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Kaplan 2020</a>. Hoffmann et al. revisited one specific conclusion two years later, after a generation of 100B-plus models had been trained on roughly the same 300B tokens as GPT-3 <a class="src" href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">Hoffmann 2022</a>.
+@@ 8 attr
+Test loss versus compute, dataset size and parameters
+@@ 9
+<a class="src" href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Figure 1, Kaplan et al. 2020</a> Test loss falls as a straight line on log-log axes when you add compute, data or parameters. A straight line on these axes means a power law, and the fitted exponents are printed in each panel.
+@@ 10
+Kaplan: train many small models and fit <strong>power laws</strong>, curves of the form L = (N_c/N)^α that appear as straight lines on log-log axes. Three fits summarise the paper: L(N) with α_N ≈ 0.076, L(D) with α_D ≈ 0.095, and L(C_min) with α_C ≈ 0.050. Shape barely matters (depth versus width at fixed parameter count changes loss very little), larger models are more sample-efficient, and the compute-optimal strategy is to train a very large model and stop well before convergence. The allocation rule they derived was N_opt ∝ C^0.73 and D_opt ∝ C^0.27: most new compute into size, little into data.
+@@ 11
+Hoffmann: the Kaplan runs used a fixed number of training tokens and one learning-rate schedule for every model, which overstates the loss of short runs and therefore undervalues data (Section 2 of their paper). With the schedule length matched to each run's token count, three independent methods, the envelope of training curves, <strong>IsoFLOP profiles</strong> (fixing compute and sweeping model size) and a parametric fit L(N,D) = E + A/N^α + B/D^β, all give exponents near 0.5 for both N and D. The fitted constants are E = 1.69, A = 406.4, B = 410.7, α = 0.34, β = 0.28.
+@@ 12 attr
+IsoFLOP curves
+@@ 13
+<a class="src" href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">Figure 3, Hoffmann et al. 2022</a> IsoFLOP curves. For a fixed compute budget, each curve shows the loss reached by different model sizes. The bottom of each valley is the best size for that budget, and those optima line up as clean straight lines in the right-hand plots.
+@@ 14
+Count compute as C ≈ 6·N·D FLOPs: about 2 FLOPs per parameter per token for the forward pass and 4 for the backward pass (Kaplan, Section 2.1; <a href="#d6">Day 6</a> derives it).
+@@ 15
+Train a grid of models. Kaplan: non-embedding sizes from 768 to 1.5B parameters on WebText2 with a 1,024-token context. Hoffmann: over 400 models from 70M to over 16B parameters, trained on 5B to over 400B tokens.
+@@ 16
+Fit loss as a function of N, D and C on log-log axes.
+@@ 17
+Solve for the best split of a budget: Kaplan's Figure 3 sends most of a billion-fold compute increase into model size; Hoffmann's Figure 1 overlays the three new fits against Kaplan's line and they disagree by a large factor at GPT-3 scale.
+@@ 18
+Validate the new rule by training one model at the predicted size: Chinchilla, 70B parameters on 1.4T tokens, with the same compute as the 280B Gopher trained on 300B tokens.
+@@ 19
+Try it: in the calculator below, set 280B parameters and 300B tokens, note the FLOPs, then set 70B and 1.4T. The compute is about the same; the token-per-parameter ratio goes from about 1 to 20.
+@@ 20
+The log-log loss curves are straight lines: that straightness is the whole reason "scaling laws" is a useful phrase. The 20-tokens-per-parameter guide is Chinchilla's rule of thumb, not a law of nature.
+@@ 21 attr
+Overlaid predictions of compute-optimal model size
+@@ 22
+<a class="src" href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">Figure 1, Hoffmann et al. 2022</a> All three approaches agree that models like Gopher and GPT-3 (stars) were far larger than the compute-optimal line for their budgets. Chinchilla (70B, green star) sits on the line and beat the 280B Gopher.
+@@ 23
+Estimate of how N and D should grow with compute
+@@ 24
+N exponent a
+@@ 25
+D exponent b
+@@ 26
+Kaplan et al. 2020
+@@ 27
+Hoffmann approach 1: training-curve envelope
+@@ 28
+Hoffmann approach 2: IsoFLOP profiles
+@@ 29
+Hoffmann approach 3: parametric fit
+@@ 30
+Training tokens
+@@ 31
+BIG-bench average
+@@ 32
+Gopher
+@@ 33
+Chinchilla
+@@ 34
+From Table 2, Table 1 and Section 4.2 of Hoffmann et al. and Section 6 of Kaplan et al. <a class="src" href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">Hoffmann 2022</a> <a class="src" href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Kaplan 2020</a>. Chinchilla beat Gopher on 51 of 57 MMLU subjects and trailed it on only 4 of 62 BIG-bench tasks, while being a quarter of the size, which also makes it four times cheaper to run (<a href="#d7">Day 7</a>). Their Table 3 is the planning table people actually use: for a 175B model the compute-optimal token count is about 3.7T, twelve times what GPT-3 saw.
+@@ 35
+Scaling laws turned model training from an art into a budgeting exercise: pick a compute budget, read off N and D, predict the loss before spending the money. Chinchilla changed what labs built. LLaMA trained a 7B model on 1T tokens and its 65B model on 1.4T, and chose rotary positions and other details to make small models strong <a class="src" href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">Touvron 2023</a>. Once inference cost is counted, the optimum moves even further toward small models trained on far more data than Chinchilla suggests <a class="src" href="https://arxiv.org/abs/2401.00448" target="_blank" rel="noopener">Sardana 2023</a>, which is why open models from 2023 onward are trained for many times the 20-token rule (<a href="#p-llama3">Llama 3 review</a>).
+@@ 36
+Loss is not capability: both papers fit cross-entropy on their own data, and a lower loss does not guarantee any specific downstream skill (<a href="#d13">Day 13</a>). The constants depend on the dataset, the tokenizer and the architecture, so they transfer as a shape, not as numbers. A 2024 replication found that Hoffmann's third approach reported confidence intervals too narrow to be real and could not be reproduced from the extracted data, though the first two approaches, and the overall conclusion, held up <a class="src" href="https://arxiv.org/abs/2404.10102" target="_blank" rel="noopener">Besiroglu 2024</a>. Neither paper counts inference, and neither considers running out of text, which is now the binding constraint for the largest runs. The Hoffmann paper itself lists the Gopher budget as 5.76×10²³ FLOPs in the text and 6.3×10²³ in its appendix, a reminder that FLOP accounting is approximate.
+@@ 37
+Kaplan: Section 1.2, "Summary of findings", is a one-page version of the paper with every key equation; then Figure 1, Figure 2 (sample efficiency) and Section 6 with Figure 3 (allocation). Skip Sections 4 and 5 unless you want the fitting details. Hoffmann: Figure 1 first, then Section 3 (the three approaches, Figures 2–4), Table 2 (exponents), Table 3 (the budget table), and Section 4.2 for Chinchilla's results. Related Work, Section 2, has the explanation of why the two papers disagree. About 90 minutes for both.
+@@ 38
+Q1. What is the rule of thumb from the Chinchilla paper?
+@@ 39
+About 20 training tokens per parameter
+@@ 40
+About 2 training tokens per parameter
+@@ 41
+About 2,000 training tokens per parameter
+@@ 42
+Tokens do not matter once the model is large enough
+@@ 43
+Answer 1. Chinchilla's 70B on 1.4T tokens is 20 to 1; Gopher's 280B on 300B was about 1 to 1. Later models deliberately exceed 20 to 1 because inference is cheaper for small models.
+@@ 44
+Q2. Roughly how many FLOPs does it take to train a model with N parameters on D tokens?
+@@ 45
+Answer 3. Two FLOPs per parameter per token forward, four backward. 2·N·D is the forward pass alone, which is what inference costs.
+@@ 46
+Q3. Which claim from Kaplan et al. did Chinchilla overturn?
+@@ 47
+That loss follows a power law in compute
+@@ 48
+That depth versus width matters little
+@@ 49
+That larger models are more sample-efficient
+@@ 50
+That most extra compute should go into model size rather than data
+@@ 51
+Answer 4. The power-law shape, the weak effect of shape and sample efficiency all survived; the allocation exponent changed from 0.73 to about 0.5.
+@@ 52
+<a href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Scaling Laws for Neural Language Models</a> — Kaplan et al., OpenAI, 2020. Section 1.2 alone is worth the download.
+@@ 53
+<a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">Training Compute-Optimal Large Language Models</a> — Hoffmann et al., DeepMind, NeurIPS, 2022. The Chinchilla paper; Table 3 is the planning table.
+@@ 54
+<a href="https://deepmind.google/discover/blog/an-empirical-analysis-of-compute-optimal-large-language-model-training/" target="_blank" rel="noopener">An empirical analysis of compute-optimal large language model training</a> — Google DeepMind blog, 2022. Short official summary with the key figure.
+@@ 55
+<a href="https://proceedings.neurips.cc/paper_files/paper/2022/hash/c1e2faff6f588870935f114ebe04a3e5-Abstract-Conference.html" target="_blank" rel="noopener">NeurIPS 2022 proceedings entry</a> — NeurIPS, 2022. The published version of the Chinchilla paper, under its conference title.
+@@ 56
+<a href="https://arxiv.org/abs/1712.00409" target="_blank" rel="noopener">Deep Learning Scaling is Predictable, Empirically</a> — Hestness et al., Baidu, 2017. Power-law scaling before it was called that.
+@@ 57
+<a href="https://arxiv.org/abs/2404.10102" target="_blank" rel="noopener">Chinchilla Scaling: A replication attempt</a> — Besiroglu, Erdil, Barnett, You, Epoch AI, 2024. What held up and what did not when someone re-fit the data.
+@@ 58
+<a href="https://arxiv.org/abs/2401.00448" target="_blank" rel="noopener">Beyond Chinchilla-Optimal: Accounting for Inference in Language Model Scaling Laws</a> — Sardana, Portes, Doubov, Frankle, MosaicML, 2023. Why production models are trained far past 20 tokens per parameter.
+@@ 59
+<a href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">LLaMA: Open and Efficient Foundation Language Models</a> — Touvron et al., Meta AI, 2023. The first widely used models designed around the Chinchilla result.

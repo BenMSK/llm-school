@@ -1,0 +1,136 @@
+@@ posenc
+"dimension 0 → 63 (left: fast waves, right: slow waves)"
+==
+"차원 0 → 63 (왼쪽: 빠른 파동, 오른쪽: 느린 파동)"
+@@ posenc
+"fast pair, θ = 0.5 rad per position"
+==
+"빠른 쌍, 위치당 θ = 0.5 rad"
+@@ posenc
+"slow pair, θ = 0.08 rad per position"
+==
+"느린 쌍, 위치당 θ = 0.08 rad"
+@@ posenc
+" rad apart"
+==
+" rad 차이"
+@@ posenc
+"Positions as waves"
+==
+"파동으로 나타낸 위치"
+@@ posenc
+"Top: the 2017 sinusoidal table. Each row is one position's 64-number fingerprint (blue positive, pink negative). Bottom: RoPE rotates the query (blue) and key (orange) by an angle that grows with position, so their dot product depends only on the distance between them."
+==
+"위: 2017년의 sinusoidal table입니다. 각 행은 한 위치의 지문에 해당하는 숫자 64개입니다(파랑은 양수, 분홍은 음수). 아래: RoPE는 query(파랑)와 key(주황)를 위치에 따라 커지는 각도만큼 회전시킵니다. 그래서 둘의 내적은 둘 사이의 거리에만 좌우됩니다."
+@@ posenc
+"query position m"
+==
+"query 위치 m"
+@@ posenc
+"key position n"
+==
+"key 위치 n"
+@@ posenc
+"query at position m"
+==
+"위치 m의 query"
+@@ posenc
+"key at position n"
+==
+"위치 n의 key"
+@@ block
+d:"The text is split into tokens (Day 2). GPT-2 small reads up to 1,024 of them at once."
+==
+d:"텍스트를 token으로 나눕니다(Day 2). GPT-2 small은 한 번에 최대 1,024개까지 읽습니다."
+@@ block
+d:"A lookup table with 50,257 rows of 768 numbers. Each token id selects its row. The same table is reused by the LM head at the end (weight tying)."
+==
+d:"숫자 768개짜리 행이 50,257개 있는 lookup table입니다. token id마다 자기 행을 고릅니다. 맨 끝의 LM head가 같은 table을 다시 씁니다(weight tying)."
+@@ block
+d:"A second table, one 768-vector per position (1,024 of them), added to the token vector so the model knows word order. Modern models use RoPE instead."
+==
+d:"두 번째 table입니다. 위치마다 768차원 벡터가 하나씩(모두 1,024개) 있고, 이를 token 벡터에 더해 모델이 단어 순서를 알게 합니다. 요즘 모델은 대신 RoPE를 씁니다."
+@@ block
+n:"LayerNorm (pre-attention)"
+==
+n:"LayerNorm (attention 앞)"
+@@ block
+d:"Rescales every token vector to a standard size before attention so training stays stable. Only a scale and a shift vector."
+==
+d:"attention 앞에서 모든 token 벡터를 표준 크기로 다시 맞춰 학습을 안정적으로 유지합니다. scale 벡터와 shift 벡터 하나씩이 전부입니다."
+@@ block
+d:"12 heads of 64 dimensions each. Four 768×768 matrices (Q, K, V, output) plus biases. This is the only place where tokens exchange information."
+==
+d:"64차원 head 12개입니다. 768×768 행렬 네 개(Q, K, V, output)와 bias가 있습니다. token끼리 정보를 주고받는 곳은 여기뿐입니다."
+@@ block
+n:"Residual add"
+==
+n:"Residual 덧셈"
+@@ block
+d:"The attention output is added back onto the input stream. No parameters. Residual connections are why 100-layer models train at all."
+==
+d:"attention의 출력을 입력 stream에 다시 더합니다. 파라미터는 없습니다. 100-layer 모델이 학습되는 것은 residual connection 덕분입니다."
+@@ block
+n:"LayerNorm (pre-MLP)"
+==
+n:"LayerNorm (MLP 앞)"
+@@ block
+d:"Same trick again before the MLP."
+==
+d:"MLP 앞에서 같은 일을 한 번 더 합니다."
+@@ block
+d:"Expands 768 → 3,072, applies GELU, compresses back to 768. Two thirds of each block's parameters live here; it is where facts are thought to be stored."
+==
+d:"768 → 3,072로 넓히고, GELU를 적용하고, 다시 768로 줄입니다. 각 block 파라미터의 3분의 2가 여기에 있고, 사실이 저장되는 곳으로 여겨집니다."
+@@ block
+d:"The MLP output is added back onto the stream. The stream (the residual stream) carries everything the model knows about each token through all 12 blocks."
+==
+d:"MLP의 출력을 stream에 다시 더합니다. 이 stream(residual stream)은 모델이 각 token에 대해 아는 모든 것을 block 12개 전체에 걸쳐 실어 나릅니다."
+@@ block
+n:"Final LayerNorm"
+==
+n:"마지막 LayerNorm"
+@@ block
+d:"One last normalization before scoring."
+==
+d:"점수를 매기기 전의 마지막 정규화입니다."
+@@ block
+d:"Multiplies by the (tied) embedding matrix to get 50,257 scores, one per possible next token. Softmax turns them into probabilities (Day 7)."
+==
+d:"(tied) embedding 행렬을 곱해 점수 50,257개를 얻습니다. 다음에 올 수 있는 token마다 하나씩입니다. Softmax가 이를 확률로 바꿉니다(Day 7)."
+@@ block
+"Parameters here"
+==
+"이 부분 Parameters"
+@@ block
+"per block"
+==
+"block당"
+@@ block
+"Share of model"
+==
+"모델 내 비중"
+@@ block
+"of "+fmtI(total)
+==
+"전체 "+fmtI(total)+" 중"
+@@ block
+"GPT-2 small, part by part"
+==
+"GPT-2 small, 부분별로 보기"
+@@ block
+"Tap any box. Numbers are the exact parameter counts for GPT-2 small (124M): d_model 768, 12 heads, 12 blocks, vocabulary 50,257, context 1,024. Dashed orange arcs are the residual connections."
+==
+"아무 상자나 눌러 보세요. 숫자는 GPT-2 small(124M)의 정확한 파라미터 수입니다: d_model 768, head 12개, block 12개, vocabulary 50,257, context 1,024. 주황색 점선 호는 residual connection입니다."
+@@ block
+"Per block"
+==
+"block당"
+@@ block
+"All 12 blocks"
+==
+"block 12개 전체"
+@@ block
+"Total"
+==
+"합계"

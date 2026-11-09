@@ -1,0 +1,320 @@
+@@ 1
+<span class="eyebrow">Week 1 · Day 7</span>
+@@ 2
+Inference: how a model actually writes
+@@ 3
+After today you can explain every setting on a model's "generate" call, say why generating text is slow in a specific and calculable way, and estimate what a request costs in memory, time and dollars.
+@@ 4
+About 90 min · Builds on Day 6
+@@ 5
+A model does not write sentences; it produces a probability for every token in its vocabulary, one position at a time, and a sampler picks one. Generating is slow not because the maths is hard but because every single token requires streaming all the weights through the chip again, which makes inference a memory-bandwidth problem, and most of the clever engineering of the last three years is about moving fewer bytes per token.
+@@ 6
+1. From logits to a choice
+@@ 7
+Run the Transformer from <a href="#d5">Day 5</a> on a prompt and the final layer produces, for the last position, one raw score per vocabulary entry. These scores are the <strong>logits</strong>: unnormalised numbers, positive or negative, one for each of the roughly 128,000 tokens in Llama 3's vocabulary. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Grattafiori 2024</a> Softmax, the same function as in attention on <a href="#d4">Day 4</a>, turns them into probabilities that are all positive and sum to one:
+@@ 8
+p(token i) = exp(zᵢ) ÷ Σⱼ exp(zⱼ)
+@@ 9
+Now the model has a probability distribution over the next token and someone has to pick. <strong>Greedy decoding</strong> always takes the most probable token. It is deterministic and fine for short factual answers, but over long outputs it falls into loops, repeating a phrase because the phrase was the most likely continuation of itself. <a class="src" href="https://huggingface.co/docs/transformers/generation_strategies" target="_blank" rel="noopener">Hugging Face 2026</a> <strong>Sampling</strong> draws a token at random in proportion to its probability: a token with p = 0.3 is chosen three times in ten. This is where variety, and all the dials, come from. Whichever way a token is chosen, it is appended to the sequence, the model runs again on the longer sequence, and the loop repeats until a stop condition.
+@@ 10
+2. The sampling knobs
+@@ 11
+<strong>Temperature</strong> is a number T that divides the logits before the softmax:
+@@ 12
+p(token i) = exp(zᵢ ÷ T) ÷ Σⱼ exp(zⱼ ÷ T)
+@@ 13
+Take three tokens with logits 2.0, 1.0 and 0.5. At T = 1 their probabilities are 0.63, 0.23 and 0.14. At T = 0.5 the logits are doubled before softmax, which exaggerates the gaps: 0.84, 0.11 and 0.04. At T = 2 the logits are halved and the gaps shrink: 0.48, 0.29 and 0.23. As T approaches 0 the top token gets all the mass and sampling becomes greedy; as T grows every token approaches equal probability and the output becomes noise. Intuition: temperature does not change which token the model prefers, it changes how strongly it insists. Low temperature for code and facts, around 0.7 to 1.0 for conversation, higher for brainstorming.
+@@ 14
+<strong>Top-k</strong> keeps only the k most probable tokens and renormalises before sampling; k = 50 is a common default. It was introduced for story generation, where sampling from the full distribution occasionally picked absurd tokens from the long tail. <a class="src" href="https://arxiv.org/abs/1805.04833" target="_blank" rel="noopener">Fan 2018</a> Its weakness is that k is fixed while the distribution is not: when the model is confident, the top 50 includes 45 junk tokens; when it is genuinely unsure between 200 reasonable words, 150 of them are cut.
+@@ 15
+<strong>Top-p</strong>, also called <strong>nucleus sampling</strong>, fixes that. Sort the tokens by probability, keep the smallest set whose probabilities add up to at least p (say 0.9), and sample from that set. When the model is sure, the nucleus is one or two tokens; when it is unsure, it widens. The paper that introduced it also made the case that pure likelihood maximisation produces dull, repetitive text, and that human text is full of tokens that were not the most likely. <a class="src" href="https://arxiv.org/abs/1904.09751" target="_blank" rel="noopener">Holtzman 2019</a>
+@@ 16
+<strong>Min-p</strong> is newer: keep every token whose probability is at least a fraction of the top token's probability. With min-p = 0.1 and a top token at 0.6, anything below 0.06 is cut; if the top token is at 0.05, anything below 0.005 is cut. The threshold scales with the model's confidence, which keeps output coherent even at high temperatures, where top-p starts to let noise through. <a class="src" href="https://arxiv.org/abs/2407.01082" target="_blank" rel="noopener">Nguyen 2024</a>
+@@ 17
+<strong>Repetition penalty</strong> divides the logit of every token that has already appeared in the text by a factor θ (so a positive logit shrinks). The CTRL paper that introduced it found θ ≈ 1.2 "yields a good balance between truthful generation and lack of repetition". <a class="src" href="https://arxiv.org/abs/1909.05858" target="_blank" rel="noopener">Keskar 2019</a> It is a blunt tool: it also penalises words that must repeat, like a variable name in code, so most chat deployments use it lightly or not at all. All of these knobs are standard arguments of a generation call. <a class="src" href="https://huggingface.co/docs/transformers/main_classes/text_generation" target="_blank" rel="noopener">Hugging Face 2026</a>
+@@ 18
+Try it: the widget below starts from a fixed set of logits. Lower the temperature and watch the tallest bar swallow the others; raise it and watch them flatten. Then set top-p to 0.9 and see which bars survive at each temperature. Press "sample" a few times at each setting.
+@@ 19
+Notice that temperature changes the shape of the whole distribution, while top-k and top-p only decide where to cut it. Notice, too, that at T = 1 with no cutoff, the low bars still get picked now and then; that is the long tail nucleus sampling was invented to trim.
+@@ 20
+3. Beam search, and knowing when to stop
+@@ 21
+<strong>Beam search</strong> is the opposite philosophy to sampling: instead of picking one token at a time, keep the B most probable partial sequences (the beams), extend each by every candidate, keep the best B again, and at the end return the sequence with the highest total probability. It is the standard decoder for machine translation and speech recognition, where there is a right answer and you want the most probable one. <a class="src" href="https://huggingface.co/docs/transformers/generation_strategies" target="_blank" rel="noopener">Hugging Face 2026</a> For chat it is almost never used, for three reasons. The most probable long text is usually a bad one: Holtzman and colleagues showed beam search output from GPT-2 collapsing into repeated phrases while humans wrote text full of lower-probability choices. <a class="src" href="https://arxiv.org/abs/1904.09751" target="_blank" rel="noopener">Holtzman 2019</a> Worse, in translation the single most probable output under the model is often the empty string, over half the time in one study, so an exact search finds "nothing" and beam search only works because it fails to search well. <a class="src" href="https://arxiv.org/abs/1908.10090" target="_blank" rel="noopener">Stahlberg 2019</a> And it costs B times the compute per token, which matters when you are serving millions of users.
+@@ 22
+How does the model know it has finished? With a <strong>stop token</strong>: a special vocabulary entry, often called end-of-sequence (EOS) or end-of-turn, that the model learned to emit when a document or a reply ends. The generation loop checks each new token against the configured stop ids and halts when it sees one. <a class="src" href="https://huggingface.co/docs/transformers/main_classes/text_generation" target="_blank" rel="noopener">Hugging Face 2026</a> That is all "the model decided to stop talking" means. Chat models learn their end-of-turn token during post-training (<a href="#d8">Day 8</a>); if you fine-tune one and forget to include that token in your examples, it will never stop. There is also a hard ceiling, the maximum number of new tokens, which is why answers sometimes cut off mid-sentence.
+@@ 23
+4. Prefill, decode, and why decoding is slow
+@@ 24
+A generation request has two phases that behave completely differently. <strong>Prefill</strong> processes the whole prompt at once: every prompt token goes through every layer in one big parallel pass, the same kind of matrix-matrix multiplication as training. The chip's arithmetic units are the bottleneck; prefill is <em>compute-bound</em>. <strong>Decode</strong> then produces output tokens one at a time, and each step needs only one new token's worth of maths but must read every weight of the model from memory to do it. <a class="src" href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/" target="_blank" rel="noopener">NVIDIA 2023</a>
+@@ 25
+Put numbers on it. Llama 3 8B in bf16 is 16 GB of weights. An H100 moves 3.35 TB/s between its memory and its compute units. <a class="src" href="https://www.nvidia.com/en-us/data-center/h100/" target="_blank" rel="noopener">NVIDIA 2026</a> Reading 16 GB takes 16 ÷ 3350 ≈ 4.8 milliseconds, so one request alone can never go faster than about 210 tokens per second on that chip, whatever the arithmetic speed. Meanwhile the arithmetic for one token is 2 × 8×10⁹ = 1.6×10¹⁰ FLOPs, which at 10¹⁵ FLOP/s takes 16 microseconds. The chip spends 99.7% of each decode step waiting for bytes. Decode is <em>memory-bandwidth-bound</em>; this is the single most important fact about inference and it explains almost everything that follows. <a class="src" href="https://arxiv.org/abs/2211.05102" target="_blank" rel="noopener">Pope 2022</a>
+@@ 26
+It also explains the two numbers every serving dashboard shows. <strong>Time to first token (TTFT)</strong> is mostly prefill time, so it grows with prompt length: a 100,000-token prompt has to be pushed through the model before anything comes back. <strong>Tokens per second</strong> during the answer is the decode rate, set by how fast the weights (and, as we are about to see, the cache) can be streamed. <a class="src" href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/" target="_blank" rel="noopener">NVIDIA 2023</a>
+@@ 27
+Decoding is a librarian who, to write each word of a letter, must walk the entire library once, touching every book, and then writes one word. The walk takes the same time whether she writes one letter or thirty letters at once, so the only way to go faster is to write many letters per lap (batching), carry fewer books (quantisation, <a href="#d10">Day 10</a>), or send a fast assistant ahead to guess the next few words so she can check several per lap (speculative decoding, Section 7).
+@@ 28
+5. The KV cache
+@@ 29
+Attention lets each position look at every earlier position through their key and value vectors. During decode, the earlier positions have not changed, so recomputing their keys and values every step would be pure waste. The <strong>KV cache</strong> stores the key and value vectors of every token processed so far, for every layer, and each new token simply appends its own. <a class="src" href="https://huggingface.co/docs/transformers/kv_cache" target="_blank" rel="noopener">Hugging Face 2026</a> Without it, generating token n would cost about n times more than with it. With it, the cost is memory, and the memory is easy to compute:
+@@ 30
+bytes per token = 2 (K and V) × layers × kv_heads × head_dim × 2 (bytes in bf16)
+@@ 31
+Llama 3 8B has 32 layers, 32 attention heads but only 8 key-value heads, and a head dimension of 128 (4,096 ÷ 32). Llama 3 70B has 80 layers, 64 heads, 8 key-value heads, and the same head dimension of 128. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Grattafiori 2024</a>
+@@ 32
+Layers
+@@ 33
+KV heads
+@@ 34
+Head dim
+@@ 35
+Per token
+@@ 36
+8k context
+@@ 37
+128k context
+@@ 38
+Llama 3 8B
+@@ 39
+2×32×8×128×2 = 131,072 B = 128 KiB
+@@ 40
+1 GiB
+@@ 41
+16 GiB
+@@ 42
+Llama 3 70B
+@@ 43
+2×80×8×128×2 = 327,680 B = 320 KiB
+@@ 44
+2.5 GiB
+@@ 45
+40 GiB
+@@ 46
+8B if it had 32 KV heads
+@@ 47
+512 KiB
+@@ 48
+4 GiB
+@@ 49
+64 GiB
+@@ 50
+Read the table twice. At 8k context the cache is small change. At 128k, one request on the 8B model needs a 16 GiB cache, as large as the weights themselves, and one 70B request needs 40 GiB, half an H100. Multiply by the number of users served at once and the cache, not the model, is what fills the GPU. The third row shows why modern models use <strong>grouped-query attention</strong>: sharing each key-value head between several query heads (8 KV heads serving 32 or 64 query heads) cuts the cache four- to eight-fold with little loss in quality. <a class="src" href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener">Ainslie 2023</a> And since decode is bandwidth-bound, every byte of cache is also read on every step, so a big cache makes each token slower as well as the GPU fuller.
+@@ 51
+Try it: pick a model size and a context length below and watch the cache grow token by token. Compare 8B at 8k with 70B at 128k, then switch the KV-head count and see the bars change.
+@@ 52
+Notice that the cache grows linearly with the number of tokens, that the model's weights are a fixed cost while the cache is a per-request cost, and how quickly a long context on a big model crosses the 80 GB line of a single GPU.
+@@ 53
+6. Serving many users at once
+@@ 54
+If one decode step reads all 16 GB of weights to produce one token, it can just as well produce sixty-four tokens for sixty-four different users in nearly the same time: the weights are read once, the arithmetic is still tiny. <strong>Batching</strong> is how inference gets anywhere near the chip's capacity, and it is why a busy API is far cheaper per token than a GPU running one chat. The limit is memory: every user in the batch brings their own KV cache.
+@@ 55
+Naive batching has a problem: requests finish at different times, and a batch assembled at the start must wait for its longest member while finished slots sit empty. <strong>Continuous batching</strong> (the Orca system called it iteration-level scheduling) re-plans at every decode step: finished sequences leave, waiting ones join, and no slot idles. <a class="src" href="https://www.usenix.org/conference/osdi22/presentation/yu" target="_blank" rel="noopener">Yu 2022</a>
+@@ 56
+The other problem is where the caches live. Early servers reserved a contiguous block of memory for each request's maximum possible length, so memory sat unused and could not be shared; the vLLM team measured 60 to 80% of KV memory wasted this way. <a class="src" href="https://vllm.ai/blog/2023-06-20-vllm" target="_blank" rel="noopener">vLLM 2023</a> <strong>PagedAttention</strong> borrows the operating-system idea of virtual memory: the cache is kept in small fixed-size blocks scattered wherever there is room, with a lookup table mapping each sequence's logical positions to physical blocks. Blocks are allocated as tokens arrive, freed the moment a request ends, and shared between requests that start with the same prompt. The result was 2 to 4 times the throughput of the best previous systems at the same latency, <a class="src" href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener">Kwon 2023</a> and vLLM became the default open-source serving engine. Its documentation lists what a serving engine in 2026 is expected to do: paged caches, continuous batching, prefix caching, speculative decoding and a long menu of quantisation formats. <a class="src" href="https://docs.vllm.ai/en/latest/" target="_blank" rel="noopener">vLLM 2026</a>
+@@ 57
+7. Speculative decoding
+@@ 58
+Here is a trick that follows directly from decode being bandwidth-bound. Verifying k candidate tokens in one forward pass costs about the same as generating one, because the weights are read once either way. So let a small, fast <strong>draft model</strong> guess the next few tokens, then have the big model score all of them in a single pass. Tokens the big model agrees with are accepted; at the first disagreement the big model's own choice is used and drafting restarts from there. With a rejection-sampling rule for the acceptances, the output distribution is exactly the big model's, not an approximation. The draft is right often enough on easy tokens (the second half of a word, the closing bracket) that two papers in late 2022 and early 2023 reported 2 to 3× faster generation with identical outputs, <a class="src" href="https://arxiv.org/abs/2211.17192" target="_blank" rel="noopener">Leviathan 2022</a> including 2 to 2.5× on the 70B Chinchilla model. <a class="src" href="https://arxiv.org/abs/2302.01318" target="_blank" rel="noopener">Chen 2023</a> Modern variants replace the separate draft model with small extra heads on the main model or with n-gram lookups in the prompt; vLLM ships several. <a class="src" href="https://docs.vllm.ai/en/latest/" target="_blank" rel="noopener">vLLM 2026</a> The catch: the speedup shrinks when the batch is already large, because then the GPU is no longer idle between tokens.
+@@ 59
+8. Long context: what it costs
+@@ 60
+A model's <strong>context window</strong> is the maximum number of tokens it can hold at once, prompt plus answer. Llama 3.1 supports 128k; <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Grattafiori 2024</a> Google's Gemini 1.5 report tested retrieval at up to 10 million tokens. <a class="src" href="https://arxiv.org/abs/2403.05530" target="_blank" rel="noopener">Gemini Team 2024</a> Long context is not free, and it costs in three distinct places. Prefill: attention compares every token with every other, so prefill work grows with the square of the prompt length; doubling the prompt quadruples that part of the time-to-first-token, and making this tolerable is what the <a href="#p-flash">FlashAttention paper review</a> is about. Memory: the KV cache grows linearly, 128 KiB per token for an 8B model, which is Section 5's table. Decode: each new token attends to the whole cache, so a long context makes every subsequent token slower too.
+@@ 61
+Providers pass these costs on. As of October 2026, Google charges $2 per million input tokens for Gemini 3.1 Pro on prompts up to 200k tokens and $4 above that, <a class="src" href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener">Google 2026</a> and Anthropic's Haiku 5.5 moves from $0.10 to $0.50 per million input tokens once a prompt passes 100k. <a class="src" href="https://claude.com/pricing" target="_blank" rel="noopener">Anthropic 2026</a> There is also a quality cost: models have been shown to use information at the start and end of a long context better than information buried in the middle, <a class="src" href="https://arxiv.org/abs/2307.03172" target="_blank" rel="noopener">Liu 2023</a> which is one reason retrieval (<a href="#d12">Day 12</a>) did not disappear when windows got long.
+@@ 62
+9. Running a model on your own machine
+@@ 63
+None of this needs a data centre. <strong>llama.cpp</strong> is a C/C++ inference engine with no dependencies that runs on laptops, phones and servers, <a class="src" href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener">ggml-org 2026</a> and it reads models in the <strong>GGUF</strong> format, a single binary file designed for fast loading that usually contains quantised weights. <a class="src" href="https://github.com/ggml-org/ggml/blob/master/docs/gguf.md" target="_blank" rel="noopener">ggml-org 2026</a> <strong>Ollama</strong> wraps it in a one-command installer and model library, <a class="src" href="https://ollama.com/" target="_blank" rel="noopener">Ollama 2026</a> and <strong>LM Studio</strong> adds a desktop chat window and a local API server. <a class="src" href="https://lmstudio.ai/" target="_blank" rel="noopener">LM Studio 2026</a>
+@@ 64
+What fits? The rule of thumb is: file size of the model plus the KV cache plus a gigabyte or two of overhead must fit in your GPU memory, or in unified memory on a Mac or a phone. Ollama's library lists Llama 3.1 8B at 4.9 GB, 70B at 43 GB and 405B at 243 GB; the 8B file is a third of the 16 GB the bf16 weights would take, which tells you the weights are stored at roughly four bits each. <a class="src" href="https://ollama.com/library/llama3.1" target="_blank" rel="noopener">Ollama 2026</a> So an 8B model runs comfortably on a 16 GB laptop, a 70B model needs a machine with 64 GB of unified memory or several GPUs, and 405B needs a rack. Speed follows Section 4's rule: a 4.9 GB model on a laptop with about 100 GB/s of memory bandwidth (a typical figure for a thin laptop, as an estimate) tops out near 20 tokens per second for a single chat, which is faster than most people read. For phones, Meta released 1B and 3B versions of Llama 3.2 tuned for Qualcomm, MediaTek and Arm processors, with a 128k context, <a class="src" href="https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/" target="_blank" rel="noopener">Meta 2024</a> and 4-bit quantisation (<a href="#d10">Day 10</a>) is what makes a 3B model's weights fit in about 2 GB.
+@@ 65
+Imagine a huge book of rules for guessing the next word, so huge that reading it once takes a few milliseconds even for a computer. To write one word, the computer reads the whole book, guesses, writes the word, and then reads the whole book again for the next word. That is why answers appear one word at a time. The computer also keeps a notepad of everything in the conversation so far so it does not have to re-read the conversation each time; the notepad gets bigger with every word, and for very long conversations the notepad can get bigger than the book. To go faster you can make the book smaller, answer many people with each reading, or let a little helper guess a few words ahead and only check them.
+@@ 66
+10. What it costs through an API
+@@ 67
+When you use a model through an API you pay per token, with separate prices for input (your prompt, charged at prefill) and output (the answer, charged at decode). Output costs more, typically five times more, because decode is the expensive, bandwidth-bound phase and output tokens cannot be batched as efficiently as prompts. Prices move often; these are the standard list prices on each provider's own pricing page as of October 2026, in US dollars per million tokens, excluding batch, cached-input and long-prompt tiers.
+@@ 68
+Provider
+@@ 69
+Input $/M
+@@ 70
+Output $/M
+@@ 71
+Note
+@@ 72
+OpenAI
+@@ 73
+gpt-6-astra
+@@ 74
+Flagship. <a class="src" href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 75
+gpt-6.1-sol
+@@ 76
+Mid tier.
+@@ 77
+gpt-6-luna
+@@ 78
+Small tier.
+@@ 79
+Anthropic
+@@ 80
+Claude Fable 5.1
+@@ 81
+Flagship. <a class="src" href="https://claude.com/pricing" target="_blank" rel="noopener">Anthropic 2026</a>
+@@ 82
+Claude Opus 5.5
+@@ 83
+Claude Sonnet 5.5
+@@ 84
+Claude Haiku 5.5
+@@ 85
+Prompts up to 100k tokens.
+@@ 86
+Google
+@@ 87
+Gemini 4 Argon
+@@ 88
+Introductory price to 30 Nov 2026, then 4.00 / 20.00. <a class="src" href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener">Google 2026</a>
+@@ 89
+Gemini 3.8 Flash
+@@ 90
+Introductory price to 31 Dec 2026.
+@@ 91
+Gemini 3.5 Flash-Lite
+@@ 92
+DeepSeek
+@@ 93
+deepseek-v4-pro
+@@ 94
+Peak hours; half price off-peak. <a class="src" href="https://api-docs.deepseek.com/quick_start/pricing" target="_blank" rel="noopener">DeepSeek 2026</a>
+@@ 95
+deepseek-flash
+@@ 96
+Peak hours; cache-hit input far cheaper.
+@@ 97
+Worked example: a 1,000-token prompt with a 500-token answer on Claude Sonnet 5.5 costs 1,000 ÷ 10⁶ × $2 + 500 ÷ 10⁶ × $10 = $0.002 + $0.005 = $0.007. The same request on the flagship tier is five times that. Two consequences are worth remembering. First, a chat is re-sent in full on every turn, so a long conversation's cost grows with the square of its length unless the provider caches the shared prefix, which is exactly the prefix sharing PagedAttention made cheap, and most providers now sell cached input at a steep discount. Second, agents that loop (<a href="#d12">Day 12</a>) spend most of their money on input tokens, re-reading their own history, not on the answers.
+@@ 98
+Why is the ratio of output to input price about 5:1 across providers? Prefill of a 1,000-token prompt is one compute-bound pass that keeps the chip busy; decoding 1,000 tokens is 1,000 bandwidth-bound passes, each reading the full weights and a growing cache, and the chip is idle most of the time unless the batch is large. The price ratio is a rough measure of how much harder it is to keep GPUs busy during decode. It also tells you where the engineering effort goes: speculative decoding, quantised caches, and grouped-query attention are all attempts to make the output column cheaper.
+@@ 99
+<strong>"Temperature 0 makes the model deterministic."</strong> It makes the sampler greedy, which is deterministic in principle, but batched floating-point arithmetic on GPUs can still vary from run to run, so two identical requests can differ in a late token.
+@@ 100
+<strong>"Decoding is slow because the model has to think."</strong> It is slow because each token requires streaming all the weights through the chip; the arithmetic per token takes microseconds. More parameters means more bytes, which is the real reason big models are slow.
+@@ 101
+<strong>"A bigger context window is free as long as it fits."</strong> Prefill work grows with the square of the prompt and the KV cache grows linearly; providers charge more above a threshold for exactly this reason.
+@@ 102
+<strong>"Speculative decoding changes the answers."</strong> With the standard acceptance rule the output distribution is identical to the big model's; only the speed changes.
+@@ 103
+<strong>"Beam search gives the best text because it finds the most probable sequence."</strong> The most probable sequence is usually repetitive and bland, and in translation it is often the empty string. Chat models sample instead.
+@@ 104
+Q1. What happens to the next-token distribution as temperature approaches zero?
+@@ 105
+Every token becomes equally likely
+@@ 106
+The model stops generating
+@@ 107
+Only tokens in the top-k survive
+@@ 108
+Almost all probability moves to the single most likely token, so sampling becomes greedy
+@@ 109
+Answer 4. Dividing logits by a tiny T stretches the gaps between them enormously, so the softmax puts nearly all its mass on the top token. Equal probability is what happens as T grows large; top-k is a separate knob.
+@@ 110
+Q2. With top-p = 0.9, which tokens can be sampled?
+@@ 111
+The 90 most likely tokens
+@@ 112
+The smallest set of most-likely tokens whose probabilities sum to at least 0.9
+@@ 113
+Every token with probability above 0.9
+@@ 114
+Any token, but with its probability multiplied by 0.9
+@@ 115
+Answer 2. Nucleus sampling cuts the tail by cumulative probability, so the set is tiny when the model is confident and large when it is not. "The 90 most likely" describes top-k; a 0.9 per-token threshold would almost always leave nothing.
+@@ 116
+Q3. Why is the decode phase memory-bandwidth-bound rather than compute-bound?
+@@ 117
+Each step reads all the weights (and the KV cache) to do only one token's worth of arithmetic
+@@ 118
+The softmax over the vocabulary is slow
+@@ 119
+Sampling requires a random-number generator on the CPU
+@@ 120
+Decode runs in fp32 while prefill runs in bf16
+@@ 121
+Answer 1. For Llama 3 8B, streaming 16 GB of weights takes about 4.8 ms on an H100 while the arithmetic takes about 16 microseconds. The softmax and the sampler are negligible, and both phases run in the same precision.
+@@ 122
+Q4. A model has 48 layers, 8 key-value heads and a head dimension of 128, stored in bf16. How big is its KV cache per token?
+@@ 123
+48 KiB
+@@ 124
+96 KiB
+@@ 125
+192 KiB
+@@ 126
+384 KiB
+@@ 127
+Answer 3. 2 × 48 × 8 × 128 × 2 bytes = 196,608 bytes = 192 KiB. Forgetting the factor of 2 for keys and values gives 96 KiB; forgetting the 2 bytes per bf16 number gives 96 KiB as well.
+@@ 128
+Q5. What does speculative decoding change about a model's output?
+@@ 129
+It makes the output slightly less accurate in exchange for speed
+@@ 130
+Nothing: with the standard acceptance rule the output distribution is identical, only the speed changes
+@@ 131
+It replaces the big model's answers with the draft model's on easy tokens
+@@ 132
+It makes the output deterministic
+@@ 133
+Answer 2. The big model verifies every drafted token and the acceptance rule is designed so the final distribution equals the big model's own. Draft tokens are only kept when the big model would have produced them.
+@@ 134
+Q6. What problem does PagedAttention solve?
+@@ 135
+Attention being quadratic in prompt length
+@@ 136
+The model repeating itself under greedy decoding
+@@ 137
+The need for a separate draft model
+@@ 138
+KV-cache memory wasted by reserving contiguous blocks for each request's maximum length
+@@ 139
+Answer 4. It stores the cache in small pages allocated on demand and shared across requests, recovering the 60 to 80% of KV memory earlier servers wasted. Quadratic attention is FlashAttention's problem; repetition is a sampling problem.
+@@ 140
+The model outputs logits; softmax makes probabilities; a sampler picks. Temperature reshapes the distribution; top-k, top-p and min-p cut its tail; a stop token ends the loop.
+@@ 141
+Prefill is compute-bound and sets time-to-first-token; decode is memory-bandwidth-bound and sets tokens per second. Streaming 16 GB of weights per token is the bottleneck, not the arithmetic.
+@@ 142
+KV cache per token = 2 × layers × kv_heads × head_dim × 2 bytes: 128 KiB for Llama 3 8B, so 16 GiB at 128k context; grouped-query attention is why it is not four times larger.
+@@ 143
+Serving tricks all move fewer bytes per token: batching, continuous batching, PagedAttention, speculative decoding, quantisation.
+@@ 144
+Output tokens cost about five times input tokens; as of October 2026 flagship models list at about $10 in and $50 out per million, small ones at $0.10 and $0.50.
+@@ 145
+<a href="https://arxiv.org/abs/1904.09751" target="_blank" rel="noopener">The Curious Case of Neural Text Degeneration</a> — Holtzman et al., University of Washington / AI2, ICLR 2020. Nucleus sampling, and the clearest demonstration that maximising probability gives bad text.
+@@ 146
+<a href="https://arxiv.org/abs/2407.01082" target="_blank" rel="noopener">Turning Up the Heat: Min-p Sampling for Creative and Coherent LLM Outputs</a> — Nguyen et al., ICLR 2025. A short paper that explains why top-p fails at high temperature.
+@@ 147
+<a href="https://arxiv.org/abs/1909.05858" target="_blank" rel="noopener">CTRL: A Conditional Transformer Language Model for Controllable Generation</a> — Keskar et al., Salesforce, 2019. Section 4.1 is the origin of the repetition penalty.
+@@ 148
+<a href="https://arxiv.org/abs/1908.10090" target="_blank" rel="noopener">On NMT Search Errors and Model Errors: Cat Got Your Tongue?</a> — Stahlberg and Byrne, Cambridge, EMNLP 2019. The empty-string result that undermines "find the most probable output".
+@@ 149
+<a href="https://huggingface.co/docs/transformers/generation_strategies" target="_blank" rel="noopener">Generation strategies</a> — Hugging Face Transformers documentation, 2026. Greedy, sampling and beam search with runnable code.
+@@ 150
+<a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/" target="_blank" rel="noopener">Mastering LLM Techniques: Inference Optimization</a> — NVIDIA Technical Blog, 2023. Prefill versus decode, KV-cache sizing, batching and parallelism, in one long post.
+@@ 151
+<a href="https://arxiv.org/abs/2211.05102" target="_blank" rel="noopener">Efficiently Scaling Transformer Inference</a> — Pope et al., Google, 2022. The analytical model of why decode is bandwidth-bound and how to split inference across chips.
+@@ 152
+<a href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener">GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</a> — Ainslie et al., Google, 2023. Why Llama 3 has 8 KV heads and what it saves.
+@@ 153
+<a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener">Efficient Memory Management for Large Language Model Serving with PagedAttention</a> — Kwon et al., UC Berkeley, SOSP 2023. The vLLM paper; Section 3 on memory waste is the motivation.
+@@ 154
+<a href="https://www.usenix.org/conference/osdi22/presentation/yu" target="_blank" rel="noopener">Orca: A Distributed Serving System for Transformer-Based Generative Models</a> — Yu et al., Seoul National University / FriendliAI, OSDI 2022. Continuous batching under its original name.
+@@ 155
+<a href="https://arxiv.org/abs/2211.17192" target="_blank" rel="noopener">Fast Inference from Transformers via Speculative Decoding</a> — Leviathan, Kalman and Matias, Google, ICML 2023. The acceptance rule that keeps the output distribution exact.
+@@ 156
+<a href="https://arxiv.org/abs/2302.01318" target="_blank" rel="noopener">Accelerating Large Language Model Decoding with Speculative Sampling</a> — Chen et al., DeepMind, 2023. The same idea, independently, with results on Chinchilla 70B.
+@@ 157
+<a href="https://arxiv.org/abs/2307.03172" target="_blank" rel="noopener">Lost in the Middle: How Language Models Use Long Contexts</a> — Liu et al., Stanford, 2023. Why a long window is not the same as using it.
+@@ 158
+<a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener">llama.cpp</a> — ggml-org, 2026. The engine behind most local inference; the README is the quickest way to run a model on your own machine.
+@@ 159
+<a href="https://docs.vllm.ai/en/latest/" target="_blank" rel="noopener">vLLM documentation</a> — vLLM project, 2026. The feature list doubles as a checklist of modern serving techniques.
+@@ 160
+Next: Day 8 — Post-training: instruction tuning and RLHF

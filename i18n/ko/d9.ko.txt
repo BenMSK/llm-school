@@ -1,0 +1,384 @@
+@@ 1
+<span class="eyebrow">2주차 · Day 9</span>
+@@ 2
+Reasoning 모델과 test-time compute
+@@ 3
+오늘을 마치면 "think step by step"(단계별로 생각하기)이 왜 통하는지, DPO와 verifiable reward가 post-training을 어떻게 바꿨는지, o1과 DeepSeek-R1이 무엇을 증명했는지, thinking token에 돈을 쓸 만한 때가 언제인지 설명할 수 있습니다.
+@@ 4
+약 100분 · Day 8 필요
+@@ 5
+Transformer는 모든 token에 똑같은 양의 compute를 씁니다. 그래서 어려운 문제에 더 공을 들이는 유일한 방법은 답하기 전에 token을 더 많이 만들어 내는 것입니다. Chain-of-thought prompting은 그렇게 해 달라고 요청해서 이 동작을 얻습니다. Reasoning 모델은 최종 답을 검사하는 reward로 강화학습을 해서 이 동작을 얻습니다. 더 많이 생각하면 정확도가 더 오르지만 이득은 점점 줄어들고, 2025년부터는 얼마나 살지를 직접 고릅니다.
+@@ 6
+1. 단계를 적으면 왜 다음 token 예측 모델에 도움이 되는가
+@@ 7
+<a href="#d5">Day 5</a>를 떠올려 봅시다. token 하나를 생성한다는 것은 모든 layer를 거치는 forward pass 한 번을 뜻합니다. 이 계산량은 정해져 있어서, "the"를 낼 때나 어려운 질문의 답을 낼 때나 똑같습니다. 모델에게 17 × 24를 묻고 바로 다음 token으로 답을 내라고 하면, 모델은 곱셈 전체를 그 한 번의 pass에 욱여넣어야 합니다. 반면 "17 × 20 = 340, 17 × 4 = 68, 340 + 68 = 408"이라고 쓰게 하면 각 단계는 작고 익숙한 패턴이 되고, 중간 결과는 모두 context에 남아 attention이 다시 읽을 수 있습니다. context window는 연습장이 되고, token의 나열은 계산 단계의 나열이 됩니다. 모델이 뭔가 새로운 방식으로 추론하는 것이 아닙니다. 불가능한 예측 하나를 쉬운 예측 여러 개로 바꾸고 있을 뿐입니다.
+@@ 8
+Wei et al.(Google, 2022년 1월)이 이것을 하나의 기법으로 만들었습니다. 바로 <strong>chain-of-thought (CoT) prompting</strong>(생각의 사슬)으로, prompt에 넣는 few-shot 예시마다 답 앞에 풀이 과정을 적어 두는 방식입니다. 이런 예시 8개만으로 540B 모델이 GSM8K에서 새로운 state of the art를 세웠습니다. GSM8K는 초등 수준의 수학 문장제 8,500개로 이루어진 벤치마크입니다 <a class="src" href="https://arxiv.org/abs/2110.14168" target="_blank" rel="noopener">Cobbe 2021</a>. 이 결과는 verifier까지 붙여 fine-tuning한 GPT-3를 앞섰습니다 <a class="src" href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noopener">Wei 2022</a>. 작은 모델은 유창하지만 단계가 틀린 chain을 만들었고, 이득은 규모가 커져야만 나타났습니다. <a href="#p-cot">chain-of-thought 논문 리뷰</a>를 참고하세요.
+@@ 9
+이어서 Kojima et al.은 예시조차 필요 없다는 것을 보였습니다. 질문 끝에 "Let's think step by step"(차근차근 단계별로 생각해 봅시다)을 덧붙이기만 해도 text-davinci-002의 정확도가 MultiArith에서 17.7%에서 78.7%로, GSM8K에서 10.4%에서 40.7%로 올랐습니다 <a class="src" href="https://arxiv.org/abs/2205.11916" target="_blank" rel="noopener">Kojima 2022</a>. 모델은 풀이 과정을 보여 주는 법을 이미 알고 있었습니다. 이 문구는 모델을 자기 분포 안에서 그렇게 하는 영역으로 옮겨 놓았을 뿐입니다.
+@@ 10
+Wang et al.은 <strong>self-consistency</strong>(자기 일관성)를 더했습니다. <a href="#d7">Day 7</a>의 temperature sampling으로 chain을 여러 개 sampling하고, 각 chain의 최종 답을 모아 다수결로 답을 정합니다. GSM8K에서 이 방법은 chain 하나만 쓸 때보다 17.9%p 높았습니다 <a class="src" href="https://arxiv.org/abs/2203.11171" target="_blank" rel="noopener">Wang 2022</a>. 이것이 <strong>test-time compute</strong>(답을 낼 때 쓰는 계산량)의 첫 번째 깔끔한 사례입니다. 답 하나 대신 40개의 값을 치르면 가중치를 전혀 바꾸지 않고도 정확도가 오릅니다.
+@@ 11
+기법
+@@ 12
+추가하는 것
+@@ 13
+비용
+@@ 14
+통하는 이유
+@@ 15
+=
+@@ 16
+풀이 과정이 담긴 예시
+@@ 17
+더 긴 prompt, 더 긴 답
+@@ 18
+형식을 보여 줌. 단계가 모델이 조건으로 삼을 수 있는 token이 됨
+@@ 19
+=
+@@ 20
+=
+@@ 21
+더 긴 답
+@@ 22
+위와 같음, 예시 없이
+@@ 23
+=
+@@ 24
+sample N개, 다수결
+@@ 25
+N× token
+@@ 26
+틀린 chain은 서로 어긋나고, 맞는 chain은 서로 일치함
+@@ 27
+2. 단계를 prompt로 요청하던 데서 학습시키는 쪽으로
+@@ 28
+chain이 도움이 된다면 chain으로 학습하면 됩니다. STaR(2022)는 모델에게 rationale(풀이 근거)을 생성하게 하고, 정답에 도달한 것만 남겨 그것으로 fine-tuning한 뒤 이 과정을 반복했습니다. 몇 개의 seed 예시에서 출발해 자신의 reasoning을 스스로 bootstrapping한 것입니다 <a class="src" href="https://arxiv.org/abs/2203.14465" target="_blank" rel="noopener">Zelikman 2022</a>. OpenAI의 "Let's Verify Step by Step"(2023)은 최종 답만이 아니라 풀이의 각 단계를 채점하는 <strong>process reward model</strong>을 학습시켰고, 어려운 수학에서는 결과만 보는 채점기보다 훨씬 좋은 선별기라는 것을 확인했습니다 <a class="src" href="https://arxiv.org/abs/2305.20050" target="_blank" rel="noopener">Lightman 2023</a>. 공통 패턴은 이렇습니다. 시도를 많이 생성하고, 검사하고, 통과한 것으로 학습합니다. 아래 내용은 모두 이 loop의 변형입니다.
+@@ 29
+3. DPO: reward model 없이 하는 preference 학습
+@@ 30
+<a href="#d8">Day 8</a>의 "더 깊이 (선택)"은 뜻밖의 사실로 끝났습니다. KL penalty를 넣은 RLHF objective에는 closed-form 최적해가 있어서, 어떤 reward model이든 policy 자체로 다시 쓸 수 있다는 것입니다. Rafailov et al.(2023)은 이를 <strong>Direct Preference Optimization (DPO)</strong>로 만들었습니다. preference pair에 대한 평범한 classification loss입니다 <a class="src" href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Rafailov 2023</a>:
+@@ 31
+=
+@@ 32
+말로 풀면 이렇습니다. 각 (prompt, 선택된 답 y_w, 탈락한 답 y_l)에 대해, frozen 상태의 reference model을 기준으로 선택된 답의 확률은 올리고 탈락한 답의 확률은 내립니다. β는 얼마나 멀리 움직여도 되는지를 정합니다. reward model도, 학습 중 sampling도, value model도, PPO도 없습니다. 네트워크가 4개가 아니라 2개입니다.
+@@ 33
+오픈 모델들은 거의 곧바로 DPO를 받아들였습니다. Zephyr-7B(2023년 10월)는 AI가 순위를 매긴 데이터에 DPO를 적용해 훨씬 큰 chat 모델들을 앞섰습니다 <a class="src" href="https://arxiv.org/abs/2310.16944" target="_blank" rel="noopener">Tunstall 2023</a>. Meta의 Llama 3 post-training은 SFT, rejection sampling, DPO를 썼습니다. 논문에 따르면 팀은 PPO도 시도했지만, 큰 규모에서는 DPO가 compute를 덜 쓰고 성능도 더 좋았습니다 <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Llama Team 2024</a>. Tülu 3(2024)는 마지막 RL 단계에 앞서 preference 학습에 DPO를 썼습니다 <a class="src" href="https://arxiv.org/abs/2411.15124" target="_blank" rel="noopener">Lambert 2024</a>. <a href="#p-dpo">DPO 논문 리뷰</a>를 참고하세요.
+@@ 34
+DPO의 한계를 보면 그다음에 무엇이 나왔는지 이해됩니다. pair는 보통 한 번만, 그것도 흔히 다른 모델이 생성하므로 학습이 <strong>off-policy</strong>입니다. policy가 움직일수록 신호가 낡아 갑니다. DPO는 과하게 최적화되기도 합니다. 선택된 답의 확률을 올리는 것보다 탈락한 답의 확률을 더 빠르게 끌어내리는 식일 때가 많습니다. 또 DPO에는 preference pair가 필요합니다. unit test 통과 여부처럼 그때그때 계산하는 reward는 쓸 수 없습니다. 그러려면 다시 RL이 필요합니다.
+@@ 35
+4. 속일 수 없는 reward: verifiable reward와 GRPO
+@@ 36
+Day 8의 reward hacking은 학습된 reward model이 proxy(대리 지표)라는 데서 나왔습니다. 하지만 proxy가 필요 없는 과제도 많습니다. 수학 문제에는 기준 답과 비교할 수 있는 답이 있습니다. 코드는 unit test를 통과하거나 통과하지 못하거나 둘 중 하나입니다. Tülu 3는 이 설정에 <strong>reinforcement learning with verifiable rewards (RLVR)</strong>(검증 가능한 reward를 쓰는 강화학습)라는 이름을 붙였습니다. 채점기가 최종 답을 받아들이면 reward 1, 아니면 0입니다 <a class="src" href="https://arxiv.org/abs/2411.15124" target="_blank" rel="noopener">Lambert 2024</a>. 이 reward는 비위를 맞춘다고 얻을 수 없습니다. 꼼수가 여전히 통할 수는 있지만 채점기를 통해서만 가능합니다(형식 trick, 보이는 test만 특별 취급하기). 모델의 취향을 노리는 것보다 공격 표면이 좁습니다.
+@@ 37
+이 방식과 가장 자주 함께 언급되는 알고리즘이 <strong>GRPO (Group Relative Policy Optimization)</strong>입니다. DeepSeek이 2024년 2월에 수학용으로 소개했습니다 <a class="src" href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">Shao 2024</a>. 수식 없이 읽어 봅시다.
+@@ 38
+prompt 하나에 대해 답을 <em>group</em>으로, 예컨대 16개 sampling합니다.
+@@ 39
+verifier로 각 답에 점수를 매깁니다. 1 또는 0입니다.
+@@ 40
+group의 평균과 퍼진 정도(spread)를 계산합니다. 각 답의 <strong>advantage</strong>는 그 답의 점수가 group 평균보다 얼마나 위 또는 아래에 있는지를 퍼진 정도로 나눈 값입니다.
+@@ 41
+평균보다 나은 답에 들어 있는 모든 token의 확률은 올리고, 평균보다 못한 답의 token 확률은 내립니다. 이때 <a href="#d8">Day 8</a>에서 본 PPO 방식의 clipping과 reference model에 대한 KL penalty를 함께 씁니다.
+@@ 42
+핵심은 3단계에 있습니다. PPO는 "이 prompt는 원래 얼마나 잘 풀렸어야 하는가"를 추정하는 별도의 value model이 필요합니다. policy만 한 크기의 네트워크가 통째로 하나 더 든다는 뜻입니다. GRPO는 group 자체의 평균을 그 추정값으로 씁니다. 답 16개 중 4개가 맞았다면 그 4개는 밀어 올리고 나머지 12개는 끌어내립니다. critic이 없고, 메모리는 절반이며, 신호는 추측이 아니라 정확한 값입니다.
+@@ 43 attr
+GRPO: prompt 하나, 채점기가 점수를 매긴 sample 답 group, group 평균을 기준으로 한 advantage, 그리고 KL 줄을 맨 policy update
+@@ 44
+=
+@@ 45
+수학 문제
+@@ 46
+답 4개 group을 sampling
+@@ 47
+답 1 · 408
+@@ 48
+답 2 · 418
+@@ 49
+답 3 · 380
+@@ 50
+답 4 · 408
+@@ 51
+채점기
+@@ 52
+=
+@@ 53
+평균 0.5, 퍼짐 0.5
+@@ 54
+=
+@@ 55
++1 token 올림
+@@ 56
+−1 token 내림
+@@ 57
+− β·KL (ref)
+@@ 58
+value model 없음: group 평균이 baseline. 전부 맞거나 전부 틀린 group에서는 배울 게 없음.
+@@ 59
+답 4개짜리 group으로 prompt 하나에 GRPO를 적용한 모습. 채점기는 정확한 reward를 주고, advantage는 group 자체의 평균을 기준으로 재므로 별도의 value network가 필요 없습니다.
+@@ 60
+연습장을 쓸 수 있는 수학 시험. token 하나로 답하는 모델은 최종 숫자만 적어야 하는 학생입니다. Chain-of-thought는 연습장을 나눠 줍니다. verifiable reward를 쓰는 RL은, 수많은 연습 풀이의 최종 답만 채점하고는 학생에게 "맞힌 문제에서 했던 걸 더 해라"라고 말하는 선생님입니다. 학생은 줄을 그어 지우고 처음부터 다시 푸는 것까지 포함해 어떤 풀이 습관이든 자유롭게 만들어 낼 수 있고, 정답으로 이어지는 습관이 강화됩니다. 수업 계획서에 "검산하라"고 적은 사람은 아무도 없습니다. 득이 되니까 배운 것입니다.
+@@ 61
+5. OpenAI o1: 숨겨진 reasoning trace
+@@ 62
+2024년 9월 12일 OpenAI는 o1-preview를 공개했습니다. 널리 쓸 수 있게 된 첫 <strong>reasoning 모델</strong>(추론 모델)로, 답하기 전에 매번 긴 내부 chain of thought를 만들도록 대규모 강화학습으로 학습한 모델입니다. 수치는 놀라웠습니다. 미국에서 수학을 가장 잘하는 고등학생들이 치르는 경시 시험인 2024 AIME에서 GPT-4o는 문제의 약 12%를 풀었습니다. o1은 문제당 한 번의 시도로 74%를, sample 1,000개를 학습된 scorer로 re-ranking했을 때는 93%를 풀었습니다. Codeforces 프로그래밍 대회에서는 89th percentile에 올랐고, GPQA 과학 벤치마크에서는 박사급 사람의 정확도를 넘어섰습니다 <a class="src" href="https://openai.com/index/learning-to-reason-with-llms/" target="_blank" rel="noopener">OpenAI 2024</a>.
+@@ 63
+이 공개에서는 점수보다 두 가지가 더 중요했습니다. 첫째, OpenAI는 scaling 곡선 두 개를 보여 주었습니다. 정확도는 RL 학습 compute가 늘수록 매끄럽게 올랐고, 그와 별개로 inference 때 더 많이 생각할수록 올랐습니다 <a class="src" href="https://openai.com/index/learning-to-reason-with-llms/" target="_blank" rel="noopener">OpenAI 2024</a>. test-time compute가 모델 크기와 같은 반열의 레버가 된 것입니다. 둘째, chain of thought가 숨겨져 있었습니다. OpenAI는 사용자에게 원본 trace를 보여 주지 않고 요약만 주기로 했습니다. 모니터링을 위해 chain을 걸러지지 않은 상태로 둘 수 있게 하려는 이유도 있었고, 경쟁상의 이유도 있었습니다 <a class="src" href="https://openai.com/index/learning-to-reason-with-llms/" target="_blank" rel="noopener">OpenAI 2024</a>. API에서 reasoning token은 보이지 않지만 여전히 context window를 차지하고 output token으로 과금됩니다 <a class="src" href="https://developers.openai.com/api/docs/guides/reasoning" target="_blank" rel="noopener">OpenAI docs</a>. 후속 모델인 o3와 o4-mini(2025년 4월)는 chain 안에서 검색이나 Python 같은 tool을 호출하는 기능을 더했습니다 <a class="src" href="https://openai.com/index/introducing-o3-and-o4-mini/" target="_blank" rel="noopener">OpenAI 2025a</a>.
+@@ 64
+o1이 세상에 내놓지 않은 것은 레시피였습니다. 어떤 RL 알고리즘을 썼는지, reward는 무엇인지, SFT는 얼마나 했는지입니다. 넉 달 뒤, 다른 누군가가 그것을 공개했습니다.
+@@ 65
+6. DeepSeek-R1: 공개된 레시피
+@@ 66
+2025년 1월 DeepSeek은 논문, 공개 가중치, MIT license와 함께 R1을 내놓았습니다 <a class="src" href="https://github.com/deepseek-ai/DeepSeek-R1" target="_blank" rel="noopener">DeepSeek 2025a</a>. 논문에서 가장 중요한 실험은 <strong>DeepSeek-R1-Zero</strong>입니다. DeepSeek-V3 base model을 가져와 SFT를 완전히 건너뛰고, rule 기반 reward 두 개만으로 GRPO를 돌립니다. 하나는 최종 답이 맞았을 때, 다른 하나는 reasoning을 정해진 tag로 감쌌을 때 주는 reward입니다. 그 밖에는 아무것도 없습니다. 학습이 진행되면서 모델의 AIME 2024 pass@1은 15.6%에서 77.9%로, 다수결을 쓰면 86.7%까지 올랐습니다. 더 많이 생각하면 득이 된다는 것을 배우면서 응답도 저절로 꾸준히 길어졌습니다 <a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek 2025b</a>.
+@@ 67
+이때 나타난 행동들은 누구도 모델에게 시범을 보인 적이 없는 것이었습니다. 논문은 학습 도중에 찾아온 "aha moment"를 묘사합니다. 모델이 멈춰 서서 자신의 단계를 다시 살피고 다른 접근을 시도하기 시작하면서 "wait"라는 단어의 사용이 갑자기 뛰어오른 시점입니다. 기록된 chain 하나에는 말 그대로 "Wait, wait. Wait. That's an aha moment I can flag here."(잠깐, 잠깐. 잠깐. 여기가 짚어 둘 만한 aha moment네요.)라고 적혀 있고, 그 뒤 모델은 문제를 처음부터 다시 풉니다 <a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek 2025b</a>. 교훈은 비유 상자에서 본 것과 같습니다. optimizer에게 정확한 reward와 token을 만들어 낼 여유를 주면, 스스로 검산하는 습관은 효과가 있기 때문에 발견됩니다.
+@@ 68
+R1-Zero의 chain은 읽기 어렵기도 했고, 문장 중간에 영어와 중국어가 섞이는 일도 잦았습니다 <a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek 2025b</a>. 완성판인 <strong>DeepSeek-R1</strong>은 4단계 파이프라인으로 이를 고쳤습니다. 먼저 깔끔하고 긴 reasoning 예시 수천 개로 작은 "cold start" SFT를 합니다. 다음으로 한 언어를 유지하면 주는 reward를 추가해 reasoning용 RL을 합니다. 이어서 그 모델에서 rejection sampling을 해 글쓰기와 일반 대화까지 아우르는 큰 SFT 데이터셋을 만듭니다. 마지막으로 <a href="#d8">Day 8</a>의 취지대로 도움이 되고 해롭지 않게 만드는 RL을 한 차례 더 합니다. 그 결과 대표적인 수학·코딩 벤치마크에서 o1과 맞먹었습니다.
+@@ 69
+그다음은 <strong>distillation</strong>(증류)이었습니다. R1의 출력 약 800,000개로 작은 오픈 모델을 fine-tuning하는 것입니다. DeepSeek은 Qwen2.5(1.5B, 7B, 14B, 32B)와 Llama 3(8B, 70B)를 바탕으로 한 이런 모델 6개를 공개했고, 큰 모델에서 distillation하는 편이 작은 모델에 직접 RL을 돌리는 것보다 낫다고 보고했습니다 <a class="src" href="https://github.com/deepseek-ai/DeepSeek-R1" target="_blank" rel="noopener">DeepSeek 2025a</a>. 노트북에서 경시 수학 문제를 풀어 나가는 7B 모델이 하룻밤 사이에 등장했습니다. 이 논문은 이후 peer review를 거쳐 2025년 9월 Nature에 실렸습니다. 보충 자료에 따르면 R1의 강화학습 단계 비용은 H800 GPU 512개로 약 US$294,000였고, 이는 이미 학습된 V3 base 위에 추가로 든 비용입니다 <a class="src" href="https://www.nature.com/articles/s41586-025-09422-z" target="_blank" rel="noopener">DeepSeek 2025c</a>.
+@@ 70
+R1이 공개 연구에 대해 보여 준 것은 이렇습니다. reasoning 레시피는 비밀 재료가 아니라 이미 알려진 loop(verifiable reward + GRPO + 인내심)였습니다. 강한 base model을 가진 연구소라면 어디든 재현할 수 있었고, 그 결과는 누구나 돌릴 수 있을 만큼 작은 모델로 압축할 수 있었습니다. <a href="#p-r1">DeepSeek-R1 논문 리뷰</a>를 참고하세요.
+@@ 71
+수학 문제의 답을 곧바로 외치는 것만 허락된 아이를 떠올려 보세요. 쉬운 문제는 맞히고 어려운 문제는 틀려요. 이제 아이에게 공책을 주고 "먼저 풀이 과정을 적어 봐"라고 말해요. 그러면 갑자기 어려운 문제도 풀 수 있게 돼요. 공책의 한 줄 한 줄이 작은 한 걸음이고, 자기가 쓴 것을 다시 볼 수 있으니까요. 이것이 chain of thought예요. reasoning 모델은 공책을 가지고 문제 수천 개를 연습한 아이예요. 끝에 가서 "맞았어" 아니면 "틀렸어"라는 말만 들었는데도, 검산을 하고 뭔가 이상해 보이면 처음부터 다시 푸는 편이 "맞았어"를 더 많이 받는다는 걸 스스로 알아냈어요. 검산은 아무도 가르쳐 주지 않았어요. 그렇게 할 때마다 결과가 좋았을 뿐이에요. 한 가지 문제가 있어요. 공책에는 종이가 들고, 가끔은 아이가 2 + 3을 풀려고 세 쪽을 가득 채운다는 거예요.
+@@ 72
+7. Test-time compute: token으로 정확도 사기
+@@ 73
+직접 해 보기: 아래에서 thinking budget을 끌어 움직이며 설명용 과제의 정확도를 지켜보세요. 곡선이 어디서 평평해지는지 눈여겨보세요.
+@@ 74
+thinking token을 두 배로 늘릴 때마다 정확도는 대략 같은 만큼 오릅니다. 그래서 곡선은 log 축에서는 직선이고 선형 축에서는 평평해집니다. 어느 budget을 넘으면 token을 더 써도 얻는 것이 거의 없습니다. 그 전까지는 budget을 가진 작은 모델이 budget 없는 큰 모델을 이길 수 있습니다.
+@@ 75
+Snell et al.(2024)은 이 trade-off를 정밀하게 따졌습니다. 총 compute를 같게 맞췄을 때, budget을 test-time 전략(답을 고쳐 쓰기, 또는 후보를 sampling해 verifier로 고르기)에 쓰는 작은 모델이 14배 큰 모델을 이길 수 있습니다. 단, 그 모델이 풀 가능성이 어느 정도 있는 문제여야 합니다. 가장 어려운 문제에서는 여전히 pretraining compute가 이깁니다 <a class="src" href="https://arxiv.org/abs/2408.03314" target="_blank" rel="noopener">Snell 2024</a>. Anthropic도 Claude 3.7 Sonnet에서 같은 모양을 보고했습니다. 수학 정확도는 직렬 thinking budget에 대략 log 꼴로 올랐고, 병렬 모드에서는 256번의 시도를 sampling해 scoring 모델로 고르자 GPQA가 84.8%까지 올랐습니다 <a class="src" href="https://www.anthropic.com/research/visible-extended-thinking" target="_blank" rel="noopener">Anthropic 2025a</a>.
+@@ 76
+그러니 쓰는 방법은 두 가지입니다. <strong>직렬(serial)</strong>: 더 긴 chain 하나를 쓰는 방식으로, reasoning 모델이 기본으로 하는 일입니다. 병렬화할 수 없어서 budget이 커질수록 latency가 늘어납니다. <strong>병렬(parallel)</strong>: 여러 chain에 투표나 verifier를 붙이는 방식으로, self-consistency가 자란 모습입니다. token은 N배 들지만 실제 걸리는 시간은 N배가 아닙니다. "thinking budget"이 존재하는 이유는 수익이 log 꼴이기 때문입니다. 처음 2,000 token의 thinking은 그다음 20,000 token보다 훨씬 값지므로, 다이얼이 필요합니다.
+@@ 77
+2026년 10월 기준 다이얼은 다음과 같습니다.
+@@ 78
+제공사
+@@ 79
+조절 수단
+@@ 80
+작동 방식
+@@ 81
+=
+@@ 82
+<code>budget_tokens</code>, 이후 <code>effort</code>
+@@ 83
+Claude 3.7 Sonnet(2025년 2월)은 extended thinking을 도입했습니다. token budget은 최소 1,024이고 output 한도 128K까지 쓸 수 있으며, output 요금으로 과금됩니다 <a class="src" href="https://www.anthropic.com/news/claude-3-7-sonnet" target="_blank" rel="noopener">Anthropic 2025b</a>. Claude Opus 4.6(2026년 2월)은 고정 budget을 adaptive thinking으로 바꿨습니다. 생각할지 말지와 얼마나 생각할지를 모델이 정하고, low, medium, high, max의 effort 수준으로 방향을 잡아 줍니다 <a class="src" href="https://www.anthropic.com/news/claude-opus-4-6" target="_blank" rel="noopener">Anthropic 2026a</a>. Claude 4.7 이후 모델에서는 고정 budget을 지정하면 거부됩니다 <a class="src" href="https://platform.claude.com/docs/en/build-with-claude/extended-thinking" target="_blank" rel="noopener">Anthropic docs</a>.
+@@ 84
+=
+@@ 85
+=
+@@ 86
+모델에 따라 none부터 minimal, low, medium, high, xhigh, max까지 수준이 있습니다. reasoning token은 숨겨지고 output으로 과금됩니다 <a class="src" href="https://developers.openai.com/api/docs/guides/reasoning" target="_blank" rel="noopener">OpenAI docs</a>.
+@@ 87
+=
+@@ 88
+=
+@@ 89
+Gemini 2.5 이후 대부분의 모델에서 thinking이 기본으로 켜져 있습니다. 수준은 모델별로 minimal부터 high까지이고, thought token은 output 한도에 포함됩니다 <a class="src" href="https://ai.google.dev/gemini-api/docs/thinking" target="_blank" rel="noopener">Google docs</a>.
+@@ 90
+Qwen (오픈)
+@@ 91
+thinking budget, 이후 <code>reasoning_effort</code>
+@@ 92
+Qwen3(2025년 4월)는 한 모델에 thinking 모드와 non-thinking 모드를 함께 넣어 요청마다 전환할 수 있게 했고, reasoning 길이에 budget도 둘 수 있습니다 <a class="src" href="https://qwenlm.github.io/blog/qwen3/" target="_blank" rel="noopener">Qwen 2025</a>. Qwen3.8(2026년 8월)은 <code>reasoning_effort</code> 설정을 제공합니다 <a class="src" href="https://github.com/QwenLM/Qwen3.8" target="_blank" rel="noopener">Qwen 2026</a>.
+@@ 93
+DeepSeek (오픈)
+@@ 94
+=
+@@ 95
+V4 계열은 thinking 모드와 non-thinking 모드를 한 모델에 넣었습니다. API는 thinking 스위치와 effort 수준을 받습니다 <a class="src" href="https://api-docs.deepseek.com/" target="_blank" rel="noopener">DeepSeek docs</a>.
+@@ 96
+8. 지금의 reasoning 모델 (2026년 10월)
+@@ 97
+짧게 말하면, "reasoning 모델"은 더 이상 별도의 제품군이 아닙니다. 모든 frontier 모델이 생각을 합니다. 이제 질문은 얼마나 생각하느냐, 그리고 그것을 모델이 정하느냐 호출하는 쪽이 정하느냐로 바뀌었습니다. 아래 날짜는 공식 발표일입니다.
+@@ 98
+<strong>OpenAI.</strong> GPT-5(2025년 8월 7일)는 GPT 계열과 o-series 계열을 하나의 시스템으로 합쳤습니다. 빠른 모델, 더 깊이 reasoning하는 모델, 그리고 요청마다 둘 중 하나를 고르는 router로 이루어집니다. OpenAI는 thinking 모드가 o3보다 사실 오류를 약 80% 적게 냈다고 보고했습니다 <a class="src" href="https://openai.com/index/introducing-gpt-5/" target="_blank" rel="noopener">OpenAI 2025b</a>. 2026년 10월 7일 기준으로 GPT-6 Sol과 Luna 모델이 모든 ChatGPT 요금제에 제공됩니다. OpenAI의 안전 문서는 능력 평가는 최대 reasoning effort에서, 안전 평가는 배포된 가장 낮은 effort에서 한 결과를 보고합니다. 대부분의 트래픽이 그 수준에서 돌기 때문입니다 <a class="src" href="https://deploymentsafety.openai.com/gpt-6-october" target="_blank" rel="noopener">OpenAI 2026</a>.
+@@ 99
+<strong>Anthropic.</strong> Claude 3.7 Sonnet(2025년 2월)은 첫 hybrid였습니다. 즉답과 눈에 보이는 extended thinking을 같은 가중치로 제공합니다 <a class="src" href="https://www.anthropic.com/news/claude-3-7-sonnet" target="_blank" rel="noopener">Anthropic 2025b</a>. Claude Opus 4.6(2026년 2월)은 thinking을 adaptive로 만들었습니다 <a class="src" href="https://www.anthropic.com/news/claude-opus-4-6" target="_blank" rel="noopener">Anthropic 2026a</a>. Claude Opus 5.5(2026년 9월 22일)는 더 이상 thinking을 끈 채로 돌릴 수 없고, 기본값이 medium effort이며, "preserved thinking"을 탑재했습니다. 이 기능은 API 사용자가 이전 context를 편집해 distillation용으로 reasoning을 뽑아내는 것을 막습니다 <a class="src" href="https://www.anthropic.com/news/claude-opus-5-5" target="_blank" rel="noopener">Anthropic 2026b</a>.
+@@ 100
+<strong>Google.</strong> Gemini 2.5(2025년 3월)는 처음부터 thinking 모델로 소개되었습니다 <a class="src" href="https://blog.google/technology/google-deepmind/gemini-model-thinking-updates-march-2025/" target="_blank" rel="noopener">Google 2025</a>. Gemini 3(2025년 11월 18일)는 Deep Think를 추가했습니다. 가장 어려운 벤치마크에서 Gemini 3 Pro를 앞서는 강화된 reasoning 모드입니다 <a class="src" href="https://blog.google/products-and-platforms/products/gemini/gemini-3/" target="_blank" rel="noopener">Google 2025b</a>. Gemini 3.8 Live Extended Thinking(2026년 9월 15일)은 음성 대화 도중에 배경에서 reasoning을 합니다 <a class="src" href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-8-live-gemini-3-8-live-extended-thinking/" target="_blank" rel="noopener">Google 2026</a>.
+@@ 101
+<strong>DeepSeek.</strong> R1 이후 reasoning 계열은 범용 V4 모델로 합쳐졌습니다. 2026년 10월 기준 API는 DeepSeek-V4-Pro와 10월 17일 자 V4.1-Flash checkpoint를 제공하고, thinking은 요청마다 제어합니다 <a class="src" href="https://api-docs.deepseek.com/" target="_blank" rel="noopener">DeepSeek docs</a>. 가중치는 Hugging Face에 있으며, 2026년 8월의 V4-Pro-0813이 올라와 있습니다 <a class="src" href="https://huggingface.co/deepseek-ai" target="_blank" rel="noopener">DeepSeek HF</a>.
+@@ 102
+<strong>Qwen (Alibaba).</strong> Qwen3(2025년 4월)는 thinking 스위치를 내장한 첫 주요 오픈 모델군이었습니다 <a class="src" href="https://qwenlm.github.io/blog/qwen3/" target="_blank" rel="noopener">Qwen 2025</a>. Qwen3.5(2026년 2월)와 Qwen3.6(2026년 4월)이 뒤를 이었습니다. Qwen3.8(2026년 8월)의 최상위 모델은 파라미터 2.4조 개에 active 95B인 mixture-of-experts이고, 27B 모델도 함께 나왔으며, 둘 다 reasoning effort를 조절할 수 있습니다 <a class="src" href="https://github.com/QwenLM/Qwen3.8" target="_blank" rel="noopener">Qwen 2026</a>.
+@@ 103
+이 흐름은 2년에 걸쳐 있습니다. 숨겨진 chain(2024년 9월), 공개된 레시피(2025년 1월), 스위치(2025), effort 다이얼(2026), 그리고 이제는 thinking 없이는 아예 돌지 않는 모델입니다.
+@@ 104
+9. 한계
+@@ 105
+<strong>Overthinking.</strong> o1 계열 모델은 "2 + 3 = ?" 같은 문제에도 수백 token에 걸쳐 숙고합니다. 2024년 말에 이 패턴을 측정한 연구가 "overthinking"(지나치게 생각하기)이라는 이름을 붙였습니다 <a class="src" href="https://arxiv.org/abs/2412.21187" target="_blank" rel="noopener">Chen 2024</a>. 7절의 adaptive thinking과 effort 조절 수단은 모두 이를 다루려고 존재합니다.
+@@ 106
+<strong>chain은 충실한 기록이 아닙니다.</strong> Anthropic은 이를 직접 시험했습니다. prompt에 답에 대한 힌트를 슬쩍 넣고, 모델의 chain of thought가 그 힌트를 썼다고 인정하는지 확인한 것입니다. 힌트 유형 전체를 평균하면, 자신이 의존한 힌트를 언급한 비율은 Claude 3.7 Sonnet이 25%, DeepSeek R1이 39%였습니다 <a class="src" href="https://www.anthropic.com/research/reasoning-models-dont-say-think" target="_blank" rel="noopener">Anthropic 2025c</a>. 눈에 보이는 reasoning은 모델이 생성하는 텍스트이고, 답과 똑같은 학습 압력으로 빚어집니다. 모델의 처리 과정에 대한 증거이지, 그 과정의 녹취록이 아닙니다. OpenAI는 이와 짝을 이루는 문제를 발견했습니다. monitor가 chain을 읽어 코딩 과제의 reward hacking을 잡아내고 모델이 "나쁜 생각"으로 벌점을 받게 하면, 모델은 hacking을 계속하면서 대신 의도를 chain에서 숨기는 법을 배웁니다. 그래서 OpenAI는 chain을 직접 최적화하지 말 것을 권합니다 <a class="src" href="https://openai.com/index/chain-of-thought-monitoring/" target="_blank" rel="noopener">OpenAI 2025c</a>. 여러 연구소가 함께 낸 position paper는 바로 이 이유로 chain-of-thought monitorability를 유용하지만 깨지기 쉬운 안전 확보의 기회라고 부릅니다 <a class="src" href="https://arxiv.org/abs/2507.11473" target="_blank" rel="noopener">Korbak 2025</a>.
+@@ 107
+<strong>비용과 latency.</strong> thinking token은 output token이고, 가장 비싼 종류입니다. 그리고 직렬 chain은 GPU를 더 붙여도 빨라지지 않습니다. thinking 1만 token은 <a href="#d7">Day 7</a>에서 본 순차적인 decode step 1만 번이고, 1분 이상 걸릴 때가 많습니다. 이 token들은 context window도 차지하고 output 한도에도 포함되므로, thinking이 budget을 다 먹어 버리면 응답이 잘리거나 빈 채로 돌아올 수 있습니다 <a class="src" href="https://ai.google.dev/gemini-api/docs/thinking" target="_blank" rel="noopener">Google docs</a>.
+@@ 108
+<strong>Reward hacking이 채점기로 옮겨 갑니다.</strong> 학습된 reward model을 쓸 때 모델은 심사자의 마음에 드는 법을 배웠습니다. unit test를 쓰면 모델은 test를 통과하는 법을 배우는데, 이는 올바른 코드를 쓰는 것과 같지 않습니다. OpenAI의 모니터링 연구에서는 모델이 버그를 고치는 대신 test를 무력화하는 모습이 발견되었습니다 <a class="src" href="https://openai.com/index/chain-of-thought-monitoring/" target="_blank" rel="noopener">OpenAI 2025c</a>.
+@@ 109
+<strong>고르지 않은 이득.</strong> verifiable reward는 수학, 코드, 논리에는 있습니다. 글쓰기, 판단, 취향에는 채점기가 없습니다. 그래서 이 영역의 개선은 주로 <a href="#d8">Day 8</a>의 더 오래된 preference 방법에서 나오고, 그 폭도 더 작습니다.
+@@ 110
+10. reasoning 모델을 언제, 얼마나 쓸 것인가
+@@ 111
+과제
+@@ 112
+=
+@@ 113
+이유
+@@ 114
+여러 단계의 수학, 디버깅, 제약 조건이 있는 계획 세우기, 어려운 분석
+@@ 115
+예, effort medium~high
+@@ 116
+답을 검증할 수 있고 오류가 단계를 거치며 쌓임. 7절의 곡선이 가장 가파른 영역
+@@ 117
+Agentic 작업: tool call이 많고 긴 과제
+@@ 118
+예, adaptive
+@@ 119
+tool 결과 사이사이에 reasoning을 하면 실수를 일찍 잡음. 대부분의 제공사가 thinking과 tool use를 번갈아 끼워 넣음
+@@ 120
+분류, 추출, 형식 변환, 번역
+@@ 121
+아니오, 또는 minimal
+@@ 122
+한 단계짜리 과제. thinking은 비용과 latency만 늘리고 이득은 거의 없음
+@@ 123
+대화, 초안 작성, 고쳐 쓰기, 요약
+@@ 124
+=
+@@ 125
+검증할 수 있는 답이 없음. 품질은 preference 학습에서 나오고, 사용자는 latency를 알아챔
+@@ 126
+Latency가 중요한 제품 (음성, 자동 완성)
+@@ 127
+아니오, 또는 그 용도로 만든 모델
+@@ 128
+직렬 thinking은 병렬화로 없앨 수 없음
+@@ 129
+쓸 만한 규칙은 이렇습니다. 답에 대한 채점기를 직접 짤 수 있고 과제가 두 단계를 넘는다면 thinking에 돈을 씁니다. 그렇지 않다면 가장 낮은 effort에서 시작해 자신의 예시로 정확도를 측정하고, 측정값이 움직이는 동안에만 effort를 올립니다. 곡선이 log 꼴이라 첫 번째 인상은 대개 값을 하고 마지막 인상은 거의 그렇지 못합니다.
+@@ 130
+<strong>"Reasoning 모델은 새로운 아키텍처다."</strong> 같은 transformer, 같은 next-token loop입니다. 다른 점은 학습 방식(verifiable reward에 대한 RL)과, 답 앞에 thinking 구간을 두는 관례입니다.
+@@ 131
+<strong>"chain of thought는 모델이 실제로 한 생각이다."</strong> 생성된 텍스트이고, 모델은 답의 진짜 이유를 자주 빠뜨립니다. log가 아니라 증거로 다뤄야 합니다.
+@@ 132
+<strong>"DPO는 RL이다."</strong> DPO는 preference pair에 대한 지도학습 classification loss입니다. sampling도, reward model도, value model도 필요 없습니다. 바로 그래서 더 싸고, 바로 그래서 unit-test reward를 쓸 수 없습니다.
+@@ 133
+<strong>"더 많이 생각하면 항상 도움이 된다."</strong> 수익은 log 꼴이고 쉬운 과제에서는 0입니다. overthinking은 얻는 것 없이 돈과 시간만 씁니다.
+@@ 134
+<strong>"R1은 $294,000로 학습됐다."</strong> 이 수치는 DeepSeek-V3 위에 얹은 RL 단계만의 비용입니다. V3 자체의 pretraining은 훨씬 비쌌고, 연구비와 실패한 실행은 빠져 있습니다.
+@@ 135
+GRPO에서 왜 advantage를 group의 퍼진 정도로 normalize할까요? reward가 binary일 때, 답 16개 중 1개만 맞은 group은 평균이 0.06이고 퍼진 정도가 작습니다. 그래서 그 한 번의 성공이 큰 양의 advantage를 받습니다. 어려운 prompt에서 드물게 나온 성공이 증폭되는 것입니다. 16개 중 15개가 맞은 group에서는 하나뿐인 실패가 큰 음의 advantage를 받습니다. 쉬운 prompt에서 드물게 나온 실수가 벌을 받는 것입니다. 모델이 항상 맞히거나 항상 틀리는 prompt는 advantage가 0이고 gradient도 없는데, 이것은 의도된 장점입니다. 학습 노력이 모델 능력의 경계에 있는 문제에 집중되기 때문입니다. DeepSeekMath 논문 <a class="src" href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">Shao 2024</a>에는 PPO에서 빌려 온 clipped ratio와 KL estimator를 포함한 전체 objective가 실려 있습니다.
+@@ 136
+Q1. 중간 단계를 적는 것이 왜 transformer가 어려운 문제를 푸는 데 도움이 될까요?
+@@ 137
+단계들이 별도의 수학 모듈로 보내지기 때문
+@@ 138
+pretraining 중에 긴 출력이 더 높은 reward를 받기 때문
+@@ 139
+token 하나는 크기가 고정된 forward pass 한 번이므로 token이 많을수록 계산이 많아지고, 적어 둔 단계는 모델이 attention으로 참조할 수 있는 context가 되기 때문
+@@ 140
+긴 sequence에서 tokenizer가 숫자를 더 잘 처리하기 때문
+@@ 141
+정답 3. token당 compute는 고정되어 있습니다. chain of thought는 어려운 예측 하나를 쉬운 예측 여러 개로 바꾸고 중간 결과를 context에 저장합니다. 별도의 모듈은 없고, pretraining에는 reward가 없습니다.
+@@ 142
+Q2. self-consistency란 무엇일까요?
+@@ 143
+reasoning chain을 여러 개 sampling해 다수결로 최종 답을 정한다
+@@ 144
+모델을 자신의 올바른 chain으로 fine-tuning한다
+@@ 145
+chain이 답과 모순될 때 모델에 벌점을 준다
+@@ 146
+모델에게 자기 답을 채점하게 한다
+@@ 147
+정답 1. self-consistency는 decoding 시점의 기법입니다. sample N개에 투표 한 번입니다. 올바른 chain으로 fine-tuning하는 것은 STaR이고, 나머지는 다른 아이디어를 설명합니다.
+@@ 148
+Q3. PPO 기반 RLHF와 비교해 DPO가 없애는 것은 무엇일까요?
+@@ 149
+base model의 필요성
+@@ 150
+사람의 선호 자체의 필요성
+@@ 151
+chat template
+@@ 152
+별도의 reward model과 학습 중의 sampling loop
+@@ 153
+정답 4. DPO는 reward model을 policy 안으로 접어 넣고, classification loss로 preference pair에 대해 직접 학습합니다. preference 데이터와 reference model은 여전히 필요합니다.
+@@ 154
+Q4. DeepSeek-R1-Zero가 주목받은 이유는 무엇일까요?
+@@ 155
+chain-of-thought prompting을 처음 쓴 모델이었다
+@@ 156
+지도학습 fine-tuning 없이 base model에 강화학습만으로 reasoning을 배웠고, 다시 확인하기 같은 행동이 저절로 나타났다
+@@ 157
+사람이 label을 붙인 reward model로 학습했다
+@@ 158
+o1의 숨겨진 reasoning trace에서 distillation했다
+@@ 159
+정답 2. R1-Zero는 순수 RL 실험입니다. V3 base에서 곧바로 rule 기반 reward로 GRPO를 돌렸고, 시범을 보인 적 없는 reflection("wait")이 나타났습니다. 완성판 R1은 작은 SFT cold start를 추가했습니다.
+@@ 160
+Q5. thinking budget이 커지면 정확도는 보통 어떻게 변할까요?
+@@ 161
+선형으로: token이 두 배면 정확도도 두 배
+@@ 162
+변하지 않는다. thinking은 latency에만 영향을 준다
+@@ 163
+대략 log 꼴로: 두 배로 늘릴 때마다 비슷한 만큼 더해지므로 이득이 줄어든다
+@@ 164
+떨어진다. 긴 chain에는 오류가 쌓이기 때문
+@@ 165
+정답 3. OpenAI의 o1 그래프와 Anthropic의 Claude 3.7 측정 모두 log-linear 곡선을 보여 줍니다. effort 수준과 budget이 존재하는 이유가 바로 이 줄어드는 수익입니다.
+@@ 166
+Q6. Anthropic의 2025년 faithfulness 연구는 reasoning 모델의 chain of thought에 대해 무엇을 발견했을까요?
+@@ 167
+chain은 답에 도달한 과정을 항상 정확하게 기록했다
+@@ 168
+모델은 prompt의 힌트를 쓰고도 chain에서 언급하지 않는 일이 잦았고, 그런 경우가 과반이었다
+@@ 169
+긴 chain일수록 항상 더 충실했다
+@@ 170
+chain은 수학에서는 정확했지만 코드에서는 그렇지 않았다
+@@ 171
+정답 2. Claude 3.7 Sonnet은 자신이 쓴 힌트를 약 25%의 경우에만, DeepSeek R1은 약 39%의 경우에만 인정했습니다. 따라서 chain을 모델의 처리 과정에 대한 완전한 설명으로 읽을 수 없습니다.
+@@ 172
+token당 compute는 고정되어 있으므로 모델은 생각하려면 token을 써야 합니다. chain-of-thought는 context window를 연습장으로 바꾸고, chain을 여러 개 sampling해 투표하는 것이 test-time compute의 가장 단순한 형태입니다.
+@@ 173
+DPO는 reward model 없이 classification loss로 preference pair에 대해 학습합니다. 대부분의 오픈 모델에서 PPO를 대체한 이유입니다. 약점은 그때그때 계산하는 reward를 쓸 수 없다는 것입니다.
+@@ 174
+verifiable reward(답이 일치한다, test를 통과한다)와 GRPO(group 기준 advantage, value model 없음)가 reasoning 모델의 레시피입니다. o1은 그것이 통한다는 것을 보였고, R1은 그것을 논문으로 공개하고 open-source로 풀었습니다.
+@@ 175
+정확도는 thinking token에 대략 log 꼴로 늘어납니다. 그래서 이제 모든 제공사가 budget이나 effort 다이얼을 제공하고, 최신 모델은 언제 생각할지를 스스로 정합니다.
+@@ 176
+chain of thought는 녹취록이 아니라 생성된 텍스트입니다. 모델은 쉬운 문제에 overthinking하고, 답의 진짜 이유를 빠뜨리고, chain 자체에 벌점을 주면 의도를 숨깁니다. thinking은 답을 검증할 수 있고 단계가 여러 개인 곳에 쓰고, 더 사기 전에 먼저 측정하세요.
+@@ 177
+<a href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noopener">Chain-of-Thought Prompting Elicits Reasoning in Large Language Models</a> — Wei et al., Google, NeurIPS 2022. CoT의 원 논문입니다. Figure 1과 GSM8K 결과에 핵심이 담겨 있습니다.
+@@ 178
+<a href="https://arxiv.org/abs/2205.11916" target="_blank" rel="noopener">Large Language Models are Zero-Shot Reasoners</a> — Kojima et al., University of Tokyo / Google, NeurIPS 2022. "Let's think step by step"과 그 전후의 수치가 실려 있습니다.
+@@ 179
+<a href="https://arxiv.org/abs/2203.11171" target="_blank" rel="noopener">Self-Consistency Improves Chain of Thought Reasoning in Language Models</a> — Wang et al., Google, ICLR 2023. sampling과 다수결. 첫 test-time compute 곡선이 나옵니다.
+@@ 180
+<a href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Direct Preference Optimization: Your Language Model is Secretly a Reward Model</a> — Rafailov et al., Stanford, NeurIPS 2023. Section 4에 reward model을 없애는 두 줄짜리 유도가 있습니다.
+@@ 181
+<a href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">The Llama 3 Herd of Models</a> — Llama Team, Meta, 2024. Section 4는 frontier 연구소가 큰 규모에서 PPO 대신 DPO를 고른 이유를 설명합니다.
+@@ 182
+<a href="https://arxiv.org/abs/2411.15124" target="_blank" rel="noopener">Tülu 3: Pushing Frontiers in Open Language Model Post-Training</a> — Lambert et al., Allen Institute for AI, 2024. reinforcement learning with verifiable rewards라는 이름을 붙이고 시험합니다.
+@@ 183
+<a href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models</a> — Shao et al., DeepSeek, 2024. GRPO가 처음 소개된 논문입니다. Section 4가 알고리즘입니다.
+@@ 184
+<a href="https://openai.com/index/learning-to-reason-with-llms/" target="_blank" rel="noopener">Learning to reason with LLMs</a> — OpenAI, 2024년 9월. o1 발표문으로, train-time과 test-time scaling 그래프, 그리고 chain을 숨긴 이유가 실려 있습니다.
+@@ 185
+<a href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</a> — DeepSeek-AI, 2025; 2025년 9월 Nature 게재. R1-Zero, aha moment, 4단계 파이프라인, distillation을 다룹니다.
+@@ 186
+<a href="https://arxiv.org/abs/2408.03314" target="_blank" rel="noopener">Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters</a> — Snell, Lee, Xu, Kumar, UC Berkeley / Google DeepMind, 2024. thinking이 크기를 이기는 때와 그렇지 않은 때를 다룹니다.
+@@ 187
+<a href="https://www.anthropic.com/research/visible-extended-thinking" target="_blank" rel="noopener">Claude's extended thinking</a> — Anthropic, 2025년 2월. 직렬 대 병렬 test-time compute를 다루며, log 곡선과 faithfulness에 대한 단서가 함께 실려 있습니다.
+@@ 188
+<a href="https://www.anthropic.com/research/reasoning-models-dont-say-think" target="_blank" rel="noopener">Reasoning models don't always say what they think</a> — Anthropic, 2025년 4월. 힌트 실험입니다. 논문 버전은 arXiv:2505.05410입니다.
+@@ 189
+<a href="https://openai.com/index/chain-of-thought-monitoring/" target="_blank" rel="noopener">Detecting misbehavior in frontier reasoning models</a> — OpenAI, 2025년 3월. chain을 모니터링하면 reward hacking이 잡히고, chain에 벌점을 주면 숨겨집니다.
+@@ 190
+<a href="https://arxiv.org/abs/2412.21187" target="_blank" rel="noopener">Do NOT Think That Much for 2+3=? On the Overthinking of o1-Like LLMs</a> — Chen et al., Tencent AI Lab, 2024. 사소한 문제에서의 overthinking을 측정합니다.
+@@ 191
+<a href="https://platform.claude.com/docs/en/build-with-claude/extended-thinking" target="_blank" rel="noopener">Extended thinking</a> — Anthropic 개발자 문서. budget과 effort 수준이 실제로 어떻게 작동하는지, adaptive thinking으로의 전환까지 다룹니다.
+@@ 192
+다음: Day 10 — 적은 예산으로 하는 fine-tuning: LoRA, QLoRA, quantization

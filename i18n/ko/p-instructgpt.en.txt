@@ -1,0 +1,128 @@
+@@ 1
+<span class="eyebrow">2022 · OpenAI</span>
+@@ 2
+Training language models to follow instructions with human feedback
+@@ 3
+Turned a raw text predictor into an assistant by fine-tuning on human demonstrations and then on human preferences; the recipe behind ChatGPT.
+@@ 4
+<a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">arXiv:2203.02155</a> · Ouyang, Wu, Jiang, Almeida, Wainwright, Mishkin, Zhang, Agarwal, Slama, Ray and 10 others · NeurIPS 2022
+@@ 5
+Fine-tune GPT-3 on about 13k human-written demonstrations, train a 6B reward model on about 33k human rankings of model outputs, then optimise the policy with PPO against that reward plus a KL penalty, and labelers prefer the 1.3B result to the raw 175B GPT-3.
+@@ 6
+A huge reading machine can finish any sentence, but ask it "Explain the moon landing to a six-year-old" and it might just list more questions, or copy the style of a web forum. It knows words, not what you meant. The researchers fixed this in three steps, the way you would train a helpful new assistant. First, they showed it a few thousand examples of good answers written by people: here is the question, here is what a helpful reply looks like. Second, they let it write several answers to the same question and had people rank them from best to worst, then taught a second program, a judge, to predict those rankings. Third, the assistant practised on tens of thousands of new questions while the judge scored every attempt, and the assistant nudged itself toward answers the judge liked, with one rule keeping it from drifting too far from how it used to talk. The result: a small assistant trained this way was preferred by people over a version a hundred times larger that skipped the lessons. The same three steps, with more data, produced ChatGPT a few months later.
+@@ 7
+Predicting the next token of internet text is not the same objective as "do what the user asked, truthfully, without causing harm". <a href="#p-gpt3">GPT-3</a> would often ignore an instruction, continue the prompt instead of answering it, invent facts, or produce toxic text, and getting good behaviour out of it required careful prompt engineering. The paper calls this a <strong>misaligned</strong> objective and asks how to fine-tune a model so that it follows a broad, realistic range of user instructions, using human judgement as the training signal <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>.
+@@ 8
+Take <strong>reinforcement learning from human feedback</strong> (RLHF), a method first used to teach agents from pairwise preferences <a class="src" href="https://arxiv.org/abs/1706.03741" target="_blank" rel="noopener">Christiano 2017</a> and then applied to summarisation <a class="src" href="https://arxiv.org/abs/2009.01325" target="_blank" rel="noopener">Stiennon 2020</a>, and apply it to the whole distribution of prompts people actually sent to the GPT-3 API. Three stages: <strong>supervised fine-tuning</strong> (SFT) on demonstrations, a <strong>reward model</strong> (RM) trained to predict which of two outputs a labeler prefers, and <strong>reinforcement learning</strong> with PPO that pushes the policy toward high reward while a KL penalty keeps it close to the SFT model. A variant, PPO-ptx, mixes in gradients from the original pre-training data to limit the loss of general ability, which the authors call the <strong>alignment tax</strong>.
+@@ 9 attr
+The three steps of InstructGPT: SFT, reward model, PPO
+@@ 10
+<a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Figure 2, Ouyang et al. 2022</a> The three steps. (1) Humans write demonstrations and the model is fine-tuned on them. (2) Humans rank several model outputs and a reward model learns those rankings. (3) The model is trained with reinforcement learning (PPO) to score well on the reward model.
+@@ 11
+Collect prompts from API users and from about 40 contracted labelers, screened for agreement on sensitive cases (Section 3.2 and 3.4).
+@@ 12
+SFT: labelers write ideal responses for about 13k prompts; GPT-3 at 1.3B, 6B and 175B is fine-tuned on them (<a href="#d8">Day 8</a>).
+@@ 13
+Reward model: for about 33k prompts, sample several outputs, have a labeler rank them, and train a 6B model to give a higher score to the preferred output in every pair. A 6B RM was used for all policy sizes because 175B RM training was unstable.
+@@ 14
+RL: on about 31k new prompts, generate with the policy, score with the RM, and update with PPO. The objective is reward − β·KL(policy ‖ SFT model) + γ·pre-training loss; γ = 0 gives plain PPO.
+@@ 15
+Evaluate with human preference against the 175B SFT baseline, using both the labelers who made the training data and held-out labelers (Figure 3), plus TruthfulQA, RealToxicityPrompts and public NLP benchmarks.
+@@ 16
+Try it: step through the pipeline below from pre-training to SFT to the reward model to RL, and watch where the KL penalty enters.
+@@ 17
+The reward model never sees absolute scores, only "A is better than B". That is what makes the labelling cheap and consistent enough to work.
+@@ 18 attr
+Human preference win rates against the 175B SFT model
+@@ 19
+<a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Figure 1, Ouyang et al. 2022</a> How often people preferred each model's answers over the 175B supervised model. The 1.3B InstructGPT (PPO-ptx, leftmost points) is preferred over the raw 175B GPT-3 (bottom right), even though it is over 100 times smaller.
+@@ 20
+Measurement
+@@ 21
+Result
+@@ 22
+175B InstructGPT vs 175B GPT-3, human preference
+@@ 23
+preferred 85 ± 3% of the time
+@@ 24
+175B InstructGPT vs few-shot-prompted 175B GPT-3
+@@ 25
+preferred 71 ± 4%
+@@ 26
+1.3B InstructGPT vs 175B GPT-3
+@@ 27
+preferred, despite 100× fewer parameters
+@@ 28
+Hallucination rate on closed-domain tasks
+@@ 29
+RealToxicityPrompts, when asked to be respectful
+@@ 30
+about 25% fewer toxic outputs
+@@ 31
+TruthfulQA, truthful and informative answers
+@@ 32
+about twice as often as GPT-3
+@@ 33
+Compute for 175B PPO-ptx training
+@@ 34
+60 petaflop/s-days, vs 3,640 for GPT-3 pre-training
+@@ 35
+From Sections 4.1–4.2 and Appendix C <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a>. The compute line is the one to remember: the alignment step cost under 2% of pre-training and changed the model more, as users experience it, than a hundredfold increase in size. Held-out labelers agreed with the training labelers' preferences 77.3 ± 1.3% of the time, so the gains were not just the model learning the taste of its own annotators. The alignment tax was real: plain PPO regressed on SQuAD, DROP, HellaSwag and translation, and PPO-ptx recovered most but not all of it.
+@@ 36
+This is the paper that made language models usable by people who do not write prompts for a living. The three-stage pipeline became the standard post-training recipe and the subject of <a href="#d8">Day 8</a>; ChatGPT, released that November, was described by OpenAI as a sibling model to InstructGPT trained with the same method <a class="src" href="https://openai.com/index/chatgpt/" target="_blank" rel="noopener">OpenAI 2022</a>. It also introduced the questions that alignment work still argues about: who the labelers are, whose preferences the model should learn (Section 5.2, "Who are we aligning to?"), and what a model should do when an instruction is harmful.
+@@ 37
+The model is aligned to about 40 mostly English-speaking contractors following OpenAI's written guidelines, and most comparisons were labelled by a single person. InstructGPT still makes simple mistakes, still hallucinates, and follows instructions even when the instruction is harmful (Section 5.3). The reward model is a proxy that can be over-optimised, which is why the KL term exists. PPO itself is heavy: it needs four models in memory and is fiddly to tune, which pushed the field toward <strong>Direct Preference Optimization</strong>, which skips the reward model and the RL loop and fits the policy directly to the preference pairs (<a href="#p-dpo">DPO paper</a>). Constitutional AI replaced most human harmlessness labels with model-generated critiques guided by written principles (<a href="#p-cai">Constitutional AI paper</a>). And the reasoning models of <a href="#d9">Day 9</a> use RL again, but with rewards that are checked automatically rather than learned from rankings.
+@@ 38
+Figure 2 is the paper: three boxes, SFT, reward model, PPO. Read it with Section 3.5, which gives the loss for the reward model and the PPO-ptx objective with its β and γ terms. Figure 1 is the headline preference result and Figure 3 shows held-out labelers. Section 3.4 (who the labelers are) and Section 5.2 (who we are aligning to) are short and important. Section 4.2 and its figures cover truthfulness, toxicity and the alignment tax. Appendix B has the actual labeler instructions, which are more interesting than they sound. About 75 minutes.
+@@ 39
+Q1. What is the KL penalty in the RL objective for?
+@@ 40
+To make PPO converge faster
+@@ 41
+To increase the diversity of samples
+@@ 42
+To reduce GPU memory
+@@ 43
+To keep the policy close to the SFT model so it cannot exploit the reward model or drift into nonsense
+@@ 44
+Answer 4. The reward model is a learned proxy; without the penalty the policy finds outputs that score high and read badly. It does not speed training or save memory.
+@@ 45
+Q2. What data does the reward model learn from?
+@@ 46
+Numeric scores from 1 to 10 given to single outputs
+@@ 47
+Human-written demonstrations
+@@ 48
+Human rankings of several outputs to the same prompt
+@@ 49
+Raw web text
+@@ 50
+Answer 3. Labelers rank outputs; the RM is trained on the resulting pairwise comparisons. Demonstrations are the SFT data, not the RM data.
+@@ 51
+Q3. Which model did labelers prefer over the 175B GPT-3 despite being about 100 times smaller?
+@@ 52
+The 1.3B InstructGPT
+@@ 53
+The 6B supervised-only model
+@@ 54
+The 6B reward model
+@@ 55
+The 350M GPT-3
+@@ 56
+Answer 1. The 1.3B PPO-ptx model beat raw 175B GPT-3 in human preference. The reward model is a scorer, not a chatbot.
+@@ 57
+<a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Training language models to follow instructions with human feedback</a> — Ouyang et al., OpenAI, NeurIPS, 2022. The paper; Figure 2 and Section 3.5 are the method.
+@@ 58
+<a href="https://openai.com/index/instruction-following/" target="_blank" rel="noopener">Aligning language models to follow instructions</a> — OpenAI blog, 2022. The short version with side-by-side GPT-3 and InstructGPT samples.
+@@ 59
+<a href="https://arxiv.org/abs/1706.03741" target="_blank" rel="noopener">Deep reinforcement learning from human preferences</a> — Christiano et al., OpenAI and DeepMind, NeurIPS, 2017. Where learning a reward from pairwise comparisons began.
+@@ 60
+<a href="https://arxiv.org/abs/2009.01325" target="_blank" rel="noopener">Learning to summarize from human feedback</a> — Stiennon et al., OpenAI, NeurIPS, 2020. The same pipeline on one task, with a clearer analysis of reward-model over-optimisation.
+@@ 61
+<a href="https://arxiv.org/abs/1707.06347" target="_blank" rel="noopener">Proximal Policy Optimization Algorithms</a> — Schulman et al., OpenAI, 2017. The RL algorithm used in stage three.
+@@ 62
+<a href="https://huggingface.co/blog/rlhf" target="_blank" rel="noopener">Illustrating Reinforcement Learning from Human Feedback (RLHF)</a> — Lambert et al., Hugging Face blog, 2022. The best diagrams of the three stages.
+@@ 63
+<a href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Direct Preference Optimization</a> — Rafailov et al., Stanford, NeurIPS, 2023. The simplification that removed the reward model and PPO.
+@@ 64
+<a href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Constitutional AI: Harmlessness from AI Feedback</a> — Bai et al., Anthropic, 2022. Replacing human harmlessness labels with principle-guided AI feedback.

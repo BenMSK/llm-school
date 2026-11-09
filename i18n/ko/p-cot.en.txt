@@ -1,0 +1,126 @@
+@@ 1
+<span class="eyebrow">2022 · Google Research, Brain team</span>
+@@ 2
+Chain-of-Thought Prompting Elicits Reasoning in Large Language Models
+@@ 3
+Showed that asking a big model to show its work, with a few worked examples, unlocks multi-step reasoning with no training at all.
+@@ 4
+<a href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noopener">arXiv:2201.11903</a> · Wei, Wang, Schuurmans, Bosma, Ichter, Xia, Chi, Le, Zhou · NeurIPS 2022
+@@ 5
+If the few-shot examples in your prompt contain the intermediate reasoning steps and not only the final answers, a large enough model (around 100B parameters and up) writes its own steps for new problems and gets far more math, commonsense and symbolic questions right: PaLM 540B went from 17.9% to 56.9% on grade-school math.
+@@ 6
+Think about a maths test. If your teacher only ever shows you the final answer, "42", you learn to guess fast, and you guess wrong on the hard questions. But if the teacher shows the working ("there were 5 boxes with 3 apples each, so 15 apples, then 2 were eaten, so 13"), you learn to go step by step, and the hard questions become easy because each small step is easy. Computers that write text learned by reading a huge amount of the internet, and they are very good at copying a pattern they just saw. So the trick in this paper is simply this: before you ask your question, show the computer a few questions answered with the working written out. The computer copies the style, writes its own working for your question, and because it takes small steps instead of one big leap, it gets the answer right much more often. The surprising part is that this only works once the computer is really big. Small ones write confusing steps and still get it wrong.
+@@ 7
+Scaling up models had improved almost everything except multi-step reasoning. GPT-3 with ordinary few-shot prompting was nearly flat on math word problems, and the usual fix, fine-tuning on thousands of hand-written solutions, is expensive and must be redone per task. <a class="src" href="https://arxiv.org/abs/2110.14168" target="_blank" rel="noopener">Cobbe 2021</a> The question was whether a frozen model already contains the ability to reason and just needs the right prompt (see <a href="#d9">Day 9</a> for the wider story of reasoning).
+@@ 8 attr
+Standard prompting versus chain-of-thought prompting
+@@ 9
+<a class="src" href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noopener">Figure 1, Wei et al. 2022</a> Same question, two prompts. Standard prompting shows only question-answer pairs and the model guesses 27 (wrong). The chain-of-thought prompt shows worked reasoning, so the model writes its own steps and gets 9 (right).
+@@ 10
+A <strong>chain of thought</strong> is a series of short natural-language reasoning steps that lead to the final answer. Standard few-shot prompting gives the model pairs of ⟨question, answer⟩. Chain-of-thought prompting gives it triples of ⟨question, reasoning steps, answer⟩. Nothing is trained; the only change is a few hundred words of hand-written demonstrations in the prompt. The model, imitating the pattern, produces its own steps before answering, and the steps give it a place to do the arithmetic and bookkeeping that it cannot do in one token. <a class="src" href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noopener">Wei 2022</a>
+@@ 11
+Write a small set of example problems with step-by-step solutions. The arithmetic experiments use the same eight exemplars for every benchmark.
+@@ 12
+Put the exemplars in the prompt, then the new question.
+@@ 13
+Let the model generate with greedy decoding. It writes steps, then a line like "The answer is 13."
+@@ 14
+Parse the number after "The answer is" and compare with the reference.
+@@ 15
+Compare against <em>standard prompting</em> with the same eight problems but answers only, so the only variable is the presence of reasoning steps.
+@@ 16
+Repeat across model families (LaMDA, GPT-3, PaLM) and sizes, and across arithmetic, commonsense and symbolic tasks.
+@@ 17
+The structure of a chain-of-thought exemplar, in the style of the paper's Figure 1: the worked example comes first, then the real question.
+@@ 18 attr
+Chain-of-thought gains on GSM8K, SVAMP and MAWPS across model sizes
+@@ 19
+<a class="src" href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noopener">Figure 4, Wei et al. 2022</a> On three maths benchmarks, chain of thought (blue) barely helps small models and then suddenly pays off at the largest sizes (right-hand points of each panel). Dashed orange lines are the previous best systems.
+@@ 20
+On GSM8K, the 8,500-problem grade-school math set, PaLM 540B with chain-of-thought prompting beat the previous best, a GPT-3 fine-tuned on solutions and paired with a trained verifier, using nothing but eight examples. <a class="src" href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noopener">Wei 2022</a>
+@@ 21
+Task (PaLM 540B unless noted)
+@@ 22
+Standard prompting
+@@ 23
+Chain of thought
+@@ 24
+Prior best
+@@ 25
+GSM8K
+@@ 26
+55 (fine-tuned GPT-3 + verifier)
+@@ 27
+GSM8K, GPT-3 175B
+@@ 28
+GSM8K, LaMDA 137B
+@@ 29
+SVAMP
+@@ 30
+MAWPS
+@@ 31
+Last-letter concatenation, 4 words (out of domain)
+@@ 32
+Coin flip, 4 flips (out of domain)
+@@ 33
+Sports understanding
+@@ 34
+Three findings matter more than any single number. First, scale: chain of thought hurts or does nothing below roughly 100B parameters and then takes off (Figure 4), which the authors call an <strong>emergent ability</strong>, a capability that appears abruptly with scale. <a class="src" href="https://arxiv.org/abs/2206.07682" target="_blank" rel="noopener">Wei 2022b</a> Second, the ablations in Section 3.3: giving only the equation, giving the same number of filler tokens, or putting the reasoning <em>after</em> the answer all fail, so it really is the natural-language steps before the answer that help. Third, robustness: different annotators writing different exemplars still get large gains, so the effect is not one lucky prompt.
+@@ 35
+This paper made "prompting" a research subject and gave the field a cheap probe for reasoning. It also moved the goalposts: once you accept that a model can think out loud, you can sample many chains and vote (self-consistency raised GSM8K by a further 17.9 points), <a class="src" href="https://arxiv.org/abs/2203.11171" target="_blank" rel="noopener">Wang 2022</a> or drop the exemplars entirely and just write "Let's think step by step" (zero-shot CoT took GPT-3 from 10.4% to 40.7% on GSM8K). <a class="src" href="https://arxiv.org/abs/2205.11916" target="_blank" rel="noopener">Kojima 2022</a> The reasoning models of 2024 to 2026, which are trained to produce long chains of thought by reinforcement learning, are the direct descendants; see the <a href="#p-r1">DeepSeek-R1 review</a>.
+@@ 36
+The chain is not guaranteed to be the real cause of the answer; models sometimes write a plausible chain and then answer something else, and the steps can be wrong even when the answer is right, so chains are not a faithful explanation. Gains are task-dependent: commonsense QA barely moved (78.1 to 79.9), while arithmetic and symbolic tasks jumped. The method costs tokens, since every answer now carries a paragraph, and it needed models that in 2022 only a few labs had. Later work verified individual steps with process reward models, <a class="src" href="https://arxiv.org/abs/2305.20050" target="_blank" rel="noopener">Lightman 2023</a> and then trained models to produce chains without any exemplars at all, which is where <a href="#d9">Day 9</a> picks up. As of October 2026, "chain of thought" is less a prompting trick than the native output format of frontier models.
+@@ 37
+Figure 1 is the whole idea in one picture. Then read Section 3.2 with Figure 4, the scale curves, and the ablations in Section 3.3, which are the most convincing two pages. Table 2 in the appendix has the exact arithmetic numbers; Sections 4 and 5 show the same pattern on commonsense and symbolic tasks, so skim them. The appendix also prints every exemplar prompt, worth copying if you want to try it. Skip Section 7 (related work). About 40 minutes.
+@@ 38
+Q1. What exactly did the authors change compared with standard few-shot prompting?
+@@ 39
+They fine-tuned the model on reasoning data
+@@ 40
+They added intermediate reasoning steps to the example answers in the prompt
+@@ 41
+They increased the sampling temperature
+@@ 42
+They used a larger context window
+@@ 43
+Answer 2. Nothing is trained; the exemplars simply include the working. Decoding is greedy and the context is unchanged.
+@@ 44
+Q2. What happened when chain-of-thought prompting was applied to small models?
+@@ 45
+Gains were larger than for big models
+@@ 46
+Gains were the same at every size
+@@ 47
+Small models refused to produce steps
+@@ 48
+It did not help, and sometimes hurt, until roughly 100B parameters
+@@ 49
+Answer 4. Figure 4 shows flat or negative effects for small models and a jump at scale; small models produce fluent but illogical chains.
+@@ 50
+Q3. In the ablation where the reasoning steps were placed <em>after</em> the final answer, what happened?
+@@ 51
+Performance fell back to standard prompting, showing the steps must come before the answer
+@@ 52
+Performance improved further
+@@ 53
+Performance matched normal chain of thought
+@@ 54
+The model stopped producing answers
+@@ 55
+Answer 1. The benefit comes from computing the answer through the steps; a chain written afterwards cannot influence the answer token.
+@@ 56
+<a href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noopener">Chain-of-Thought Prompting Elicits Reasoning in Large Language Models</a> — Wei et al., Google Research, NeurIPS 2022. The paper; the appendix prompts are directly reusable.
+@@ 57
+<a href="https://proceedings.neurips.cc/paper/2022/hash/9d5609613524ecf4f15af0f7b31abca4-Abstract-Conference.html" target="_blank" rel="noopener">NeurIPS 2022 proceedings entry</a> — NeurIPS, 2022. The published version.
+@@ 58
+<a href="https://research.google/blog/language-models-perform-reasoning-via-chain-of-thought/" target="_blank" rel="noopener">Language Models Perform Reasoning via Chain of Thought</a> — Wei and Zhou, Google Research blog, May 2022. A five-minute version by the authors.
+@@ 59
+<a href="https://arxiv.org/abs/2203.11171" target="_blank" rel="noopener">Self-Consistency Improves Chain of Thought Reasoning in Language Models</a> — Wang et al., Google, ICLR 2023. Sample many chains and take a majority vote; the first big follow-up.
+@@ 60
+<a href="https://arxiv.org/abs/2205.11916" target="_blank" rel="noopener">Large Language Models are Zero-Shot Reasoners</a> — Kojima et al., University of Tokyo and Google, NeurIPS 2022. The "Let's think step by step" result.
+@@ 61
+<a href="https://arxiv.org/abs/2110.14168" target="_blank" rel="noopener">Training Verifiers to Solve Math Word Problems</a> — Cobbe et al., OpenAI, 2021. Introduces GSM8K and the fine-tuned-plus-verifier baseline that chain of thought beat.
+@@ 62
+<a href="https://arxiv.org/abs/2204.02311" target="_blank" rel="noopener">PaLM: Scaling Language Modeling with Pathways</a> — Chowdhery et al., Google, 2022. The 540B model behind the headline numbers.
+@@ 63
+<a href="https://arxiv.org/abs/2206.07682" target="_blank" rel="noopener">Emergent Abilities of Large Language Models</a> — Wei et al., 2022. The companion paper arguing that abilities like chain of thought switch on with scale.

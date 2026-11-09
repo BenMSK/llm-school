@@ -1,0 +1,130 @@
+@@ 1
+<span class="eyebrow">2023 · University of Washington</span>
+@@ 2
+QLoRA: Efficient Finetuning of Quantized LLMs
+@@ 3
+Let a single 48 GB GPU fine-tune a 65B-parameter model by freezing it in 4-bit and training LoRA adapters on top, with no measurable quality loss.
+@@ 4
+<a href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener">arXiv:2305.14314</a> · Dettmers, Pagnoni, Holtzman, Zettlemoyer · NeurIPS 2023
+@@ 5
+Store the frozen base model in a new 4-bit format (NF4), quantize the quantization constants too (double quantization), page optimizer memory to the CPU during spikes, and backpropagate through the 4-bit weights into 16-bit LoRA adapters; the result matched 16-bit fine-tuning and produced Guanaco, a chatbot that reached 99.3% of ChatGPT's score on the Vicuna benchmark after a day on one GPU.
+@@ 6
+Remember LoRA, where you leave the big library alone and only write a thin notebook of sticky notes? QLoRA fixes the other problem: the library itself is too big to fit in your room. The trick is to shrink every book. Instead of writing each number in the books with lots of decimal places, you round each one to the nearest of just sixteen allowed values, chosen cleverly so the rounding hurts as little as possible. The books now take a quarter of the space. You still cannot write in the shrunken books, but you never needed to; you only write in the sticky-note notebook, which stays full size. Two more tricks: the little labels that say how to un-shrink each page are themselves shrunk, and if your desk gets too crowded for a moment, you move some papers to the floor and pick them up later instead of giving up. With all that, a model that used to need a room full of computers fits on one card in a gaming PC.
+@@ 7
+<a href="#p-lora">LoRA</a> made the <em>trainable</em> part of fine-tuning tiny, but the frozen base model still has to sit in GPU memory in 16-bit: 65B parameters times 2 bytes is 130 GB before you add activations. Full 16-bit fine-tuning of LLaMA 65B needs more than 780 GB of GPU memory once gradients and optimizer state are counted. <a class="src" href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener">Dettmers 2023</a> So in early 2023 the largest open models could only be fine-tuned by people with a rack of A100s. The goal was to get the 65B model under 48 GB, the memory of one professional GPU, without losing quality (see <a href="#d10">Day 10</a> for quantization basics).
+@@ 8 attr
+Memory requirements of full fine-tuning, LoRA and QLoRA
+@@ 9
+<a class="src" href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener">Figure 1, Dettmers et al. 2023</a> Full fine-tuning keeps a 16-bit model plus a huge 32-bit optimiser state. LoRA shrinks the optimiser state to the small adapters. QLoRA also shrinks the frozen model to 4 bits and pages optimiser memory to the CPU when the GPU runs out.
+@@ 10
+Quantize the frozen weights to 4 bits, but keep the gradients and adapters in 16-bit, and dequantize on the fly only for the matrix multiply. Three pieces make this work. <strong>4-bit NormalFloat (NF4)</strong> is a data type whose sixteen levels are placed at the quantiles of a normal distribution, which is the shape pretrained weights have; the paper shows this is information-theoretically optimal for such data and beats the plain 4-bit float used before. <strong>Double quantization</strong> quantizes the per-block scaling constants themselves from 32-bit to 8-bit, saving about 0.37 bits per parameter, roughly 3 GB on a 65B model. <strong>Paged optimizers</strong> use NVIDIA unified memory so optimizer states can spill to CPU RAM during the memory spikes caused by gradient checkpointing, instead of crashing with an out-of-memory error.
+@@ 11
+Load the base model and cut each weight matrix into blocks of 64 values. Store every value as a 4-bit NF4 index plus one scale per block.
+@@ 12
+Quantize the block scales themselves to 8-bit, with a second-level scale per 256 blocks (double quantization).
+@@ 13
+Attach LoRA adapters in 16-bit to <em>every</em> linear layer, not only attention; Figure 2 shows this is needed to match full fine-tuning.
+@@ 14
+Forward pass: for each layer, dequantize the 4-bit block to 16-bit, multiply, add the LoRA path, discard the dequantized copy.
+@@ 15
+Backward pass: gradients flow through the dequantized weights into the adapters only; the 4-bit weights never change.
+@@ 16
+Optimizer states live in paged memory and are evicted to CPU when the GPU fills.
+@@ 17
+Fine-tune Guanaco models (7B to 65B) on the OASST1 conversation dataset; the 65B run takes 24 hours on one 48 GB GPU.
+@@ 18
+The memory arithmetic is the whole point. A 65B model in NF4 is about 33 GB of weights; the paper's Guanaco 65B fits in 41 GB with adapters and overhead, versus 130 GB just for 16-bit weights.
+@@ 19
+Two kinds of result: quality parity with 16-bit, and a chatbot built on the method. Vicuna-benchmark numbers are GPT-4 judgments relative to ChatGPT. <a class="src" href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener">Dettmers 2023</a>
+@@ 20
+Model (Table 6)
+@@ 21
+Memory, 4-bit
+@@ 22
+Vicuna score vs ChatGPT
+@@ 23
+Guanaco 65B
+@@ 24
+41 GB
+@@ 25
+Guanaco 33B
+@@ 26
+21 GB
+@@ 27
+Guanaco 13B
+@@ 28
+10 GB
+@@ 29
+Guanaco 7B
+@@ 30
+5 GB
+@@ 31
+Data type (Table 4, mean 5-shot MMLU, LLaMA 7B–65B)
+@@ 32
+Score
+@@ 33
+BFloat16 (16-bit LoRA)
+@@ 34
+NF4 + double quantization (QLoRA)
+@@ 35
+FP4 (plain 4-bit float)
+@@ 36
+In an Elo tournament judged by GPT-4 (Table 1), Guanaco 65B (1022) and 33B (992) ranked above ChatGPT (966), with GPT-4 itself far ahead at 1348. The authors fine-tuned more than a thousand models across eight instruction datasets, and two findings from that sweep are worth more than the leaderboard: dataset <em>choice</em> moved MMLU by 1.5 to 8 points while dataset <em>size</em> moved it by at most 0.5, and the dataset that was best for MMLU (FLAN v2) was the worst for chat quality, while 9,000 OASST1 conversations beat a 450,000-example FLAN v2 subset on the Vicuna benchmark.
+@@ 37
+QLoRA is the reason "fine-tune a 30B or 70B model on one GPU" is a sentence that makes sense. Hugging Face shipped the integration the next day: 4-bit loading in bitsandbytes, LoRA via PEFT, a tutorial blog co-written by the authors. <a class="src" href="https://huggingface.co/blog/4bit-transformers-bitsandbytes" target="_blank" rel="noopener">Belkada 2023</a> NF4 became the default 4-bit type for training in bitsandbytes. <a class="src" href="https://huggingface.co/docs/bitsandbytes/index" target="_blank" rel="noopener">bitsandbytes docs</a> Beyond the tooling, the paper's evaluation chapter is a quiet warning that <a href="#d13">Day 13</a> repeats: academic benchmarks and chat quality are different things, and a strong model judging outputs is a cheap, imperfect, but useful stand-in for people.
+@@ 38
+Dequantizing on every forward pass costs time, so QLoRA training is slower per step than 16-bit LoRA, and serving a 4-bit model well needs custom kernels. The parity claims were tested on MMLU-style tasks and chat; the paper itself flags that it did not test 33B and 65B at full 16-bit fine-tuning because that was too expensive. The Vicuna benchmark has only 80 prompts, and GPT-4-as-judge has known biases (the authors discuss order effects in Section 5.2). Later quantization methods target inference rather than training: GPTQ, which quantizes a trained model layer by layer with second-order information, is the usual companion. <a class="src" href="https://arxiv.org/abs/2210.17323" target="_blank" rel="noopener">Frantar 2022</a> As of October 2026, QLoRA remains the standard way to adapt a large open-weights model on limited hardware, usually combined with a preference stage such as <a href="#p-dpo">DPO</a>.
+@@ 39
+Figure 1 compares the memory footprint of full fine-tuning, LoRA and QLoRA in one picture. Section 3 (two pages) explains NF4, double quantization and paged optimizers; the NF4 construction is the only tricky part. Table 4 is the parity result, Table 6 the Guanaco results. Section 5.2 on evaluation and Section 6.2 and 8 on limitations are more honest than most papers and worth reading. Skip Section 2 if you have read the LoRA review. About 45 minutes.
+@@ 40
+Q1. In QLoRA, which parts of the model are stored in 4-bit?
+@@ 41
+The LoRA adapters
+@@ 42
+The gradients
+@@ 43
+The optimizer states
+@@ 44
+Only the frozen base-model weights
+@@ 45
+Answer 4. Adapters, gradients and the matrix multiplies are 16-bit; the frozen weights are dequantized on the fly from NF4.
+@@ 46
+Q2. What does "double quantization" quantize?
+@@ 47
+The per-block scaling constants produced by the first quantization
+@@ 48
+The adapters a second time
+@@ 49
+The activations
+@@ 50
+The tokenizer vocabulary
+@@ 51
+Answer 1. Each block of 64 weights has a 32-bit scale; storing those scales in 8-bit saves about 0.37 bits per parameter.
+@@ 52
+Q3. Which dataset gave the best chatbot quality in the paper's sweep?
+@@ 53
+FLAN v2, because it had 450,000 examples
+@@ 54
+OASST1, with about 9,000 high-quality conversations
+@@ 55
+Alpaca, because it was GPT-generated
+@@ 56
+All datasets performed the same
+@@ 57
+Answer 2. Small but high-quality OASST1 won on the Vicuna benchmark, while FLAN v2 was best on MMLU and worst on chat, showing the two measure different things.
+@@ 58
+<a href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener">QLoRA: Efficient Finetuning of Quantized LLMs</a> — Dettmers, Pagnoni, Holtzman, Zettlemoyer, University of Washington, NeurIPS 2023. The paper.
+@@ 59
+<a href="https://proceedings.neurips.cc/paper_files/paper/2023/hash/1feb87871436031bdc0f2beaa62a049b-Abstract-Conference.html" target="_blank" rel="noopener">NeurIPS 2023 proceedings entry</a> — NeurIPS, 2023. The published version.
+@@ 60
+<a href="https://github.com/artidoro/qlora" target="_blank" rel="noopener">artidoro/qlora</a> — GitHub, 2023. Official code, including the Guanaco training scripts.
+@@ 61
+<a href="https://huggingface.co/blog/4bit-transformers-bitsandbytes" target="_blank" rel="noopener">Making LLMs even more accessible with bitsandbytes, 4-bit quantization and QLoRA</a> — Belkada, Dettmers, Pagnoni, Gugger, Mangrulkar, Hugging Face blog, May 2023. The practical tutorial.
+@@ 62
+<a href="https://huggingface.co/docs/bitsandbytes/index" target="_blank" rel="noopener">bitsandbytes documentation</a> — Hugging Face. The library that implements NF4, LLM.int8() and 8-bit optimizers.
+@@ 63
+<a href="https://arxiv.org/abs/2208.07339" target="_blank" rel="noopener">LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale</a> — Dettmers et al., 2022. The authors' earlier 8-bit work and the origin of block-wise quantization in bitsandbytes.
+@@ 64
+<a href="https://arxiv.org/abs/2210.17323" target="_blank" rel="noopener">GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers</a> — Frantar et al., 2022. The main alternative for inference-time 4-bit weights.
+@@ 65
+<a href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">LoRA: Low-Rank Adaptation of Large Language Models</a> — Hu et al., ICLR 2022. The adapter method QLoRA builds on.

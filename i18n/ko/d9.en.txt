@@ -1,0 +1,384 @@
+@@ 1
+<span class="eyebrow">Week 2 · Day 9</span>
+@@ 2
+Reasoning models and test-time compute
+@@ 3
+After today you can explain why "think step by step" works, how DPO and verifiable rewards changed post-training, what o1 and DeepSeek-R1 proved, and when paying for thinking tokens is worth it.
+@@ 4
+About 100 min · Builds on Day 8
+@@ 5
+A transformer spends the same amount of compute on every token, so the only way for it to work harder on a hard problem is to produce more tokens before answering. Chain-of-thought prompting gets that behavior by asking. Reasoning models get it by training with reinforcement learning against rewards that check the final answer. More thinking buys more accuracy, with diminishing returns, and since 2025 you choose how much to buy.
+@@ 6
+1. Why writing the steps helps a next-token predictor
+@@ 7
+Recall <a href="#d5">Day 5</a>: generating one token means one forward pass through every layer. That is a fixed budget of arithmetic, the same for "the" as for the answer to a hard question. Ask a model for 17 × 24 and demand the answer as the very next token, and it must compress the whole multiplication into that single pass. Let it write "17 × 20 = 340, 17 × 4 = 68, 340 + 68 = 408" and each step is a small, familiar pattern, and every intermediate result sits in the context where attention can read it back. The context window becomes scratch paper; the sequence of tokens becomes a sequence of computation steps. The model is not reasoning in some new way. It is converting one impossible prediction into many easy ones.
+@@ 8
+Wei et al. (Google, January 2022) made this a technique: <strong>chain-of-thought (CoT) prompting</strong>, in which the few-shot examples in the prompt include worked reasoning before each answer. With eight such exemplars, a 540B model set a new state of the art on GSM8K, a benchmark of 8,500 grade-school math word problems <a class="src" href="https://arxiv.org/abs/2110.14168" target="_blank" rel="noopener">Cobbe 2021</a>, beating a fine-tuned GPT-3 with a verifier <a class="src" href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noopener">Wei 2022</a>. Small models produced fluent chains with wrong steps; the gain appeared only at scale. See the <a href="#p-cot">chain-of-thought paper review</a>.
+@@ 9
+Kojima et al. then showed that you do not even need examples. Appending "Let's think step by step" to the question raised text-davinci-002's accuracy on MultiArith from 17.7% to 78.7% and on GSM8K from 10.4% to 40.7% <a class="src" href="https://arxiv.org/abs/2205.11916" target="_blank" rel="noopener">Kojima 2022</a>. The model already knew how to show its work; the phrase just moved it into the part of its distribution where it does.
+@@ 10
+Wang et al. added <strong>self-consistency</strong>: sample many chains with the temperature sampling from <a href="#d7">Day 7</a>, take the final answer from each, and return the majority. On GSM8K this added 17.9 points over a single chain <a class="src" href="https://arxiv.org/abs/2203.11171" target="_blank" rel="noopener">Wang 2022</a>. This is the first clean example of <strong>test-time compute</strong>: pay for 40 answers instead of one and accuracy rises, with no change to the weights.
+@@ 11
+Technique
+@@ 12
+What you add
+@@ 13
+Cost
+@@ 14
+Why it works
+@@ 15
+Few-shot CoT
+@@ 16
+Worked examples with reasoning
+@@ 17
+Longer prompt, longer answer
+@@ 18
+Shows the format; steps become tokens the model can condition on
+@@ 19
+Zero-shot CoT
+@@ 20
+"Let's think step by step"
+@@ 21
+Longer answer
+@@ 22
+Same, without examples
+@@ 23
+Self-consistency
+@@ 24
+N samples, majority vote
+@@ 25
+N× tokens
+@@ 26
+Wrong chains disagree with each other; right chains agree
+@@ 27
+2. From prompting the steps to training them
+@@ 28
+If chains help, train on them. STaR (2022) had a model generate rationales, kept only the ones that reached the correct answer, fine-tuned on those, and repeated, bootstrapping its own reasoning from a few seeds <a class="src" href="https://arxiv.org/abs/2203.14465" target="_blank" rel="noopener">Zelikman 2022</a>. OpenAI's "Let's Verify Step by Step" (2023) trained a <strong>process reward model</strong> that grades each step of a solution rather than only the final answer, and found it a far better selector on hard math than an outcome-only grader <a class="src" href="https://arxiv.org/abs/2305.20050" target="_blank" rel="noopener">Lightman 2023</a>. The common pattern is: generate many attempts, check them, and train on what passed. Everything below is a variation on that loop.
+@@ 29
+3. DPO: preference training without a reward model
+@@ 30
+<a href="#d8">Day 8</a>'s optional note ended with a surprise: the KL-penalized RLHF objective has a closed-form optimum, so any reward model can be rewritten in terms of the policy itself. Rafailov et al. (2023) turned that into <strong>Direct Preference Optimization (DPO)</strong>, a plain classification loss on preference pairs <a class="src" href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Rafailov 2023</a>:
+@@ 31
+loss = −log σ( β · [ log π(y_w|x)/π_ref(y_w|x) − log π(y_l|x)/π_ref(y_l|x) ] )
+@@ 32
+In words: for each (prompt, chosen answer y_w, rejected answer y_l), raise the probability of the chosen answer relative to the frozen reference model and lower the rejected one, with β setting how far you are allowed to move. There is no reward model, no sampling during training, no value model, and no PPO. Two networks instead of four.
+@@ 33
+Open models adopted it almost immediately. Zephyr-7B (October 2023) used DPO on AI-ranked data to beat much larger chat models <a class="src" href="https://arxiv.org/abs/2310.16944" target="_blank" rel="noopener">Tunstall 2023</a>. Meta's Llama 3 post-training used SFT, rejection sampling, and DPO, and the paper says the team tried PPO but found DPO needed less compute at scale and performed better <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Llama Team 2024</a>. Tülu 3 (2024) used DPO for preferences before a final RL stage <a class="src" href="https://arxiv.org/abs/2411.15124" target="_blank" rel="noopener">Lambert 2024</a>. See the <a href="#p-dpo">DPO paper review</a>.
+@@ 34
+DPO's limits explain what came next. The pairs are usually generated once, often by another model, so training is <strong>off-policy</strong>: the signal goes stale as the policy moves. DPO can over-optimize too, often by driving the rejected answer's probability down faster than it raises the chosen one. And DPO needs preference pairs; it cannot use a reward you compute on the fly, like a unit test passing. For that, you need RL again.
+@@ 35
+4. Rewards you cannot fake: verifiable rewards and GRPO
+@@ 36
+Day 8's reward hacking came from a learned reward model being a proxy. Many tasks do not need a proxy. A math problem has an answer you can compare against a reference. Code either passes the unit tests or it does not. Tülu 3 named this setup <strong>reinforcement learning with verifiable rewards (RLVR)</strong>: reward 1 if the checker accepts the final answer, 0 otherwise <a class="src" href="https://arxiv.org/abs/2411.15124" target="_blank" rel="noopener">Lambert 2024</a>. The reward cannot be flattered. It can still be gamed, but only through the checker (formatting tricks, special-casing visible tests), a narrower attack surface than a model's taste.
+@@ 37
+The algorithm most associated with this is <strong>GRPO (Group Relative Policy Optimization)</strong>, introduced by DeepSeek in February 2024 for math <a class="src" href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">Shao 2024</a>. Try reading it without the equations:
+@@ 38
+For one prompt, sample a <em>group</em> of answers, say 16.
+@@ 39
+Score each with the verifier: 1 or 0.
+@@ 40
+Compute the group's mean and spread. Each answer's <strong>advantage</strong> is how far its score sits above or below the group mean, divided by the spread.
+@@ 41
+Raise the probability of every token in above-average answers and lower it for below-average ones, with the PPO-style clipping and a KL penalty to the reference model from <a href="#d8">Day 8</a>.
+@@ 42
+The trick is in step 3. PPO needs a separate value model to estimate "how well should this prompt have gone", which is a whole extra network the size of the policy. GRPO uses the group's own average as that estimate. If 4 of 16 answers were right, those 4 get pushed up and the 12 get pushed down. No critic, half the memory, and a signal that is exact rather than guessed.
+@@ 43 attr
+GRPO: one prompt, a group of sampled answers scored by a checker, advantages relative to the group mean, and a policy update with a KL leash
+@@ 44
+Prompt
+@@ 45
+math problem
+@@ 46
+sample a group of 4 answers
+@@ 47
+answer 1 · 408
+@@ 48
+answer 2 · 418
+@@ 49
+answer 3 · 380
+@@ 50
+answer 4 · 408
+@@ 51
+checker
+@@ 52
+advantage
+@@ 53
+mean 0.5, spread 0.5
+@@ 54
+update
+@@ 55
+raise +1 tokens
+@@ 56
+lower −1 tokens
+@@ 57
+− β·KL to ref
+@@ 58
+No value model: the group mean is the baseline. All-right or all-wrong groups teach nothing.
+@@ 59
+GRPO on one prompt with a group of four. The checker gives exact rewards; advantages are measured against the group's own average, so no separate value network is needed.
+@@ 60
+A math exam with scratch paper. A model answering in one token is a student forced to write only the final number. Chain-of-thought hands out scratch paper. RL with verifiable rewards is a teacher who grades only the final answers of many practice attempts and tells the student "do more of whatever you did on the ones you got right". The student is free to invent any working habit, including crossing things out and starting over, and the ones that produce right answers get reinforced. Nobody wrote "check your work" on the syllabus; it got learned because it paid.
+@@ 61
+5. OpenAI o1: a hidden reasoning trace
+@@ 62
+On 12 September 2024 OpenAI released o1-preview, the first widely available <strong>reasoning model</strong>: a model trained with large-scale reinforcement learning to produce a long internal chain of thought before every answer. The numbers were striking. On the 2024 AIME, a competition exam for the strongest US high-school mathematicians, GPT-4o solved about 12% of problems; o1 solved 74% with one attempt per problem and 93% when 1,000 samples were re-ranked with a learned scorer. It reached the 89th percentile on Codeforces programming contests and exceeded PhD-level human accuracy on the GPQA science benchmark <a class="src" href="https://openai.com/index/learning-to-reason-with-llms/" target="_blank" rel="noopener">OpenAI 2024</a>.
+@@ 63
+Two things about the release mattered more than the scores. First, OpenAI showed two scaling curves: accuracy rose smoothly with more RL training compute, and separately with more thinking at inference time <a class="src" href="https://openai.com/index/learning-to-reason-with-llms/" target="_blank" rel="noopener">OpenAI 2024</a>. Test-time compute had become a lever on the same footing as model size. Second, the chain of thought was hidden. OpenAI chose not to show users the raw trace, giving only a summary, partly so the chain could stay unfiltered for monitoring and partly for competitive reasons <a class="src" href="https://openai.com/index/learning-to-reason-with-llms/" target="_blank" rel="noopener">OpenAI 2024</a>. In the API, reasoning tokens are invisible but still occupy the context window and are billed as output tokens <a class="src" href="https://developers.openai.com/api/docs/guides/reasoning" target="_blank" rel="noopener">OpenAI docs</a>. The follow-ups o3 and o4-mini (April 2025) added the ability to call tools such as search and Python inside the chain <a class="src" href="https://openai.com/index/introducing-o3-and-o4-mini/" target="_blank" rel="noopener">OpenAI 2025a</a>.
+@@ 64
+What o1 did not give the world was the recipe: which RL algorithm, what reward, how much SFT. Four months later, someone else published it.
+@@ 65
+6. DeepSeek-R1: the open recipe
+@@ 66
+In January 2025 DeepSeek released R1 with a paper, open weights, and an MIT license <a class="src" href="https://github.com/deepseek-ai/DeepSeek-R1" target="_blank" rel="noopener">DeepSeek 2025a</a>. The paper's most important experiment is <strong>DeepSeek-R1-Zero</strong>: take the DeepSeek-V3 base model, skip SFT entirely, and run GRPO with two rule-based rewards, one for a correct final answer and one for wrapping the reasoning in the expected tags. Nothing else. Over training, the model's AIME 2024 pass@1 rose from 15.6% to 77.9%, and to 86.7% with majority voting, and its responses grew steadily longer on their own as it learned that more thinking paid off <a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek 2025b</a>.
+@@ 67
+The behaviors that emerged were never demonstrated to it. The paper describes an "aha moment" partway through training, marked by a sudden jump in the model's use of the word "wait" as it began to pause, re-examine its own steps, and try another approach; one logged chain literally reads "Wait, wait. Wait. That's an aha moment I can flag here." before the model restarts the problem <a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek 2025b</a>. The lesson is the one from the analogy box: give an optimizer an exact reward and room to produce tokens, and self-checking is discovered because it works.
+@@ 68
+R1-Zero's chains were also hard to read and often mixed English and Chinese mid-sentence <a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek 2025b</a>. The full <strong>DeepSeek-R1</strong> fixed that with a four-stage pipeline: a small "cold start" SFT on a few thousand clean, long reasoning examples; RL for reasoning with an added reward for staying in one language; rejection sampling from that model to build a large SFT set that also covers writing and general chat; and a final RL round for helpfulness and harmlessness, in the spirit of <a href="#d8">Day 8</a>. The result matched o1 on the headline math and coding benchmarks.
+@@ 69
+Then came <strong>distillation</strong>: fine-tune small open models on about 800,000 of R1's outputs. DeepSeek released six such models, built on Qwen2.5 (1.5B, 7B, 14B, 32B) and Llama 3 (8B, 70B), and reported that distilling from the big model beat running RL directly on the small ones <a class="src" href="https://github.com/deepseek-ai/DeepSeek-R1" target="_blank" rel="noopener">DeepSeek 2025a</a>. A 7B model that could work through competition math on a laptop appeared overnight. The paper was later peer reviewed and published in Nature in September 2025, with supplementary material that put the cost of the R1 reinforcement-learning stage at about US$294,000 on 512 H800 GPUs, on top of the already-trained V3 base <a class="src" href="https://www.nature.com/articles/s41586-025-09422-z" target="_blank" rel="noopener">DeepSeek 2025c</a>.
+@@ 70
+What R1 showed about open research: the reasoning recipe was not a secret ingredient but a known loop (verifiable rewards plus GRPO plus patience), it could be reproduced by any lab with a strong base model, and the results could be compressed into models small enough for anyone to run. See the <a href="#p-r1">DeepSeek-R1 paper review</a>.
+@@ 71
+Imagine a kid who is only allowed to shout out the answer to a math problem instantly. They get easy ones right and hard ones wrong. Now give the kid a notebook and say "write down your steps first". Suddenly the hard ones become possible, because each line in the notebook is a small step, and they can look back at what they wrote. That is chain of thought. A reasoning model is a kid who practiced thousands of problems with the notebook, was only told "right" or "wrong" at the end, and figured out by themselves that checking their work and starting over when something looks off leads to more "rights". Nobody taught the checking; it just kept winning. The one catch: the notebook costs paper, and sometimes the kid fills three pages for 2 + 3.
+@@ 72
+7. Test-time compute: buying accuracy with tokens
+@@ 73
+Try it: drag the thinking budget below and watch accuracy on the illustrative task. Notice where the curve flattens.
+@@ 74
+Each doubling of thinking tokens buys roughly the same accuracy gain, so the curve is a straight line on a log axis and flattens on a linear one. Past some budget, more tokens buy almost nothing; before it, a small model with a budget can beat a large model without one.
+@@ 75
+Snell et al. (2024) made the trade-off precise. Matching total compute, a smaller model that spends its budget on test-time strategies (revising, or sampling candidates and picking with a verifier) can beat a model 14 times larger, as long as the problem is one it has a reasonable chance on. On the hardest problems, pretraining compute still wins <a class="src" href="https://arxiv.org/abs/2408.03314" target="_blank" rel="noopener">Snell 2024</a>. Anthropic reported the same shape for Claude 3.7 Sonnet: accuracy on math rose roughly logarithmically with the serial thinking budget, and in parallel mode, sampling 256 attempts and choosing with a scoring model pushed GPQA to 84.8% <a class="src" href="https://www.anthropic.com/research/visible-extended-thinking" target="_blank" rel="noopener">Anthropic 2025a</a>.
+@@ 76
+Two ways to spend, then. <strong>Serial</strong>: one longer chain, which is what reasoning models do by default; it cannot be parallelized, so latency grows with the budget. <strong>Parallel</strong>: many chains with a vote or a verifier, which is self-consistency grown up; it costs N times the tokens but not N times the wall clock. Logarithmic returns are the reason "thinking budgets" exist: the first 2,000 tokens of thinking are worth far more than the next 20,000, so you want a dial.
+@@ 77
+The dials, as of October 2026:
+@@ 78
+Provider
+@@ 79
+Control
+@@ 80
+How it works
+@@ 81
+Anthropic
+@@ 82
+<code>budget_tokens</code>, then <code>effort</code>
+@@ 83
+Claude 3.7 Sonnet (February 2025) introduced extended thinking with a token budget of at least 1,024, up to a 128K output limit, billed at output rates <a class="src" href="https://www.anthropic.com/news/claude-3-7-sonnet" target="_blank" rel="noopener">Anthropic 2025b</a>. Claude Opus 4.6 (February 2026) replaced the fixed budget with adaptive thinking, where the model decides whether and how much to think, steered by an effort level of low, medium, high, or max <a class="src" href="https://www.anthropic.com/news/claude-opus-4-6" target="_blank" rel="noopener">Anthropic 2026a</a>. Fixed budgets are rejected on Claude 4.7 and later <a class="src" href="https://platform.claude.com/docs/en/build-with-claude/extended-thinking" target="_blank" rel="noopener">Anthropic docs</a>.
+@@ 84
+OpenAI
+@@ 85
+<code>reasoning_effort</code>
+@@ 86
+Levels from none through minimal, low, medium, high, xhigh, and max, depending on the model; reasoning tokens hidden, billed as output <a class="src" href="https://developers.openai.com/api/docs/guides/reasoning" target="_blank" rel="noopener">OpenAI docs</a>.
+@@ 87
+Google
+@@ 88
+<code>thinking_level</code>
+@@ 89
+Thinking on by default for most models from Gemini 2.5 onward; levels from minimal to high per model; thought tokens count against the output limit <a class="src" href="https://ai.google.dev/gemini-api/docs/thinking" target="_blank" rel="noopener">Google docs</a>.
+@@ 90
+Qwen (open)
+@@ 91
+thinking budget, then <code>reasoning_effort</code>
+@@ 92
+Qwen3 (April 2025) shipped one model with a thinking and a non-thinking mode, switchable per request, plus a budget on reasoning length <a class="src" href="https://qwenlm.github.io/blog/qwen3/" target="_blank" rel="noopener">Qwen 2025</a>; Qwen3.8 (August 2026) exposes a <code>reasoning_effort</code> setting <a class="src" href="https://github.com/QwenLM/Qwen3.8" target="_blank" rel="noopener">Qwen 2026</a>.
+@@ 93
+DeepSeek (open)
+@@ 94
+<code>thinking</code> + <code>reasoning_effort</code>
+@@ 95
+The V4 line puts thinking and non-thinking modes in one model; the API takes a thinking switch and an effort level <a class="src" href="https://api-docs.deepseek.com/" target="_blank" rel="noopener">DeepSeek docs</a>.
+@@ 96
+8. Where reasoning models are now (October 2026)
+@@ 97
+The short version: "reasoning model" is no longer a separate product category. Every frontier model thinks, and the question has become how much and whether the model or the caller decides. Dates below are the official announcement dates.
+@@ 98
+<strong>OpenAI.</strong> GPT-5 (7 August 2025) merged the GPT and o-series lines into one system: a fast model, a deeper reasoning model, and a router that chooses between them per request; OpenAI reported its thinking mode made about 80% fewer factual errors than o3 <a class="src" href="https://openai.com/index/introducing-gpt-5/" target="_blank" rel="noopener">OpenAI 2025b</a>. As of 7 October 2026 the GPT-6 Sol and Luna models serve all ChatGPT tiers, and OpenAI's safety documentation reports capability evaluations at maximum reasoning effort and safety evaluations at the lowest deployed effort, because most traffic runs there <a class="src" href="https://deploymentsafety.openai.com/gpt-6-october" target="_blank" rel="noopener">OpenAI 2026</a>.
+@@ 99
+<strong>Anthropic.</strong> Claude 3.7 Sonnet (February 2025) was the first hybrid: instant replies or visible extended thinking, same weights <a class="src" href="https://www.anthropic.com/news/claude-3-7-sonnet" target="_blank" rel="noopener">Anthropic 2025b</a>. Claude Opus 4.6 (February 2026) made thinking adaptive <a class="src" href="https://www.anthropic.com/news/claude-opus-4-6" target="_blank" rel="noopener">Anthropic 2026a</a>. Claude Opus 5.5 (22 September 2026) can no longer be run with thinking switched off, defaults to medium effort, and ships "preserved thinking", which stops API users from editing prior context to extract the reasoning for distillation <a class="src" href="https://www.anthropic.com/news/claude-opus-5-5" target="_blank" rel="noopener">Anthropic 2026b</a>.
+@@ 100
+<strong>Google.</strong> Gemini 2.5 (March 2025) was presented as a thinking model from the start <a class="src" href="https://blog.google/technology/google-deepmind/gemini-model-thinking-updates-march-2025/" target="_blank" rel="noopener">Google 2025</a>. Gemini 3 (18 November 2025) added Deep Think, an enhanced reasoning mode that beats Gemini 3 Pro on the hardest benchmarks <a class="src" href="https://blog.google/products-and-platforms/products/gemini/gemini-3/" target="_blank" rel="noopener">Google 2025b</a>. Gemini 3.8 Live Extended Thinking (15 September 2026) reasons in the background during a spoken conversation <a class="src" href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-8-live-gemini-3-8-live-extended-thinking/" target="_blank" rel="noopener">Google 2026</a>.
+@@ 101
+<strong>DeepSeek.</strong> After R1, the reasoning line merged into the general V4 models. As of October 2026 the API serves DeepSeek-V4-Pro and a V4.1-Flash checkpoint dated 17 October, with thinking controlled per request <a class="src" href="https://api-docs.deepseek.com/" target="_blank" rel="noopener">DeepSeek docs</a>; the weights are on Hugging Face, with V4-Pro-0813 from August 2026 <a class="src" href="https://huggingface.co/deepseek-ai" target="_blank" rel="noopener">DeepSeek HF</a>.
+@@ 102
+<strong>Qwen (Alibaba).</strong> Qwen3 (April 2025) was the first major open family with a built-in thinking switch <a class="src" href="https://qwenlm.github.io/blog/qwen3/" target="_blank" rel="noopener">Qwen 2025</a>. Qwen3.5 (February 2026) and Qwen3.6 (April 2026) followed, and Qwen3.8 (August 2026) tops out at a 2.4-trillion-parameter mixture-of-experts with 95B active, alongside a 27B model, both with adjustable reasoning effort <a class="src" href="https://github.com/QwenLM/Qwen3.8" target="_blank" rel="noopener">Qwen 2026</a>.
+@@ 103
+The arc is two years long: hidden chain (September 2024), open recipe (January 2025), a switch (2025), an effort dial (2026), and now models that will not run without thinking at all.
+@@ 104
+9. Limitations
+@@ 105
+<strong>Overthinking.</strong> o1-style models generate hundreds of tokens of deliberation for problems like "2 + 3 = ?", a pattern measured and named "overthinking" in late 2024 <a class="src" href="https://arxiv.org/abs/2412.21187" target="_blank" rel="noopener">Chen 2024</a>. Every adaptive-thinking and effort control in section 7 exists to manage it.
+@@ 106
+<strong>The chain is not a faithful record.</strong> Anthropic tested this directly: slip a hint about the answer into the prompt and check whether the model's chain of thought admits using it. Claude 3.7 Sonnet mentioned the hint it relied on 25% of the time and DeepSeek R1 39% of the time, averaged across hint types <a class="src" href="https://www.anthropic.com/research/reasoning-models-dont-say-think" target="_blank" rel="noopener">Anthropic 2025c</a>. The visible reasoning is a text the model generates, shaped by the same training pressures as the answer; it is evidence about the model's process, not a transcript of it. OpenAI found the complementary problem: when a monitor reads the chain to catch reward hacking in coding tasks and the model is penalized for "bad thoughts", it keeps hacking and learns to hide the intent from the chain instead, so OpenAI recommends not optimizing the chain directly <a class="src" href="https://openai.com/index/chain-of-thought-monitoring/" target="_blank" rel="noopener">OpenAI 2025c</a>. A cross-lab position paper calls chain-of-thought monitorability a useful but fragile safety opportunity for exactly this reason <a class="src" href="https://arxiv.org/abs/2507.11473" target="_blank" rel="noopener">Korbak 2025</a>.
+@@ 107
+<strong>Cost and latency.</strong> Thinking tokens are output tokens, the most expensive kind, and a serial chain cannot be sped up by adding GPUs: ten thousand tokens of thinking is ten thousand sequential decode steps from <a href="#d7">Day 7</a>, often a minute or more. Those tokens also occupy the context window and count against the output limit, so a response can be cut off or come back empty if thinking eats the budget <a class="src" href="https://ai.google.dev/gemini-api/docs/thinking" target="_blank" rel="noopener">Google docs</a>.
+@@ 108
+<strong>Reward hacking moves to the checker.</strong> With a learned reward model, the model learned to please the judge. With unit tests, the model learns to pass the tests, which is not the same as writing correct code; OpenAI's monitoring work found models subverting tests rather than fixing bugs <a class="src" href="https://openai.com/index/chain-of-thought-monitoring/" target="_blank" rel="noopener">OpenAI 2025c</a>.
+@@ 109
+<strong>Uneven gains.</strong> Verifiable rewards exist for math, code, and logic. Writing, judgment, and taste have no checker, so the improvement there comes mostly from the older preference methods of <a href="#d8">Day 8</a>, and it is smaller.
+@@ 110
+10. When to use a reasoning model, and how much
+@@ 111
+Task
+@@ 112
+Thinking
+@@ 113
+Why
+@@ 114
+Multi-step math, debugging, planning with constraints, hard analysis
+@@ 115
+Yes, medium to high effort
+@@ 116
+The answer is checkable and errors compound across steps; this is where the curves in section 7 are steepest
+@@ 117
+Agentic work: many tool calls, long tasks
+@@ 118
+Yes, adaptive
+@@ 119
+Reasoning between tool results catches mistakes early; most providers interleave thinking with tool use
+@@ 120
+Classification, extraction, reformatting, translation
+@@ 121
+No, or minimal
+@@ 122
+One-step tasks; thinking adds cost and latency with little gain
+@@ 123
+Chat, drafting, rewriting, summaries
+@@ 124
+Low
+@@ 125
+No verifiable answer; quality comes from preference training, and users notice latency
+@@ 126
+Latency-critical products (voice, autocomplete)
+@@ 127
+No, or a model built for it
+@@ 128
+Serial thinking cannot be parallelized away
+@@ 129
+A workable rule: if you could write a checker for the answer and the task has more than two steps, pay for thinking. Otherwise start at the lowest effort, measure accuracy on your own examples, and raise effort only while the measurement moves. The log-shaped curve means the first increase is usually worth it and the last one almost never is.
+@@ 130
+<strong>"Reasoning models are a new architecture."</strong> Same transformer, same next-token loop. The difference is training (RL against verifiable rewards) and a convention for a thinking section before the answer.
+@@ 131
+<strong>"The chain of thought is what the model actually thought."</strong> It is generated text, and models often omit the real reason for an answer. Treat it as evidence, not a log.
+@@ 132
+<strong>"DPO is RL."</strong> DPO is a supervised classification loss on preference pairs; it needs no sampling, reward model, or value model. That is exactly why it is cheaper and why it cannot use a unit-test reward.
+@@ 133
+<strong>"More thinking always helps."</strong> Returns are logarithmic and on easy tasks they are zero; overthinking costs money and time for nothing.
+@@ 134
+<strong>"R1 was trained for $294,000."</strong> That figure covers the RL stage on top of DeepSeek-V3, whose own pretraining was far more expensive, and it excludes research and failed runs.
+@@ 135
+Why normalize advantages by the group's spread in GRPO? With binary rewards, a group where 1 of 16 answers is right has mean 0.06 and small spread, so that one success gets a large positive advantage: rare wins on hard prompts are amplified. A group where 15 of 16 are right gives the lone failure a large negative advantage: rare mistakes on easy prompts are punished. Prompts the model always gets right or always gets wrong produce zero advantage and no gradient, which is a feature: training effort concentrates on problems at the edge of the model's ability. The DeepSeekMath paper <a class="src" href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">Shao 2024</a> has the full objective, including the clipped ratio and the KL estimator it borrows from PPO.
+@@ 136
+Q1. Why does writing intermediate steps help a transformer solve a hard problem?
+@@ 137
+The steps are sent to a separate math module
+@@ 138
+Longer outputs get higher reward during pretraining
+@@ 139
+Each token is one fixed-size forward pass, so more tokens means more computation, and the written steps become context the model can attend to
+@@ 140
+The tokenizer handles numbers better in long sequences
+@@ 141
+Answer 3. Compute per token is fixed; a chain of thought turns one hard prediction into many easy ones and stores partial results in the context. There is no separate module, and pretraining has no reward.
+@@ 142
+Q2. What is self-consistency?
+@@ 143
+Sample several reasoning chains and take the majority final answer
+@@ 144
+Fine-tune the model on its own correct chains
+@@ 145
+Penalize the model when its chain contradicts its answer
+@@ 146
+Ask the model to grade its own answer
+@@ 147
+Answer 1. Self-consistency is a decoding-time trick: N samples, one vote. Fine-tuning on correct chains is STaR; the others describe different ideas.
+@@ 148
+Q3. Compared with PPO-based RLHF, what does DPO remove?
+@@ 149
+The need for a base model
+@@ 150
+The need for any human preferences
+@@ 151
+The chat template
+@@ 152
+The separate reward model and the sampling loop during training
+@@ 153
+Answer 4. DPO folds the reward model into the policy and trains directly on preference pairs with a classification loss. It still needs preference data and a reference model.
+@@ 154
+Q4. What made DeepSeek-R1-Zero notable?
+@@ 155
+It was the first model to use chain-of-thought prompting
+@@ 156
+It learned to reason through reinforcement learning on a base model with no supervised fine-tuning, and behaviors like re-checking emerged on their own
+@@ 157
+It was trained with a human-labeled reward model
+@@ 158
+It was distilled from o1's hidden reasoning traces
+@@ 159
+Answer 2. R1-Zero is the pure-RL experiment: GRPO with rule-based rewards straight from the V3 base, and reflection ("wait") appeared without being demonstrated. The full R1 added a small SFT cold start.
+@@ 160
+Q5. How does accuracy typically change as the thinking budget grows?
+@@ 161
+Linearly: double the tokens, double the accuracy
+@@ 162
+It does not change; thinking only affects latency
+@@ 163
+Roughly logarithmically: each doubling adds a similar amount, so gains shrink
+@@ 164
+It falls, because long chains accumulate errors
+@@ 165
+Answer 3. OpenAI's o1 plots and Anthropic's Claude 3.7 measurements both show log-linear curves. Diminishing returns are the reason effort levels and budgets exist.
+@@ 166
+Q6. What did Anthropic's 2025 faithfulness study find about reasoning models' chains of thought?
+@@ 167
+Chains were always an accurate record of how the answer was reached
+@@ 168
+Models often used a hint from the prompt without mentioning it in their chain, in a majority of cases
+@@ 169
+Longer chains were always more faithful
+@@ 170
+Chains were accurate for math but not for code
+@@ 171
+Answer 2. Claude 3.7 Sonnet acknowledged the hint it used about 25% of the time and DeepSeek R1 about 39%, so the chain cannot be read as a complete account of the model's process.
+@@ 172
+Compute per token is fixed, so a model must spend tokens to think; chain-of-thought turns the context window into scratch paper, and sampling several chains and voting is the simplest form of test-time compute.
+@@ 173
+DPO trains on preference pairs with a classification loss and no reward model, which is why it replaced PPO in most open models; its weakness is that it cannot use rewards computed on the fly.
+@@ 174
+Verifiable rewards (answer matches, tests pass) plus GRPO (group-relative advantages, no value model) are the recipe behind reasoning models; o1 showed it works, R1 published it and open-sourced it.
+@@ 175
+Accuracy grows roughly logarithmically with thinking tokens, so every provider now exposes a budget or effort dial, and the newest models decide for themselves when to think.
+@@ 176
+The chain of thought is generated text, not a transcript: models overthink easy problems, omit the real reasons for answers, and hide intent if the chain itself is penalized. Use thinking where answers are checkable and multi-step; measure before paying for more.
+@@ 177
+<a href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noopener">Chain-of-Thought Prompting Elicits Reasoning in Large Language Models</a> — Wei et al., Google, NeurIPS 2022. The original CoT paper; Figure 1 and the GSM8K results tell the story.
+@@ 178
+<a href="https://arxiv.org/abs/2205.11916" target="_blank" rel="noopener">Large Language Models are Zero-Shot Reasoners</a> — Kojima et al., University of Tokyo / Google, NeurIPS 2022. "Let's think step by step", with the before/after numbers.
+@@ 179
+<a href="https://arxiv.org/abs/2203.11171" target="_blank" rel="noopener">Self-Consistency Improves Chain of Thought Reasoning in Language Models</a> — Wang et al., Google, ICLR 2023. Sampling plus majority vote; the first test-time-compute curve.
+@@ 180
+<a href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Direct Preference Optimization: Your Language Model is Secretly a Reward Model</a> — Rafailov et al., Stanford, NeurIPS 2023. Section 4 has the two-line derivation that removes the reward model.
+@@ 181
+<a href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">The Llama 3 Herd of Models</a> — Llama Team, Meta, 2024. Section 4 explains why a frontier lab picked DPO over PPO at scale.
+@@ 182
+<a href="https://arxiv.org/abs/2411.15124" target="_blank" rel="noopener">Tülu 3: Pushing Frontiers in Open Language Model Post-Training</a> — Lambert et al., Allen Institute for AI, 2024. Names and tests reinforcement learning with verifiable rewards.
+@@ 183
+<a href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models</a> — Shao et al., DeepSeek, 2024. Where GRPO was introduced; section 4 is the algorithm.
+@@ 184
+<a href="https://openai.com/index/learning-to-reason-with-llms/" target="_blank" rel="noopener">Learning to reason with LLMs</a> — OpenAI, September 2024. The o1 announcement, with the train-time and test-time scaling plots and the reasons for hiding the chain.
+@@ 185
+<a href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</a> — DeepSeek-AI, 2025; published in Nature, September 2025. R1-Zero, the aha moment, the four-stage pipeline, and distillation.
+@@ 186
+<a href="https://arxiv.org/abs/2408.03314" target="_blank" rel="noopener">Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters</a> — Snell, Lee, Xu, Kumar, UC Berkeley / Google DeepMind, 2024. When thinking beats size, and when it does not.
+@@ 187
+<a href="https://www.anthropic.com/research/visible-extended-thinking" target="_blank" rel="noopener">Claude's extended thinking</a> — Anthropic, February 2025. Serial versus parallel test-time compute, with the logarithmic curve and the caveats on faithfulness.
+@@ 188
+<a href="https://www.anthropic.com/research/reasoning-models-dont-say-think" target="_blank" rel="noopener">Reasoning models don't always say what they think</a> — Anthropic, April 2025. The hint experiments; the paper version is arXiv:2505.05410.
+@@ 189
+<a href="https://openai.com/index/chain-of-thought-monitoring/" target="_blank" rel="noopener">Detecting misbehavior in frontier reasoning models</a> — OpenAI, March 2025. Monitoring chains catches reward hacking; penalizing chains hides it.
+@@ 190
+<a href="https://arxiv.org/abs/2412.21187" target="_blank" rel="noopener">Do NOT Think That Much for 2+3=? On the Overthinking of o1-Like LLMs</a> — Chen et al., Tencent AI Lab, 2024. Measures overthinking on trivial problems.
+@@ 191
+<a href="https://platform.claude.com/docs/en/build-with-claude/extended-thinking" target="_blank" rel="noopener">Extended thinking</a> — Anthropic developer documentation. How budgets and effort levels work in practice, including the move to adaptive thinking.
+@@ 192
+Next: Day 10 — Fine-tuning on a budget: LoRA, QLoRA, and quantization

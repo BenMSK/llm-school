@@ -1,0 +1,112 @@
+@@ 1
+<span class="eyebrow">2021 · Microsoft</span>
+@@ 2
+LoRA: Low-Rank Adaptation of Large Language Models
+@@ 3
+Made fine-tuning a giant model cheap by training two thin matrices per layer instead of the whole thing.
+@@ 4
+<a href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">arXiv:2106.09685</a> · Hu, Shen, Wallis, Allen-Zhu, Li, Wang, Wang, Chen · ICLR 2022
+@@ 5
+Freeze the pretrained weights, learn the <em>change</em> to each weight matrix as the product of two small matrices with a tiny rank r, and you train around 0.01% of the parameters, with no extra cost at inference because the product can be folded back into the original weights.
+@@ 6
+Imagine a huge library with a million books, and you want the library to also answer questions about your school. One way is to rewrite every book. That takes forever, and you would need a second building to store the new copies. LoRA does something sneakier. It leaves all the books alone and adds one thin notebook of sticky notes at the end of each shelf. The notes say things like "when someone asks about the cafeteria, also look at page 12 of this book." Writing the notes is fast because there are few of them. If you want the library to learn about a different school tomorrow, you swap in a different notebook, and the million books stay exactly as they were. When you are done, you can even glue the notes into the books, so looking things up is no slower than before. That is LoRA: keep the big model, learn a small set of notes, and swap notes for different jobs.
+@@ 7
+By 2021, the best way to make a pretrained model good at a task was <strong>full fine-tuning</strong>: continue training every weight on task data (see <a href="#d10">Day 10</a>). For GPT-3 175B that is painful in three ways. Every task produces a complete 175B-parameter copy, about 350 GB in 16-bit, so serving ten tasks means storing ten copies and reloading them on every switch. Training needs optimizer state for every weight, which pushed GPU memory for GPT-3 fine-tuning to roughly 1.2 TB. <a class="src" href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">Hu 2021</a>
+@@ 8
+Earlier fixes had their own costs. <strong>Adapters</strong>, small layers inserted into the network, must run in sequence at inference and add latency. <a class="src" href="https://arxiv.org/abs/1902.00751" target="_blank" rel="noopener">Houlsby 2019</a> <strong>Prefix tuning</strong> trains virtual tokens prepended to the input, which eats context length and was hard to optimize. <a class="src" href="https://arxiv.org/abs/2101.00190" target="_blank" rel="noopener">Li 2021</a> Section 3 of the paper, titled "Aren't existing solutions good enough?", walks through both.
+@@ 9 attr
+LoRA reparametrization: frozen W plus trainable A and B
+@@ 10
+<a class="src" href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">Figure 1, Hu et al. 2021</a> The pretrained weight matrix W is frozen (blue). Beside it, two small trainable matrices A and B (orange) form a thin detour of rank r, and their product is added to W's output. B starts at zero, so training begins exactly at the original model.
+@@ 11
+Prior work had shown that fine-tuning moves the weights within a surprisingly low-dimensional subspace. <a class="src" href="https://arxiv.org/abs/2012.13255" target="_blank" rel="noopener">Aghajanyan 2020</a> LoRA bets that the <em>update</em> to each weight matrix is therefore <strong>low-rank</strong>: it can be written as a tall-thin matrix times a short-wide one. For a weight W of size d×k, LoRA keeps W frozen and learns ΔW = B·A where B is d×r and A is r×k, with r as small as 1 to 8. The forward pass becomes
+@@ 12
+B starts at zero, so training begins exactly at the pretrained model, and the adapter path is scaled by a constant α/r. Because B·A is just another d×k matrix, you can add it into W once training ends and serve the merged weight. No new layers, no sequential work, zero inference latency.
+@@ 13
+Pick which matrices to adapt. The paper adapts only the attention query and value projections (W_q, W_v) in most experiments and leaves the MLPs alone.
+@@ 14
+For each chosen matrix, create A (r×k, random Gaussian) and B (d×r, all zeros), so ΔW = 0 at the start.
+@@ 15
+Run the forward pass as W·x plus the scaled B·A·x path.
+@@ 16
+Train only A and B with Adam. W gets no gradients and no optimizer state, which is where most of the memory saving comes from.
+@@ 17
+Save the adapter. For GPT-3 175B with r = 4 on W_q and W_v the checkpoint shrinks from 350 GB to about 35 MB.
+@@ 18
+At deployment either merge W + B·A into one matrix, or keep adapters separate and hot-swap them per task on one shared base model.
+@@ 19
+Try it: the widget shows a weight matrix next to its A and B factors. Move the rank slider and watch the trainable-parameter count change against full fine-tuning.
+@@ 20
+Even r = 8 on a 4096×4096 matrix trains about 65 thousand parameters instead of 16.8 million, under 0.4%.
+@@ 21
+The headline table is GPT-3 175B on three tasks. LoRA with 4.7 million trainable parameters, about 37,000 times fewer than full fine-tuning, matches or beats it. <a class="src" href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">Hu 2021</a>
+@@ 22
+GPT-3 175B (Table 4)
+@@ 23
+Trainable params
+@@ 24
+WikiSQL acc.
+@@ 25
+MNLI-m acc.
+@@ 26
+SAMSum R1/R2/RL
+@@ 27
+Full fine-tuning
+@@ 28
+LoRA
+@@ 29
+On the systems side, training memory for GPT-3 dropped from about 1.2 TB to 350 GB, checkpoints shrank roughly 10,000×, and training ran about 25% faster because most parameters need no gradient. The analysis in Section 7 is the quiet star: adapting W_q and W_v together beats spending the same budget on any single matrix, and rank 1 performs almost as well as rank 64, which implies the needed update really is tiny.
+@@ 30
+LoRA turned fine-tuning from a lab activity into a hobby. A 7B model in 16-bit is 14 GB, and with LoRA the trainable state on top is a few hundred megabytes, so a single consumer GPU can do it. Hugging Face built the PEFT library around it, and the same base model can serve many customers with a different adapter each, which is how most "custom model" products work. <a class="src" href="https://huggingface.co/docs/peft/index" target="_blank" rel="noopener">Hugging Face PEFT</a> It also made the <a href="#p-qlora">QLoRA paper</a> possible, which shrinks the frozen base to 4-bit and trains LoRA on top.
+@@ 31
+Which matrices to adapt, and what rank, are still chosen by trial; the paper's own recipe (only W_q and W_v) was later found too narrow, and QLoRA showed you need adapters on every linear layer to match 16-bit fine-tuning. <a class="src" href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener">Dettmers 2023</a> And a low-rank update cannot learn everything: tasks that need a lot of new knowledge still favor full fine-tuning or continued pretraining. Follow-ups include DoRA, which splits the update into magnitude and direction, <a class="src" href="https://arxiv.org/abs/2402.09353" target="_blank" rel="noopener">Liu 2024</a> and the whole parameter-efficient zoo catalogued in the PEFT docs. As of October 2026, LoRA-style adapters remain the default way to specialize open-weights models, and the lesson of <a href="#d10">Day 10</a> is that the first question is not "whether" but "which layers and what rank".
+@@ 32
+Read Figure 1 and Section 4.1 first: the whole method is one equation. Then jump to Table 4 (GPT-3 results) and Section 4.2 for the memory and checkpoint numbers. Section 7 (which matrices, what rank, how ΔW relates to W) is the most interesting analysis and takes 15 minutes. Skip the GLUE tables in Section 5.2 and the appendix hyperparameters unless you are reproducing. Section 3 is a good, short argument for why adapters and prefix tuning fall short. Total: about 45 minutes.
+@@ 33
+Q1. Why does LoRA add no latency at inference time?
+@@ 34
+It uses fewer attention heads
+@@ 35
+It runs the adapter on the CPU in parallel
+@@ 36
+B·A can be added into the frozen weight once, so the served matrix is the same size as before
+@@ 37
+It skips the MLP layers
+@@ 38
+Answer 3. B·A is a d×k matrix like W, so W + B·A is one matrix and the forward pass is unchanged. Adapters, by contrast, add layers that must run in sequence.
+@@ 39
+Q2. In the GPT-3 experiments, how small a rank was enough when adapting both W_q and W_v?
+@@ 40
+1 or 2
+@@ 41
+Equal to the model dimension
+@@ 42
+Answer 1. Table 6 shows rank 1 already works well for W_q and W_v together; the 4.7M-parameter LoRA uses r = 1 or 2. Higher ranks add little, which is the paper's evidence that the update is intrinsically low-rank.
+@@ 43
+Q3. During LoRA training, which of these receives gradient updates?
+@@ 44
+The pretrained weights W and the matrices A and B
+@@ 45
+Only the matrices A and B
+@@ 46
+Only the embedding table
+@@ 47
+Only the LM head
+@@ 48
+Answer 2. W is frozen; only A and B train. That is why there is no optimizer state for W and training memory falls by about two thirds.
+@@ 49
+<a href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">LoRA: Low-Rank Adaptation of Large Language Models</a> — Hu et al., Microsoft, ICLR 2022 (arXiv 2021). The paper itself; short and readable.
+@@ 50
+<a href="https://iclr.cc/virtual/2022/poster/6319" target="_blank" rel="noopener">ICLR 2022 poster page for LoRA</a> — ICLR, 2022. Confirms the venue and links the talk.
+@@ 51
+<a href="https://github.com/microsoft/LoRA" target="_blank" rel="noopener">microsoft/LoRA (loralib)</a> — Microsoft, GitHub, 2021. The reference implementation; a few hundred lines of PyTorch.
+@@ 52
+<a href="https://huggingface.co/docs/peft/index" target="_blank" rel="noopener">PEFT documentation</a> — Hugging Face. The library most people actually use to apply LoRA; the method overview compares alternatives.
+@@ 53
+<a href="https://arxiv.org/abs/1902.00751" target="_blank" rel="noopener">Parameter-Efficient Transfer Learning for NLP</a> — Houlsby et al., Google, ICML 2019. The adapter method LoRA was designed to beat on latency.
+@@ 54
+<a href="https://arxiv.org/abs/2012.13255" target="_blank" rel="noopener">Intrinsic Dimensionality Explains the Effectiveness of Language Model Fine-Tuning</a> — Aghajanyan et al., Facebook AI, 2020. The evidence that fine-tuning lives in a low-dimensional subspace, which motivates LoRA.
+@@ 55
+<a href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener">QLoRA: Efficient Finetuning of Quantized LLMs</a> — Dettmers et al., NeurIPS 2023. The sequel that puts the frozen base in 4-bit.
+@@ 56
+<a href="https://arxiv.org/abs/2402.09353" target="_blank" rel="noopener">DoRA: Weight-Decomposed Low-Rank Adaptation</a> — Liu et al., NVIDIA, 2024. A popular refinement; useful to see where plain LoRA falls short.

@@ -1,0 +1,64 @@
+@@ scaling
+"Compute, data, and the loss you can expect"
+==
+"Compute, 데이터, 그리고 기대할 수 있는 loss"
+@@ scaling
+"Slide the model size and the number of training tokens. The curves use the loss formula fitted in the Chinchilla paper: L = 1.69 + 406.4/N^0.34 + 410.7/D^0.28. The purple dot is your choice."
+==
+"모델 크기와 학습 token 수를 슬라이더로 움직여 보세요. 곡선은 Chinchilla 논문에서 fit한 loss 식 L = 1.69 + 406.4/N^0.34 + 410.7/D^0.28을 따릅니다. 보라색 점이 지금 고른 설정입니다."
+@@ scaling
+"parameters (log10)"
+==
+"파라미터 수 (log10)"
+@@ scaling
+"tokens (log10)"
+==
+"token 수 (log10)"
+@@ scaling
+"Parameters N"
+==
+"파라미터 수 N"
+@@ scaling
+"Training tokens D"
+==
+"학습 token 수 D"
+@@ scaling
+"Tokens per parameter"
+==
+"파라미터당 token"
+@@ scaling
+"Training FLOPs"
+==
+"학습 FLOPs"
+@@ scaling
+"H100 hours"
+==
+"H100-hour"
+@@ scaling
+"at 40% utilisation"
+==
+"MFU 40% 기준"
+@@ scaling
+"Rough cost"
+==
+"대략적인 비용"
+@@ scaling
+"at $2 per GPU-hour"
+==
+"GPU-hour당 $2 기준"
+@@ scaling
+"Predicted loss"
+==
+"예측 loss"
+@@ scaling
+"Chinchilla-optimal D for this N"
+==
+"이 N의 Chinchilla-optimal D"
+@@ scaling
+" params"
+==
+" 파라미터"
+@@ scaling
+"training tokens"
+==
+"학습 token"

@@ -1,0 +1,216 @@
+@@ timeline
+"Timeline data not available."
+==
+"연표 데이터를 불러올 수 없습니다."
+@@ timeline
+"All ("+T.length+")"
+==
+"전체 ("+T.length+")"
+@@ timeline
+"Model releases, 2017 → October 2026"
+==
+"모델 출시, 2017 → 2026년 10월"
+@@ timeline
+"Filter by organisation. Each entry links to the official announcement or paper."
+==
+"기관별로 걸러 보세요. 각 항목은 공식 발표나 논문으로 연결됩니다."
+@@ data
+"note":"Self-attention replaces recurrence; the architecture behind every model below."
+==
+"note":"Self-attention이 recurrence를 대체. 아래 모든 모델의 바탕이 된 아키텍처."
+@@ data
+"note":"Generative pretraining on text, then fine-tuning: the GPT recipe begins."
+==
+"note":"텍스트로 generative pretraining을 한 뒤 fine-tuning. GPT 방식의 시작."
+@@ data
+"note":"Bidirectional pretraining sets new records on language-understanding benchmarks."
+==
+"note":"Bidirectional pretraining으로 언어 이해 벤치마크 기록 경신."
+@@ data
+"note":"1.5B parameters; coherent long text from a pure language model; staged release over misuse worries."
+==
+"note":"파라미터 1.5B. 순수 언어 모델이 쓴 조리 있는 긴 글. 악용 우려로 단계적 공개."
+@@ data
+"note":"Loss falls as a smooth power law in parameters, data and compute."
+==
+"note":"Loss는 파라미터, 데이터, compute에 대해 매끄러운 power law로 감소."
+@@ data
+"note":"175B parameters; few-shot in-context learning with no weight updates."
+==
+"note":"파라미터 175B. 가중치 update 없이 few-shot in-context learning."
+@@ data
+"note":"Low-rank adapters make fine-tuning large models cheap."
+==
+"note":"Low-rank adapter로 큰 모델의 fine-tuning 비용을 낮춤."
+@@ data
+"note":"RLHF turns a predictor into an assistant; the recipe behind ChatGPT."
+==
+"note":"RLHF가 예측기를 assistant로 바꿈. ChatGPT의 바탕이 된 방식."
+@@ data
+"note":"Compute-optimal training: about 20 tokens per parameter; 70B model beats 280B Gopher."
+==
+"note":"Compute-optimal 학습: 파라미터당 token 약 20개. 70B 모델이 280B Gopher를 이김."
+@@ data
+"note":"IO-aware exact attention makes long contexts fast on GPUs."
+==
+"note":"IO를 고려한 exact attention으로 GPU에서 긴 context를 빠르게 처리."
+@@ data
+"note":"A chat interface on GPT-3.5 reaches the public; the fastest-growing consumer app to that date."
+==
+"note":"GPT-3.5에 chat 인터페이스를 얹어 대중에 공개. 당시까지 가장 빠르게 성장한 소비자 앱."
+@@ data
+"note":"AI feedback guided by written principles replaces much human labeling of harmlessness."
+==
+"note":"글로 쓴 원칙에 따른 AI feedback이 harmlessness에 대한 사람의 labeling을 상당 부분 대체."
+@@ data
+"note":"7B–65B research weights leak and seed the open-model ecosystem."
+==
+"note":"7B–65B 연구용 가중치가 유출되어 open 모델 생태계의 씨앗이 됨."
+@@ data
+"note":"Human-level on professional exams; image input; the reference point for the next three years."
+==
+"note":"전문직 시험에서 사람 수준. 이미지 입력. 이후 3년의 기준점."
+@@ data
+"note":"First openly licensed Llama for commercial use, with chat-tuned versions."
+==
+"note":"상업적 사용을 허용한 라이선스로 나온 첫 Llama. Chat 튜닝 버전 포함."
+@@ data
+"note":"A small open model beating Llama 2 13B; Europe's open-weights lab arrives."
+==
+"note":"Llama 2 13B를 이긴 작은 open 모델. 유럽의 open-weights 연구소 등장."
+@@ data
+"note":"Google's first natively multimodal frontier family."
+==
+"note":"Google의 첫 native multimodal frontier 모델군."
+@@ data
+"note":"Open mixture-of-experts matching GPT-3.5 at a fraction of the active parameters."
+==
+"note":"GPT-3.5와 맞먹는 open mixture-of-experts. Active 파라미터는 훨씬 적음."
+@@ data
+"note":"A 1M-token context window in production."
+==
+"note":"실제 서비스에 들어간 1M-token context window."
+@@ data
+"note":"First family to beat GPT-4 on headline benchmarks; the three-tier naming others copied."
+==
+"note":"주요 벤치마크에서 GPT-4를 처음 넘은 모델군. 다른 곳들이 따라 한 3단계 이름 체계."
+@@ data
+"note":"Multi-head latent attention and cheap MoE; the architecture behind V3 and R1."
+==
+"note":"Multi-head latent attention과 저렴한 MoE. V3와 R1의 바탕이 된 아키텍처."
+@@ data
+"note":"One model for text, audio and vision in real time; frontier access on the free tier."
+==
+"note":"텍스트·오디오·vision을 실시간으로 다루는 단일 모델. 무료 등급에서도 frontier 모델 사용."
+@@ data
+"note":"A mid-tier model beating the previous top tier; the start of Claude's coding reputation."
+==
+"note":"이전 최상위 등급을 넘은 중간 등급 모델. Claude가 코딩으로 이름을 얻기 시작."
+@@ data
+"note":"First open-weight model at GPT-4 level, with a 92-page training report."
+==
+"note":"GPT-4 수준에 오른 첫 open-weight 모델. 92쪽짜리 학습 보고서 포함."
+@@ data
+"note":"The first reasoning model: RL teaches it to think in a long chain before answering."
+==
+"note":"첫 reasoning 모델: 답하기 전에 긴 chain으로 생각하도록 RL로 학습."
+@@ data
+"note":"An open standard for connecting models to tools and data; adopted across the industry."
+==
+"note":"모델을 tool과 데이터에 연결하는 개방형 표준. 업계 전반이 채택."
+@@ data
+"note":"671B open-weight MoE trained for about 2.8M GPU-hours; GPT-4-class at a fraction of the cost."
+==
+"note":"약 2.8M GPU-hour로 학습한 671B open-weight MoE. 훨씬 적은 비용으로 GPT-4급."
+@@ data
+"note":"Open-weight reasoning model trained largely by RL, MIT license; shook markets and labs."
+==
+"note":"주로 RL로 학습한 open-weight reasoning 모델, MIT 라이선스. 시장과 연구소들을 흔듦."
+@@ data
+"note":"First hybrid model: instant or extended thinking in one model; Claude Code preview."
+==
+"note":"첫 hybrid 모델: 한 모델 안에서 즉답 또는 extended thinking. Claude Code preview."
+@@ data
+"note":"The largest pretraining-only scale-up; better taste than reasoning; later retired."
+==
+"note":"Pretraining만으로 키운 최대 규모 모델. Reasoning보다 감각이 나아짐. 이후 퇴역."
+@@ data
+"note":"Thinking built into the flagship; top of LMArena at launch."
+==
+"note":"주력 모델에 thinking 내장. 출시 당시 LMArena 1위."
+@@ data
+"note":"Open-weight natively multimodal MoE; the last Llama release as of October 2026."
+==
+"note":"Open-weight native multimodal MoE. 2026년 10월 기준 마지막 Llama 출시."
+@@ data
+"note":"Reasoning models that call tools inside their chain of thought."
+==
+"note":"Chain of thought 안에서 tool을 호출하는 reasoning 모델."
+@@ data
+"note":"Open weights from 0.6B to 235B with a thinking switch, Apache 2.0."
+==
+"note":"Thinking 스위치가 달린 0.6B부터 235B까지의 open weights, Apache 2.0."
+@@ data
+"note":"Hours-long agentic coding; Claude Code generally available."
+==
+"note":"몇 시간씩 이어지는 agentic 코딩. Claude Code 정식 출시."
+@@ data
+"note":"Trained on the Colossus cluster; led several reasoning benchmarks at launch."
+==
+"note":"Colossus 클러스터에서 학습. 출시 당시 여러 reasoning 벤치마크 1위."
+@@ data
+"note":"OpenAI's first open weights since GPT-2, Apache 2.0."
+==
+"note":"GPT-2 이후 OpenAI의 첫 open weights, Apache 2.0."
+@@ data
+"note":"A router over fast and thinking models becomes the ChatGPT default."
+==
+"note":"빠른 모델과 thinking 모델 위에 둔 router가 ChatGPT의 기본이 됨."
+@@ data
+"note":"Led Humanity's Last Exam and LMArena at launch."
+==
+"note":"출시 당시 Humanity's Last Exam과 LMArena 1위."
+@@ data
+"note":"397B-A17B open-weight flagship under Apache 2.0, then sizes down to 0.8B."
+==
+"note":"Apache 2.0으로 나온 397B-A17B open-weight 주력 모델. 이어서 0.8B까지 작은 크기 출시."
+@@ data
+"note":"A frontier model withheld from general release over cyber capabilities; access for vetted defenders."
+==
+"note":"사이버 역량 때문에 일반 출시를 보류한 frontier 모델. 검증된 방어 조직에만 접근 허용."
+@@ data
+"note":"Meta's first proprietary frontier model from Meta Superintelligence Labs; the Llama line paused."
+==
+"note":"Meta Superintelligence Labs가 만든 Meta의 첫 proprietary frontier 모델. Llama 계열은 중단."
+@@ data
+"note":"85% verified on ARC-AGI-2; 1M-token context."
+==
+"note":"ARC-AGI-2 검증 점수 85%. 1M-token context."
+@@ data
+"note":"1.6T-parameter open-weight MoE (49B active) with a 1M context."
+==
+"note":"1M context를 가진 1.6T 파라미터 open-weight MoE (active 49B)."
+@@ data
+"note":"A tier above Opus: one model released publicly with safeguards and to vetted partners without them."
+==
+"note":"Opus보다 한 등급 위. 한 모델을 안전장치와 함께 일반 공개하고, 검증된 파트너에게는 안전장치 없이 제공."
+@@ data
+"note":"Three sizes of one family at 5, 2.5 and 1 USD per million input tokens."
+==
+"note":"한 모델군의 세 가지 크기. 입력 token 100만 개당 5, 2.5, 1 USD."
+@@ data
+"note":"Current top public Claude tier as of October 2026."
+==
+"note":"2026년 10월 기준 현재 최상위 공개 Claude 등급."
+@@ data
+"note":"Saturates ARC-AGI-3 and FrontierMath Tier 4; limited preview first for cyber reasons."
+==
+"note":"ARC-AGI-3와 FrontierMath Tier 4를 포화시킴. 사이버 문제로 먼저 제한된 preview로 공개."
+@@ data
+"note":"Announced to vetted cyber defenders in late September, generally available 13 October; 1M unified token limit."
+==
+"note":"9월 말 검증된 사이버 방어 조직에 먼저 발표, 10월 13일 정식 출시. 통합 token 한도 1M."
+@@ data
+"note":"1T-parameter natively multimodal MoE (52B active); weights promised for late October 2026."
+==
+"note":"1T 파라미터 native multimodal MoE (active 52B). 가중치는 2026년 10월 말 공개 약속."

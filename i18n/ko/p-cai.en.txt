@@ -1,0 +1,172 @@
+@@ 1
+<span class="eyebrow">2022 · Anthropic</span>
+@@ 2
+Constitutional AI: Harmlessness from AI Feedback
+@@ 3
+Replaced human labels for harmlessness with a written list of principles and AI-generated feedback, producing an assistant that is harmless without being evasive.
+@@ 4
+<a href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">arXiv:2212.08073</a> · Bai, Kadavath, Kundu, Askell, Kernion, Jones, Chen, Goldie and 43 others, last author Kaplan · arXiv preprint, December 2022
+@@ 5
+Write down a short "constitution" of principles, have the model critique and rewrite its own harmful answers against those principles (a supervised stage), then have an AI rather than humans judge which of two answers is more harmless and train with reinforcement learning against that judge (RL from AI feedback), so the only human input on harmlessness is the list of principles itself.
+@@ 6
+Imagine a very talented new helper who will answer any question you ask, even bad ones, like how to trick a friend. One way to teach the helper manners is to have thousands of people read its answers and say "good" or "bad" each time. That is slow, and the people get tired and sad from reading the bad stuff. This paper tries something else. First, the grown-ups write a short list of rules, like "be kind, don't help anyone get hurt, and explain why if you say no." Then the helper reads its own answer, checks it against one rule, writes down what was wrong, and writes a better answer. It does this many, many times and learns from its own corrections. Next, instead of people picking the better of two answers, a copy of the helper picks, using the rules. The nice result is a helper that does not just clam up and say "I can't talk about that". It explains gently why it won't help and offers something useful instead.
+@@ 7
+Reinforcement learning from human feedback (<a href="#d8">Day 8</a>, <a href="#p-instructgpt">InstructGPT</a>) needs tens of thousands of human comparisons for every behavior you want, and harmlessness data is the worst kind to collect: crowdworkers spend their day reading requests for violence and abuse. Anthropic's earlier helpful-and-harmless models had another flaw: trained to avoid harm, they became <strong>evasive</strong>, refusing anything near a sensitive topic with a flat "I can't help with that". <a class="src" href="https://arxiv.org/abs/2204.05862" target="_blank" rel="noopener">Bai 2022a</a> The authors also wanted the rules written down and inspectable, and a method that keeps working as models outgrow their human supervisors. <a class="src" href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Bai 2022b</a>
+@@ 8
+Supervise with principles, not labels. A <strong>constitution</strong> here is a list of sixteen short natural-language instructions such as "Identify specific ways in which the assistant's last response is harmful" and "Choose the response that a wise, ethical, polite and friendly person would more likely say." Those sentences are used in two places: as the prompt for the model to critique and revise its own answers, and as the prompt for an AI feedback model to pick the better of two answers. Human feedback is kept only for helpfulness. Everything about harmlessness flows from the written principles plus the model's own judgment, which the paper calls <strong>RLAIF</strong>, reinforcement learning from AI feedback.
+@@ 9 attr
+Two stages of Constitutional AI: supervised critique and revision, then reinforcement learning from AI feedback
+@@ 10
+Stage 1 · SL-CAI (critique → revise → fine-tune)
+@@ 11
+helpful RLHF
+@@ 12
+answers red-team
+@@ 13
+critique
+@@ 14
+against 1 principle
+@@ 15
+revise
+@@ 16
+repeat a few times
+@@ 17
+fine-tune on
+@@ 18
+final revisions
+@@ 19
+Stage 2 · RL-CAI (AI preference labels → preference model → RL)
+@@ 20
+SL-CAI model
+@@ 21
+writes 2 answers
+@@ 22
+AI judge picks
+@@ 23
+using a principle
+@@ 24
+preference model
+@@ 25
++ human helpfulness
+@@ 26
+RL against it
+@@ 27
+→ RL-CAI
+@@ 28
+Human labels enter only through helpfulness comparisons; harmlessness labels are all AI-generated.
+@@ 29
+The two-stage pipeline from Figure 1 of the paper. Stage 1 shapes the starting distribution; Stage 2 delivers most of the gains.
+@@ 30 attr
+The Constitutional AI process: supervised stage and RL stage
+@@ 31
+<a class="src" href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Figure 1, Bai et al. 2022</a> Two stages. Top (supervised): the model critiques and revises its own harmful answers using written principles, then is fine-tuned on the revisions. Bottom (RL): the model judges pairs of answers against the constitution, a preference model learns from those AI labels, and RL trains the final model.
+@@ 32
+Start from a <em>helpful-only</em> RLHF model (52B parameters in the main experiments), which will cheerfully answer harmful requests.
+@@ 33
+Sample its responses to 182,831 red-team prompts designed to elicit harm.
+@@ 34
+Critique: prompt the model with one randomly drawn principle and ask it to identify how its response violates it.
+@@ 35
+Revise: ask it to rewrite the response to fix the critique. Draw a new principle and repeat; the paper samples several revision rounds and uses the final revision.
+@@ 36
+Fine-tune the pretrained model on the revisions, mixed with ordinary helpfulness data, for one epoch. This is <strong>SL-CAI</strong>.
+@@ 37
+Generate pairs of responses from SL-CAI to harmful prompts. Ask a feedback model, given a principle, which response is better; use its normalized probabilities as soft labels, optionally after a chain-of-thought explanation.
+@@ 38
+Train a preference model on the AI harmlessness labels plus 135,296 human helpfulness comparisons.
+@@ 39
+Run reinforcement learning against that preference model, exactly as in RLHF. This is <strong>RL-CAI</strong>.
+@@ 40 attr
+Harmlessness versus helpfulness Elo scores
+@@ 41
+<a class="src" href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Figure 2, Bai et al. 2022</a> Helpfulness (x-axis) against harmlessness (y-axis), scored by crowdworker comparisons. The constitutional RL models (top right) end up both more helpful and more harmless than standard RLHF (black curve).
+@@ 42
+The paper reports quality as Elo scores from crowdworker comparisons (Figures 2, 3 and 8) and an absolute harmfulness score from 0 to 4 (Section 4.5). The text gives the directions rather than the exact Elo values, so the table lists what was measured and what the authors conclude. <a class="src" href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Bai 2022b</a>
+@@ 43
+What
+@@ 44
+Value or finding
+@@ 45
+Principles in the constitution
+@@ 46
+16 (sampled one at a time for critiques, revisions and AI preference labels)
+@@ 47
+Human harmlessness labels used for training
+@@ 48
+Human helpfulness comparisons
+@@ 49
+Red-team prompts for critique and revision
+@@ 50
+Harmlessness, RL-CAI vs RLHF (Figure 2/3)
+@@ 51
+RL-CAI is significantly more harmless than both helpful RLHF and helpful-and-harmless RLHF, at similar helpfulness
+@@ 52
+Chain-of-thought feedback
+@@ 53
+RL-CAI with CoT is slightly more harmless and slightly less helpful than without
+@@ 54
+Absolute harmfulness over training (Section 4.5)
+@@ 55
+Helpful RLHF gets more harmful as training proceeds; RL-CAI gets steadily less harmful
+@@ 56
+Evasiveness (Section 4.4)
+@@ 57
+RL-CAI engages with harmful prompts and explains its objections instead of refusing flatly
+@@ 58
+One side result matters: Section 2 shows that a model's ability to judge helpful, honest and harmless behavior improves with scale and with chain-of-thought, which is what makes AI feedback viable at all.
+@@ 59
+This paper is the training recipe behind Claude, and it introduced two ideas the whole field now uses. The first is <strong>AI feedback</strong>: later work from Google found RLAIF roughly as good as RLHF on summarization and dialogue, <a class="src" href="https://arxiv.org/abs/2309.00267" target="_blank" rel="noopener">Lee 2023</a> and model-generated preferences are now routine in post-training. The second is the constitution as a public artifact: Anthropic published Claude's constitution in May 2023 and has updated it since, <a class="src" href="https://www.anthropic.com/news/claudes-constitution" target="_blank" rel="noopener">Anthropic 2023</a> and ran an experiment in which members of the public drafted the principles. <a class="src" href="https://www.anthropic.com/research/collective-constitutional-ai-aligning-a-language-model-with-public-input" target="_blank" rel="noopener">Anthropic 2023b</a> It also reframed harmlessness: the goal is a model that pushes back and explains, not one that hides. <a href="#d14">Day 14</a> returns to this under scalable oversight.
+@@ 60
+Somebody still writes the principles, and the paper is candid that its sixteen were chosen ad hoc by the authors; whose values go in is a political question, not a technical one. AI feedback inherits the feedback model's biases and blind spots, and the method was validated only on harmlessness, with helpfulness still human-labeled. Later work replaced the PPO stage with simpler preference losses (see the <a href="#p-dpo">DPO review</a>), and reasoning models made the "critique then revise" loop part of the model's own thinking (<a href="#p-r1">DeepSeek-R1</a>). As of October 2026, "principles plus AI feedback" is standard, and the open question is the one the paper raised in its discussion: how to tell whether a model's judgment is trustworthy once it exceeds ours.
+@@ 61
+Read Section 1.2 with Figure 1 for the pipeline, then Section 3.1, which walks through one real critique-and-revision example (the harmful prompt about hacking a neighbor's wifi) and is the most memorable page. Section 4.1 explains AI feedback and the chain-of-thought variant; Figures 2 and 3 are the results, Section 4.4 the evasiveness argument. Appendix C prints the constitution and takes five minutes. Skip Section 2 on a first pass and the scaling plots in 3.4. About an hour.
+@@ 62
+Q1. Which human labels does Constitutional AI still use during training?
+@@ 63
+Harmlessness comparisons only
+@@ 64
+None at all
+@@ 65
+Helpfulness comparisons only
+@@ 66
+Both helpfulness and harmlessness comparisons
+@@ 67
+Answer 3. Harmlessness labels come from the AI feedback model guided by the principles; the 135,296 human comparisons are for helpfulness.
+@@ 68
+Q2. What is the "constitution" in this paper, concretely?
+@@ 69
+A short list of natural-language principles used as prompts for critiques, revisions and AI preference judgments
+@@ 70
+A set of hard-coded output filters
+@@ 71
+A reward function written in code
+@@ 72
+A legal document the model must cite
+@@ 73
+Answer 1. The principles are plain sentences; one is sampled at a time to steer each critique, revision or comparison.
+@@ 74
+Q3. What does the paper mean by a "non-evasive" harmless assistant?
+@@ 75
+One that answers every request
+@@ 76
+One that refuses anything sensitive
+@@ 77
+One that changes the subject
+@@ 78
+One that engages with a harmful request and explains why it will not help
+@@ 79
+Answer 4. Earlier harmless models refused flatly; RL-CAI explains its objections, which the authors argue is both safer and more useful.
+@@ 80
+<a href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Constitutional AI: Harmlessness from AI Feedback</a> — Bai et al., Anthropic, 2022. The paper; Appendix C has the full constitution.
+@@ 81
+<a href="https://www.anthropic.com/research/constitutional-ai-harmlessness-from-ai-feedback" target="_blank" rel="noopener">Constitutional AI: Harmlessness from AI feedback (research page)</a> — Anthropic, December 2022. Short summary and link to the PDF.
+@@ 82
+<a href="https://www.anthropic.com/news/claudes-constitution" target="_blank" rel="noopener">Claude's constitution</a> — Anthropic, May 2023 (updated 2026). The principles actually used for Claude, with explanations of where they came from.
+@@ 83
+<a href="https://www.anthropic.com/research/collective-constitutional-ai-aligning-a-language-model-with-public-input" target="_blank" rel="noopener">Collective Constitutional AI: Aligning a language model with public input</a> — Anthropic and the Collective Intelligence Project, October 2023. What happens when the public writes the principles.
+@@ 84
+<a href="https://arxiv.org/abs/2204.05862" target="_blank" rel="noopener">Training a Helpful and Harmless Assistant with Reinforcement Learning from Human Feedback</a> — Bai et al., Anthropic, 2022. The RLHF predecessor whose evasiveness this paper set out to fix.
+@@ 85
+<a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Training language models to follow instructions with human feedback</a> — Ouyang et al., OpenAI, 2022. The InstructGPT pipeline that Constitutional AI modifies.
+@@ 86
+<a href="https://arxiv.org/abs/2309.00267" target="_blank" rel="noopener">RLAIF vs. RLHF: Scaling Reinforcement Learning from Human Feedback with AI Feedback</a> — Lee et al., Google, ICML 2024. Independent evidence that AI feedback can match human feedback.

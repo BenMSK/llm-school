@@ -1,0 +1,140 @@
+@@ 1
+<span class="eyebrow">2024 · Meta AI</span>
+@@ 2
+The Llama 3 Herd of Models
+@@ 3
+The most detailed public recipe for training a frontier-class dense model: 405B parameters, 15.6 trillion tokens, 16,000 H100 GPUs, and a post-training loop of SFT, rejection sampling and DPO.
+@@ 4
+<a href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">arXiv:2407.21783</a> · Meta AI, Grattafiori, Dubey, Jauhri and 556 others · arXiv technical report, July 2024
+@@ 5
+Meta scaled a deliberately plain dense Transformer with three levers, data quality, compute-optimal scale at 3.8×10²⁵ FLOPs, and managing complexity (no mixture of experts, DPO instead of PPO), and released weights that match GPT-4-class models on many benchmarks.
+@@ 6
+Suppose you want to bake the biggest, best cake anyone has ever made, and then give the recipe away for free so anyone can bake it. This paper is that recipe book, written in enormous detail. The team made three big choices. First, ingredients: they gathered a mountain of text, about fifteen trillion word pieces, threw out the junk, and kept plenty of maths, code and other languages. Second, size: they used a rule learned from smaller test cakes to pick exactly how big a cake to bake for the oven time they had: sixteen thousand fast chips running for months. Third, keep it simple: no fancy tricks that might make the cake collapse, just a plain, well-tested design, because when the oven costs this much, a collapse is a disaster. Then they taught the finished cake to be polite and useful by showing it good examples and asking people which of two answers they liked better, six times over. The result was about as good as the best secret cakes, and anyone could download it.
+@@ 7
+Through 2023 the best open-weights models (Llama 2 70B, then <a href="#p-moe">Mixtral</a>) trailed GPT-4 by a wide margin, and frontier recipes were secret. Meta wanted a downloadable model competitive with GPT-4, and a report complete enough to explain the choices: data, scaling, infrastructure, post-training and safety, plus 128K context, eight languages, tool use and multimodality. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>
+@@ 8
+The introduction names three levers. <strong>Data</strong>: about 15 trillion multilingual tokens, mixed roughly 50% general knowledge, 25% math and reasoning, 17% code and 8% multilingual. <strong>Scale</strong>: a scaling law fitted on smaller runs, N*(C) = A·C^α with α = 0.53 and A = 0.29, predicts about 402B parameters on 16.55T tokens at 3.8×10²⁵ FLOPs; the team chose 405B and 15.6T, "approximately compute-optimal" in the <a href="#p-scaling">Chinchilla</a> sense (<a href="#d6">Day 6</a>). <strong>Managing complexity</strong>: a dense model rather than a mixture of experts to maximize training stability, and a post-training recipe built on supervised fine-tuning, rejection sampling and <a href="#p-dpo">DPO</a> rather than PPO, which was cheaper and worked better at scale.
+@@ 9
+Architecture (Table 3)
+@@ 10
+Layers
+@@ 11
+Model dimension
+@@ 12
+FFN dimension
+@@ 13
+Attention heads / KV heads
+@@ 14
+Shared
+@@ 15
+SwiGLU, 128K-token vocabulary, RoPE with base frequency 500,000, grouped-query attention
+@@ 16
+Grouped-query attention (8 key-value heads shared by all query heads) shrinks the KV cache that dominates inference memory (<a href="#d7">Day 7</a>). <a class="src" href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener">Ainslie 2023</a>
+@@ 17 attr
+Overall architecture of Llama 3
+@@ 18
+<a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Figure 1, Llama Team 2024</a> Llama 3 is a plain dense Transformer. Tokens become embeddings, pass through many self-attention plus feed-forward blocks, and one output token is produced and fed back in (autoregressive decoding).
+@@ 19 attr
+Overall post-training approach for Llama 3
+@@ 20
+<a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Figure 7, Llama Team 2024</a> Post-training runs in rounds. A reward model trained on human preference pairs picks the best of K generations (rejection sampling), those become SFT data, and the SFT model is then improved with DPO. The best model feeds the next round.
+@@ 21
+<strong>Curate data.</strong> Crawl, strip boilerplate, deduplicate at URL, document and line level, filter with heuristics and quality classifiers, and tune the mix on small models.
+@@ 22
+<strong>Choose the size</strong> from the scaling-law fit above, checking that loss is flat near the optimum.
+@@ 23
+<strong>Pretrain</strong> at 8K context on most of the 15.6T tokens, continue at 128K, then <strong>anneal</strong>: learning rate to zero over the last 40 million tokens with high-quality data upsampled, and average the final checkpoints.
+@@ 24
+<strong>Run the cluster.</strong> Up to 16,000 H100s with 4D parallelism (tensor, pipeline, context, data), 38 to 43% model-FLOPs utilization in BF16, and over 90% effective training time despite 466 job interruptions in one 54-day window, 78% of them hardware.
+@@ 25
+<strong>Post-train</strong> in six rounds: train a reward model on human preference pairs, build SFT data partly by rejection sampling with that reward model, fine-tune, then run DPO (β = 0.1, plus a small likelihood term on the chosen answer).
+@@ 26
+<strong>Add capabilities</strong> with targeted data (code, multilinguality, math, long context, tool use, factuality) and ship Llama Guard 3 for safety.
+@@ 27
+<strong>Serve</strong> with FP8 quantization and pipeline parallelism; 405B weights in BF16 are about 810 GB (arithmetic estimate), so the model spans many GPUs.
+@@ 28
+<strong>Go multimodal compositionally</strong>: pretrain image and speech encoders separately, then train adapters into the frozen language model.
+@@ 29
+Table 2 of the paper compares the post-trained models with the strongest closed models of mid-2024. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>
+@@ 30
+Llama 3 8B
+@@ 31
+Llama 3 70B
+@@ 32
+Llama 3 405B
+@@ 33
+GPT-4 (0125)
+@@ 34
+GPT-4o
+@@ 35
+Claude 3.5 Sonnet
+@@ 36
+MMLU-Pro (5-shot, CoT)
+@@ 37
+HumanEval (0-shot)
+@@ 38
+GSM8K (8-shot, CoT)
+@@ 39
+MATH (0-shot, CoT)
+@@ 40
+GPQA (0-shot, CoT)
+@@ 41
+The 405B model beats early-2024 GPT-4 on every row and trails GPT-4o and Claude 3.5 Sonnet on several: that is what "on par with GPT-4" meant in July 2024. Training took 30.84 million H100 hours for 405B, 39.3 million across the three sizes. <a class="src" href="https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/MODEL_CARD.md" target="_blank" rel="noopener">Meta model card</a> One smaller finding: annealing on high-quality data raised the 8B model's GSM8K by 24% but did nothing measurable for 405B.
+@@ 42
+Llama 3.1 405B was the first open-weights model at GPT-4 level, released on 23 July 2024 with a license that, for the first time, allowed using its outputs to train other models. <a class="src" href="https://ai.meta.com/blog/meta-llama-3-1/" target="_blank" rel="noopener">Meta 2024b</a> That clause mattered: <a href="#p-r1">DeepSeek-R1</a>'s distilled 70B model is a Llama 3 fine-tune. The paper is also the closest thing to a textbook on frontier training: failure statistics, the scaling-law fit, the post-training loop and the data mix were all new in public. And it validated DPO at scale, which pushed the open community away from PPO (<a href="#d8">Day 8</a>).
+@@ 43
+A dense 405B model is expensive to serve, and most users ran the 8B and 70B. Data sources are described only as "publicly available", so the most important ingredient is the least reproducible. The multimodal models of Sections 7 and 8 were not released. Benchmarks may overlap with training data; the paper discusses contamination but cannot rule it out (<a href="#d13">Day 13</a>). The biggest change came from Meta itself: Llama 4, in April 2025, dropped "dense for stability" for a mixture-of-experts design with native multimodality. <a class="src" href="https://ai.meta.com/blog/llama-4-multimodal-intelligence/" target="_blank" rel="noopener">Meta 2025</a> As of October 2026 the frontier open models are sparse and reasoning-trained; Llama 3 reads as the high-water mark of the plain dense recipe, documented well enough to learn from.
+@@ 44
+It is 92 pages; do not read it in order. Section 1 (three pages) states the three levers. Section 3.1 on data and 3.2.1 on scaling laws are the parts you cannot get elsewhere; Table 3 is the architecture. Section 3.3 on infrastructure is worth it for the failure statistics alone. Section 4.1 is the post-training loop. Then Table 2 for results. Skim Section 4.3 (capabilities) by heading and skip Sections 7 and 8 (vision, speech) unless interested. Two to three hours for the parts above.
+@@ 45
+Q1. Why did the Llama 3 team choose a dense model over a mixture of experts?
+@@ 46
+MoE models were not known in 2024
+@@ 47
+To maximize training stability and keep the recipe simple at 405B scale
+@@ 48
+Dense models are cheaper to serve
+@@ 49
+Their GPUs could not run MoE
+@@ 50
+Answer 2. "Managing complexity" is one of the three levers; a dense Transformer was the safer bet for a run that cost tens of millions of GPU hours. Meta switched to MoE for Llama 4.
+@@ 51
+Q2. Which preference-optimization method did Llama 3 use in post-training?
+@@ 52
+PPO, as in InstructGPT
+@@ 53
+Constitutional AI with no human labels
+@@ 54
+GRPO
+@@ 55
+DPO, in six rounds with SFT and rejection sampling
+@@ 56
+Answer 4. The team reports DPO needed less compute than PPO at this scale and did better on instruction following; GRPO is DeepSeek's method.
+@@ 57
+Q3. Roughly how much text was the 405B model pretrained on?
+@@ 58
+About 15.6 trillion tokens
+@@ 59
+About 300 billion tokens
+@@ 60
+About 2 trillion tokens
+@@ 61
+About 100 trillion tokens
+@@ 62
+Answer 1. 15.6T tokens, close to the scaling-law prediction of 16.55T; Llama 2 had used 2T and GPT-3 about 300B.
+@@ 63
+<a href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">The Llama 3 Herd of Models</a> — Meta AI, 2024. The 92-page report; see the reading guide above.
+@@ 64
+<a href="https://ai.meta.com/blog/meta-llama-3-1/" target="_blank" rel="noopener">Introducing Llama 3.1: Our most capable models to date</a> — Meta, July 2024. The release post with the licensing change.
+@@ 65
+<a href="https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/MODEL_CARD.md" target="_blank" rel="noopener">Llama 3.1 model card</a> — Meta, GitHub, 2024. GPU hours, training data size and intended use.
+@@ 66
+<a href="https://arxiv.org/abs/2307.09288" target="_blank" rel="noopener">Llama 2: Open Foundation and Fine-Tuned Chat Models</a> — Touvron et al., Meta, 2023. The predecessor; compare its 2T tokens and PPO-based RLHF.
+@@ 67
+<a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">Training Compute-Optimal Large Language Models</a> — Hoffmann et al., DeepMind, 2022. The Chinchilla scaling analysis Llama 3's size choice extends.
+@@ 68
+<a href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener">GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</a> — Ainslie et al., Google, 2023. The grouped-query attention Llama 3 uses at every size.
+@@ 69
+<a href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener">Direct Preference Optimization: Your Language Model is Secretly a Reward Model</a> — Rafailov et al., NeurIPS 2023. The preference method Llama 3 chose over PPO.
+@@ 70
+<a href="https://ai.meta.com/blog/llama-4-multimodal-intelligence/" target="_blank" rel="noopener">The Llama 4 herd</a> — Meta, April 2025. The successor, and Meta's switch to mixture of experts.

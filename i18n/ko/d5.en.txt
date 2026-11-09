@@ -1,0 +1,302 @@
+@@ 1
+<span class="eyebrow">Week 1 · Day 5</span>
+@@ 2
+The Transformer, fully assembled
+@@ 3
+After today you can draw the whole GPT-style stack from memory, count its parameters, and read any model's config file without flinching.
+@@ 4
+About 90 min · Builds on Day 4
+@@ 5
+A decoder-only Transformer is: embed the tokens, run N identical blocks, normalise, and project to vocabulary scores. Each block does two things: attention mixes information <em>across</em> tokens, and a small per-token network (the MLP) processes each token <em>on its own</em>. Residual connections carry a running stream of information through the whole stack so that each block only has to add a correction. Everything else is choices of size.
+@@ 6
+1. The whole machine in one picture
+@@ 7
+Here is the entire architecture of GPT-2, Llama 3 and, as far as is public, every frontier language model of 2026, read from bottom to top:
+@@ 8
+Call the vector <code>x</code> that runs down the middle the <strong>residual stream</strong>: one vector of d_model numbers per token, which every block reads from and adds to <a class="src" href="https://transformer-circuits.pub/2021/framework/index.html" target="_blank" rel="noopener">Elhage 2021</a>. GPT-2 small has d_model = 768 and N = 12 blocks; Llama 3 70B has d_model = 8,192 and N = 80 <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>. The shape is the same; only the numbers change. The original 2017 model had an encoder and a decoder with cross-attention between them <a class="src" href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Vaswani 2017</a>; Section 9 explains why modern language models keep only the decoder half.
+@@ 9
+Analogy: an assembly line with a shared tray
+@@ 10
+Each token is a tray moving along a conveyor belt. At every station (block) two workers act on it. The first worker, attention, is allowed to look at all the trays that came before and copy useful parts onto this one. The second worker, the MLP, works only on this tray, with no view of the others, using a big book of rules. Neither worker replaces the tray; each adds something to what is already there (the residual connection). After N stations, a final inspector (the LM head) looks at the tray and reads off a score for every possible next word.
+@@ 11
+2. Tokens become vectors, and position has to come from somewhere
+@@ 12
+The first layer is a lookup table: row t of the <strong>token embedding</strong> matrix is the vector for token id t (Day 2). For GPT-2 that table is 50,257 rows × 768 columns, and it is the single largest piece of the model (Section 7). But attention, as defined on Day 4, is blind to order: shuffle the tokens and every query meets the same set of keys and values, so the outputs are the same set, shuffled. "Dog bites man" and "man bites dog" would be identical. Position has to be injected on purpose, and there are four common ways.
+@@ 13
+<strong>Learned absolute positions.</strong> A second lookup table, one row per position, added to the token vector. GPT-1 chose this over the 2017 paper's sinusoids <a class="src" href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf" target="_blank" rel="noopener">Radford 2018</a>, and GPT-2 and GPT-3 kept it. Simple, but position 1,025 has no row, so the model cannot read anything longer than it was trained on.
+@@ 14
+<strong>Sinusoidal positions.</strong> The 2017 paper added a fixed vector of sines and cosines at a spread of frequencies: PE(pos, 2i) = sin(pos / 10000^(2i/d)), PE(pos, 2i+1) = cos of the same. Low-frequency dimensions change slowly along the sequence, high-frequency ones quickly, like the hands of a clock, and the authors hoped the model could learn to attend by relative offset because any fixed shift is a linear function of these vectors <a class="src" href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Vaswani 2017</a>.
+@@ 15
+<strong>Rotary position embedding (RoPE)</strong> is what Llama, Qwen, DeepSeek and most open models use today. Instead of adding a position vector to the token, RoPE <em>rotates</em> the query and key vectors. Take the 64 numbers of a head's query, pair them up into 32 two-dimensional points, and rotate each point by an angle proportional to the token's position, with a different rotation speed for each pair. Do the same to the keys. Now the dot product between a query at position m and a key at position n depends only on the difference m − n, because rotating both arrows by the same amount leaves the angle between them unchanged, and the angle between them is what the dot product measures <a class="src" href="https://arxiv.org/abs/2104.09864" target="_blank" rel="noopener">Su 2021</a>. So RoPE encodes absolute position in the vectors but relative position in the attention scores, which is the quantity that matters. The rotation speeds are set by one number, the base θ; Llama 3 raised it to 500,000 to make long contexts work <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>. The <a href="#p-rope">RoPE paper review</a> goes through the maths.
+@@ 16
+<strong>ALiBi</strong> drops position vectors entirely and instead subtracts a penalty from each attention score that grows with the distance between query and key, with a different slope per head. Models trained this way extrapolated to sequences longer than any seen in training <a class="src" href="https://arxiv.org/abs/2108.12409" target="_blank" rel="noopener">Press 2021</a>. It is less common in 2026 than RoPE but the idea, "position as a bias on scores rather than a feature in the vector", shows how many choices are open.
+@@ 17
+Try it: the widget shows the sinusoidal table as a heatmap, and a RoPE rotation that you can drive with a position slider.
+@@ 18
+In the heatmap, read down one column: the leftmost dimensions flip quickly with position, the rightmost barely move. In the RoPE view, slide the position and watch the query and key arrows turn together; the angle between them, and so their dot product, depends only on how far apart they are.
+@@ 19
+3. Inside the block, first stop: normalisation
+@@ 20
+Each block begins by normalising the token vector. <strong>Layer normalisation (LayerNorm)</strong> takes the d_model numbers of one token, subtracts their mean, divides by their standard deviation, then multiplies by a learned per-dimension gain and adds a learned bias <a class="src" href="https://arxiv.org/abs/1607.06450" target="_blank" rel="noopener">Ba 2016</a>. The effect is that whatever scale the residual stream has reached, the attention and MLP always see inputs of a standard size. <strong>RMSNorm</strong> is the simplification used by Llama and most newer models: skip the mean subtraction, divide by the root mean square, and keep only the gain <a class="src" href="https://arxiv.org/abs/1910.07467" target="_blank" rel="noopener">Zhang 2019</a> <a class="src" href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">Touvron 2023</a>. It is slightly cheaper and works as well.
+@@ 21
+Where the norm sits matters more than which norm. The 2017 Transformer applied it <em>after</em> each sub-layer's residual addition (post-norm). GPT-2 moved it to the input of each sub-layer, with one extra norm after the final block (pre-norm) <a class="src" href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Radford 2019</a>. A 2020 analysis explained why pre-norm trains more easily: with post-norm the gradients at the output layers are large at initialisation, which is why the original recipe needed a careful learning-rate warm-up; with pre-norm the gradients are well behaved from the start and warm-up can be dropped <a class="src" href="https://arxiv.org/abs/2002.04745" target="_blank" rel="noopener">Xiong 2020</a>. Every large model since has used pre-norm, and the pseudo-code in Section 11 is written that way.
+@@ 22
+4. Residual connections: the highway through the stack
+@@ 23
+Each sub-layer's output is <em>added</em> to its input rather than replacing it: x = x + f(x). This is the <strong>residual connection</strong>, introduced for image networks in 2015 when researchers found that plain networks got <em>worse</em> past about 20 layers, not because they overfit but because they could not be optimised <a class="src" href="https://arxiv.org/abs/1512.03385" target="_blank" rel="noopener">He 2015</a>.
+@@ 24
+Why it works: the gradient of x + f(x) with respect to x is 1 plus the gradient of f. That "1" is an identity path straight through every block, so the training signal reaches layer 1 of a 96-layer model without being multiplied by 96 small numbers on the way. The arithmetic is unforgiving without it: if each layer scaled the gradient by 0.9, after 96 layers it would be 0.9⁹⁶ ≈ 0.00004, and the early layers would never learn. The residual path makes depth cheap. It also changes what a block has to do. Instead of computing the complete representation afresh, a block only has to learn a <em>correction</em>, which is easier, and a block that has nothing useful to add can output something close to zero and do no harm. This is the view behind the "residual stream" picture: a shared memory that layers read from and write to <a class="src" href="https://transformer-circuits.pub/2021/framework/index.html" target="_blank" rel="noopener">Elhage 2021</a>.
+@@ 25
+5. The MLP: four times wider, then back
+@@ 26
+After attention has mixed information across tokens, the <strong>MLP</strong> (also called the feed-forward network) processes every token separately with the same two matrices. The first expands the vector from d_model to 4 × d_model, a non-linearity is applied, and the second projects back down: 768 → 3,072 → 768 in GPT-2. The non-linearity is GELU in the GPT family, a smooth cousin of ReLU (Day 3) <a class="src" href="https://arxiv.org/abs/1606.08415" target="_blank" rel="noopener">Hendrycks 2016</a>. The MLP has no view of other tokens, which is why the two halves of the block are complementary: attention moves information around, the MLP transforms it.
+@@ 27
+The width matters because the MLP is where most of the parameters, and apparently most of the stored knowledge, live. One study showed that each MLP layer behaves like a key-value memory, with the first matrix's rows acting as pattern detectors and the second matrix's columns holding what to write when a pattern fires; lower layers respond to surface patterns, upper layers to meaning <a class="src" href="https://arxiv.org/abs/2012.14913" target="_blank" rel="noopener">Geva 2020</a>. Another located factual associations such as "the Eiffel Tower is in Paris" in the MLPs of middle layers and edited them directly <a class="src" href="https://arxiv.org/abs/2202.05262" target="_blank" rel="noopener">Meng 2022</a>.
+@@ 28
+Modern models use a variant, <strong>SwiGLU</strong>, which has three matrices instead of two: one branch is passed through a smooth gate (the Swish function) and multiplied element by element with the other branch before the down-projection. It performed better than plain GELU MLPs at the same parameter count <a class="src" href="https://arxiv.org/abs/2002.05202" target="_blank" rel="noopener">Shazeer 2020</a>, and Llama adopted it <a class="src" href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">Touvron 2023</a>. Because there are three matrices, the hidden width is reduced from 4× to keep the cost similar: Llama 3 8B expands 4,096 to 14,336, about 3.5× <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>.
+@@ 29
+6. Stack it, normalise, and read out
+@@ 30
+Stack N blocks; each has its own weights. Apply the final norm. Then the <strong>LM head</strong>: one matrix of size d_model × vocab that turns the last vector for each position into a score (a <strong>logit</strong>) for every token in the vocabulary. Softmax turns the logits into next-token probabilities, which is the output you met on Day 1. GPT-2 does not have a separate LM head matrix at all: it reuses the token embedding table transposed, a trick called <strong>weight tying</strong> that saves 38 million parameters and slightly improves the model <a class="src" href="https://arxiv.org/abs/1608.05859" target="_blank" rel="noopener">Press 2016</a>. Many larger models untie the two, because at their scale the saving is negligible.
+@@ 31
+During training, the head is applied at every position and the loss is averaged across all of them, so one document of 1,024 tokens gives 1,024 training examples in one pass. During generation only the last position's logits are needed, which is why the per-token cost of generation is far below that of a full forward pass over the context once the KV cache (Day 7) is in place.
+@@ 32
+7. Counting GPT-2 small, parameter by parameter
+@@ 33
+Now the arithmetic. GPT-2 small: vocabulary 50,257, context 1,024, d_model 768, 12 heads, 12 layers, MLP width 3,072, LayerNorm with gain and bias, weight-tied head <a class="src" href="https://huggingface.co/docs/transformers/model_doc/gpt2" target="_blank" rel="noopener">Hugging Face docs</a>. Every linear layer has a bias, which adds a little.
+@@ 34
+Part
+@@ 35
+Shape
+@@ 36
+Token embedding
+@@ 37
+Position embedding
+@@ 38
+Per block: norm 1
+@@ 39
+Per block: Q, K, V projections
+@@ 40
+Per block: output projection W_O
+@@ 41
+Per block: norm 2
+@@ 42
+Per block: MLP up
+@@ 43
+Per block: MLP down
+@@ 44
+<strong>One block</strong>
+@@ 45
+12 blocks
+@@ 46
+Final norm
+@@ 47
+LM head
+@@ 48
+tied to token embedding
+@@ 49
+<strong>Total</strong>
+@@ 50
+So "GPT-2 small" is 124 million parameters, matching the published weights <a class="src" href="https://huggingface.co/openai-community/gpt2" target="_blank" rel="noopener">Hugging Face model card</a>. The paper's table said 117M; OpenAI later noted that the original counts were wrong <a class="src" href="https://github.com/openai/gpt-2" target="_blank" rel="noopener">OpenAI 2019</a>. Three things to notice. The token embedding alone is 31% of the model. Within a block, the MLP holds two-thirds of the weights (4.72M against 2.36M for attention). And the positional table is tiny, under 1%. In fp16, two bytes per parameter, the whole model is about 249 MB; a 7B model by the same rule is 14 GB.
+@@ 51
+Try it: tap each part of the block diagram below to read what it does and how many of GPT-2 small's parameters it owns.
+@@ 52
+Compare the counts with the table. The two residual additions and the softmax own no parameters at all; they are pure arithmetic, which is why they are often left out of diagrams despite doing essential work.
+@@ 53
+8. From 2019 to 2026: the same shape, bigger numbers
+@@ 54
+The table below is the single most useful thing to memorise today, because every model card you will ever read is a row of it.
+@@ 55
+Knob
+@@ 56
+GPT-2 small (2019)
+@@ 57
+GPT-3 175B (2020)
+@@ 58
+Llama 3 8B (2024)
+@@ 59
+Llama 3 70B (2024)
+@@ 60
+Layers N
+@@ 61
+d_model
+@@ 62
+Heads (query / key-value)
+@@ 63
+Head size
+@@ 64
+MLP width
+@@ 65
+14,336 (SwiGLU)
+@@ 66
+28,672 (SwiGLU)
+@@ 67
+Vocabulary
+@@ 68
+8K, extended to 128K
+@@ 69
+Positions
+@@ 70
+learned
+@@ 71
+RoPE, θ = 500,000
+@@ 72
+Norm
+@@ 73
+pre-LayerNorm
+@@ 74
+pre-RMSNorm
+@@ 75
+Sources: GPT-2 from its config and paper <a class="src" href="https://huggingface.co/docs/transformers/model_doc/gpt2" target="_blank" rel="noopener">Hugging Face docs</a>; GPT-3's 96 layers, d_model 12,288, 96 heads of 128, context 2,048 and 4× MLP from its paper, which also says it reuses GPT-2's architecture, tokenizer and pre-normalisation <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a>; Llama 3 from its Table 3 <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>. GPT-3 also alternated dense attention with locally banded sparse attention in some layers, an early attempt at the n² problem that later models dropped in favour of FlashAttention.
+@@ 76
+Read across a row and you see what changed. Head size settled at 128. Key/value heads shrank relative to query heads (grouped-query attention, Day 4) to keep the KV cache small. Vocabularies grew from 50K to 128K so that each token covers more text. Context grew from 1K to 128K through RoPE and long-context training rather than through a bigger position table. Two further knobs appear in the newest models and get their own days: <strong>mixture of experts</strong>, where the MLP is replaced by several MLPs and a router picks a few per token, so that DeepSeek-V3 has 671B parameters but uses 37B for any given token <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a> (Day 11, <a href="#p-moe">Mixtral paper review</a>), and compressed attention variants that shrink the keys and values further (Day 11).
+@@ 77
+9. Encoder-only, decoder-only, encoder-decoder
+@@ 78
+The 2017 Transformer had two stacks. The <strong>encoder</strong> reads the whole input with unmasked attention, so every token sees every other. The <strong>decoder</strong> generates the output with causal self-attention plus cross-attention into the encoder. Three families grew from this.
+@@ 79
+<strong>Encoder-only</strong> models, led by BERT (2018), keep the unmasked stack and train it to fill in blanked-out words: hide 15% of the tokens and predict them from both sides <a class="src" href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">Devlin 2018</a>. They produce excellent representations for classification, search and sentence embeddings, and are still the backbone of most embedding models used in retrieval (Day 12, <a href="#p-bert">BERT paper review</a>). But they cannot generate text: there is no notion of "next".
+@@ 80
+<strong>Encoder-decoder</strong> models such as T5 (2019) keep both stacks and cast every task as text-to-text, with a corrupted-span objective for pretraining <a class="src" href="https://arxiv.org/abs/1910.10683" target="_blank" rel="noopener">Raffel 2019</a>. They remain strong for translation and summarisation, where the input is fixed and fully known in advance.
+@@ 81
+<strong>Decoder-only</strong> models, the GPT line, keep only the causal stack and train on next-token prediction. This is what won for general-purpose generation, and the reasons are mostly practical. One objective covers everything: a document, a dialogue, code and a question followed by its answer are all just sequences to continue. Every position produces a training signal, where BERT's objective trains on only the 15% of positions that were masked. There is no gap between how the model is trained and how it is used: prompt in, continuation out. The causal structure allows the KV cache, so generation is cheap. And a 2022 study that trained all three families under matched conditions found that decoder-only models with next-token prediction generalised best to new tasks after pretraining alone, before any task-specific tuning <a class="src" href="https://arxiv.org/abs/2204.05832" target="_blank" rel="noopener">Wang 2022</a>. Add the scaling results of Day 6 and the field converged.
+@@ 82
+10. What the layers seem to do
+@@ 83
+Every block has the same shape, but trained blocks are not interchangeable. Probing studies, which train small classifiers to read specific information out of each layer, give a consistent rough picture. In BERT, the layers recover the classical language-processing pipeline in order: part of speech early, then syntax, then semantic roles and coreference late <a class="src" href="https://arxiv.org/abs/1905.05950" target="_blank" rel="noopener">Tenney 2019</a>. In GPT-2 small, attention in the middle layers lines up best with grammatical dependencies, and the deepest layers capture the longest-distance relations <a class="src" href="https://arxiv.org/abs/1906.04284" target="_blank" rel="noopener">Vig 2019</a>. MLP layers respond to surface patterns low in the stack and to meaning higher up <a class="src" href="https://arxiv.org/abs/2012.14913" target="_blank" rel="noopener">Geva 2020</a>, with factual recall concentrated in middle-layer MLPs <a class="src" href="https://arxiv.org/abs/2202.05262" target="_blank" rel="noopener">Meng 2022</a>.
+@@ 84
+So the folk summary, "early layers do local and syntactic work, later layers do semantic and factual work", is about right, with two cautions. First, the model is not a clean pipeline; information is spread and revisited, and later layers can overturn earlier guesses. Second, these are findings about particular models probed with particular tools, not laws. Day 13 covers interpretability properly, including the circuits view that explains induction heads (Day 4) and the sparse features that newer methods extract from the residual stream.
+@@ 85
+11. The forward pass in twenty lines
+@@ 86
+Here is a GPT-2-style forward pass with nothing hidden. Shapes are in comments: n is the number of tokens, d is d_model.
+@@ 87
+Biases are omitted for readability. Replace <code>norm</code> with RMSNorm, drop <code>pos_emb</code> and rotate <code>q</code> and <code>k</code> by position inside the loop, swap the MLP line for the gated SwiGLU form, share <code>k</code> and <code>v</code> across groups of heads, and you have Llama 3. The working code behind this sketch is a few hundred lines in nanoGPT <a class="src" href="https://github.com/karpathy/nanoGPT" target="_blank" rel="noopener">Karpathy 2022</a>.
+@@ 88
+Think of a tall building with the same room on every floor. Each word in a sentence rides its own elevator up through the building, carrying a backpack. On every floor, two things happen. First, the word is allowed to peek into the backpacks of the words that came before it and copy anything useful into its own backpack. Second, the word opens its own backpack alone, thinks hard about what is inside using a big rule book, and adds some notes. It never throws anything away; it only adds. At the top floor, someone opens the last word's backpack and guesses which word should come next. A small model has 12 floors; big ones have about 100. The building is the same for every language, every topic and every question, because the rule books on each floor were learned from reading, not written by people.
+@@ 89
+<strong>"The MLP is where words talk to each other."</strong> Only attention moves information between positions. The MLP sees one token's vector at a time; it is the same function applied independently to every position.
+@@ 90
+<strong>"Most parameters are in attention."</strong> In GPT-2 small each block's MLP holds twice the weights of its attention, and the token embedding is almost a third of the whole model. Attention is where the interesting computation happens, not where most of the numbers are.
+@@ 91
+<strong>"GPT-2 small has 117M parameters."</strong> That figure is from the paper's table and was later acknowledged as an error; the released weights have 124M, as the count above shows.
+@@ 92
+<strong>"Deeper always means better."</strong> Depth, width, data and training compute trade off against each other; Llama 3 8B has a third as many layers as GPT-3 175B and a twentieth of the parameters, and is the far stronger model, because of its data and training. Day 6 is about choosing the numbers.
+@@ 93
+<strong>"Position embeddings are what let the model handle long inputs."</strong> They are what let it know order at all. Handling long inputs is about attention cost, RoPE's base frequency and long-context training (Day 11).
+@@ 94
+Two details that trip people up when they read real code. First, the Q, K and V projections are usually stored as one matrix of width 3 × d_model (2,304 in GPT-2) and sliced, which is why the table above lists them together. Second, "d_model = heads × head size" is a convention, not a law: some models give each head a larger size than d_model / heads and make W_O rectangular. The arithmetic of the parameter count still works; you just have to read the config rather than assume it. Finally, DeepSeek-V3 replaces per-head keys and values with a compressed latent vector (multi-head latent attention), which cuts the KV cache without changing the rest of the block <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a>; Day 11 returns to it.
+@@ 95
+Q1. Which part of a Transformer block moves information between different tokens?
+@@ 96
+The MLP
+@@ 97
+The layer norm
+@@ 98
+The attention sub-layer
+@@ 99
+The residual connection
+@@ 100
+Answer 3. Only attention reads other positions. The MLP and the norm act on each token's vector alone, and the residual connection just adds a sub-layer's output back to the same position's stream.
+@@ 101
+Q2. Why do residual connections make a 96-layer network trainable?
+@@ 102
+They halve the number of parameters
+@@ 103
+They give the gradient an identity path through every block, so the signal reaching early layers is not multiplied by many small factors
+@@ 104
+They let each layer see every other layer's output
+@@ 105
+They normalise the activations
+@@ 106
+Answer 2. The derivative of x + f(x) with respect to x is 1 + f′(x); the 1 is the highway. Residuals add no parameters, do not connect distant layers directly, and normalisation is a separate component.
+@@ 107
+Q3. With RoPE, the attention score between a query at position 10 and a key at position 7 depends on position through:
+@@ 108
+The absolute position 10 only
+@@ 109
+The absolute position 7 only
+@@ 110
+The sum 17
+@@ 111
+The difference 3
+@@ 112
+Answer 4. Both vectors are rotated by angles proportional to their positions; the dot product sees only the angle between them, which is set by the difference. That is why RoPE is called a relative encoding even though each vector is rotated by its absolute position.
+@@ 113
+Q4. Which single component of GPT-2 small holds the most parameters?
+@@ 114
+The token embedding table (about 38.6M)
+@@ 115
+One block's attention (about 2.4M)
+@@ 116
+The position embedding table (about 0.8M)
+@@ 117
+The final layer norm
+@@ 118
+Answer 1. 50,257 × 768 is 38.6M, about 31% of the model. All 12 blocks together hold 85M, but no single block comes close to the embedding table, and the position table and norms are tiny.
+@@ 119
+Q5. Which of these is a real reason decoder-only models won for generation?
+@@ 120
+They have fewer parameters than encoder-only models
+@@ 121
+They can see the whole input in both directions
+@@ 122
+Next-token prediction gives a training signal at every position and matches how the model is used, with no separate encoder to run
+@@ 123
+They do not need positional information
+@@ 124
+Answer 3. Parameter count is a choice, not a property of the family; bidirectional visibility is BERT's feature, not GPT's; and all three families need position information.
+@@ 125
+Q6. In the pre-norm arrangement used by GPT-2 and Llama, the normalisation is applied:
+@@ 126
+After the residual addition of each sub-layer
+@@ 127
+To the input of each sub-layer, with one extra norm after the final block
+@@ 128
+Only once, to the token embeddings
+@@ 129
+Only inside the attention softmax
+@@ 130
+Answer 2. Pre-norm normalises what goes into attention and the MLP while the residual stream itself passes through un-normalised, which keeps gradients stable at initialisation. Post-norm (option 1) was the 2017 arrangement.
+@@ 131
+Decoder-only Transformer = embedding → N × (attention, MLP, each with pre-norm and a residual add) → final norm → LM head. The shape has not changed since GPT-2; the numbers have.
+@@ 132
+Attention is order-blind, so position is injected: learned tables (GPT-2/3), sinusoids (2017), RoPE rotations that make scores depend on relative distance (Llama and most open models), or ALiBi score penalties.
+@@ 133
+Residual connections give gradients an identity path and let each block learn a correction; pre-norm keeps training stable without careful warm-up.
+@@ 134
+Attention mixes across tokens; the MLP (4× wide, or gated SwiGLU) transforms each token alone and holds most of the parameters and much of the stored knowledge.
+@@ 135
+GPT-2 small is 124M parameters: 38.6M in the embedding, 7.09M per block × 12, tied LM head. You can now count any model from its config.
+@@ 136
+<a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Attention Is All You Need</a> — Vaswani et al., Google, NeurIPS 2017. Figure 1 is the encoder-decoder diagram; Section 3.5 is the sinusoidal position encoding.
+@@ 137
+<a href="https://github.com/openai/gpt-2" target="_blank" rel="noopener">openai/gpt-2</a> — OpenAI, 2019. The released code and weights; the README notes the corrected parameter counts, and the model file is short enough to read in full.
+@@ 138
+<a href="https://huggingface.co/docs/transformers/model_doc/gpt2" target="_blank" rel="noopener">GPT-2 — Hugging Face Transformers documentation</a> — Hugging Face. The config reference (vocab 50,257, 1,024 positions, 768 wide, 12 layers, 12 heads) used for the parameter count.
+@@ 139
+<a href="https://github.com/karpathy/nanoGPT" target="_blank" rel="noopener">nanoGPT</a> — Andrej Karpathy, 2022. A complete GPT-2 reproduction in a few hundred lines of model code; the best way to check today's table against reality.
+@@ 140
+<a href="https://arxiv.org/abs/2104.09864" target="_blank" rel="noopener">RoFormer: Enhanced Transformer with Rotary Position Embedding</a> — Su et al., 2021. The RoPE paper; see the <a href="#p-rope">RoPE paper review</a> for a guided read.
+@@ 141
+<a href="https://arxiv.org/abs/2108.12409" target="_blank" rel="noopener">Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation</a> — Press, Smith, Lewis, ICLR 2022. ALiBi; a clean argument that position can be a bias on scores.
+@@ 142
+<a href="https://arxiv.org/abs/2002.04745" target="_blank" rel="noopener">On Layer Normalization in the Transformer Architecture</a> — Xiong et al., ICML 2020. Why pre-norm trains more easily than post-norm.
+@@ 143
+<a href="https://arxiv.org/abs/1512.03385" target="_blank" rel="noopener">Deep Residual Learning for Image Recognition</a> — He et al., Microsoft Research, CVPR 2016. The residual connection; Figure 1 shows plain deep networks getting worse with depth.
+@@ 144
+<a href="https://arxiv.org/abs/2002.05202" target="_blank" rel="noopener">GLU Variants Improve Transformer</a> — Shazeer, Google, 2020. Four pages; the origin of SwiGLU.
+@@ 145
+<a href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Language Models are Few-Shot Learners</a> — Brown et al., OpenAI, NeurIPS 2020. Table 2.1 lists the GPT-3 family's sizes; see the <a href="#p-gpt3">GPT-3 paper review</a>.
+@@ 146
+<a href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">The Llama 3 Herd of Models</a> — Meta AI, 2024. Table 3 is the modern reference config: GQA, SwiGLU, RMSNorm, RoPE with θ = 500,000; see the <a href="#p-llama3">Llama 3 paper review</a>.
+@@ 147
+<a href="https://arxiv.org/abs/2204.05832" target="_blank" rel="noopener">What Language Model Architecture and Pretraining Objective Work Best for Zero-Shot Generalization?</a> — Wang et al., BigScience, ICML 2022. The controlled comparison of the three families.
+@@ 148
+<a href="https://arxiv.org/abs/1905.05950" target="_blank" rel="noopener">BERT Rediscovers the Classical NLP Pipeline</a> — Tenney, Das, Pavlick, ACL 2019. Layer-by-layer probing; the source of "early syntax, late semantics".
+@@ 149
+<a href="https://arxiv.org/abs/2202.05262" target="_blank" rel="noopener">Locating and Editing Factual Associations in GPT</a> — Meng et al., NeurIPS 2022. Facts live in middle-layer MLPs, and can be edited there.
+@@ 150
+<a href="https://www.3blue1brown.com/lessons/gpt" target="_blank" rel="noopener">Transformers, the tech behind LLMs</a> — 3Blue1Brown, 2024. An animated tour of the full stack; good to watch after today.
+@@ 151
+Next: Day 6 — Scaling laws: how big, how much data, how much compute

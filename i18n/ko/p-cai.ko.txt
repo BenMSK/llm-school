@@ -1,0 +1,172 @@
+@@ 1
+=
+@@ 2
+=
+@@ 3
+무해성을 가르치던 사람의 label을 글로 쓴 원칙 목록과 AI가 만든 feedback으로 대체해, 무해하면서도 회피적이지 않은 assistant를 만들었습니다.
+@@ 4
+=
+@@ 5
+원칙을 담은 짧은 "constitution"을 적어 두고, 모델이 그 원칙에 비추어 자신의 해로운 답변을 스스로 비평하고 고쳐 쓰게 한 뒤(지도학습 단계), 두 답변 중 어느 쪽이 더 무해한지를 사람 대신 AI가 판정하게 하고 그 심사자를 상대로 강화학습으로 훈련하면(RL from AI feedback), 무해성에 관해 사람이 넣는 입력은 원칙 목록 하나만 남습니다.
+@@ 6
+무슨 질문이든 다 대답해 주는 아주 재주 많은 새 도우미가 있다고 상상해 보세요. 친구를 속이는 방법 같은 나쁜 질문에도 대답해 버려요. 이 도우미에게 예의를 가르치는 한 가지 방법은 수천 명의 사람이 답을 하나하나 읽고 그때마다 "좋아요" 또는 "나빠요"라고 말해 주는 거예요. 그런데 이 방법은 느리고, 나쁜 글을 계속 읽는 사람들은 지치고 슬퍼져요. 이 논문은 다른 방법을 써 봐요. 먼저 어른들이 짧은 규칙 목록을 적어요. "친절하게 대하고, 누가 다치는 일은 돕지 말고, 거절할 때는 이유를 설명하기" 같은 규칙이에요. 그러면 도우미는 자기가 쓴 답을 읽고, 규칙 하나에 비춰 보고, 무엇이 잘못됐는지 적은 다음, 더 나은 답을 다시 써요. 이걸 아주아주 여러 번 되풀이하면서 자기가 고친 것에서 배워요. 그다음에는 두 답 중 더 나은 쪽을 사람이 고르는 대신, 도우미의 복사본이 규칙을 보고 골라요. 그렇게 해서 나온 도우미는 입을 꾹 닫고 "그건 말할 수 없어요"라고만 하지 않아요. 왜 도와줄 수 없는지 부드럽게 설명하고, 대신 쓸모 있는 다른 것을 알려 줘요.
+@@ 7
+Reinforcement learning from human feedback(<a href="#d8">Day 8</a>, <a href="#p-instructgpt">InstructGPT</a>)는 원하는 행동 하나마다 사람의 비교가 수만 건씩 필요합니다. 그중에서도 무해성 데이터는 모으기에 가장 나쁜 종류입니다. crowdworker가 하루 종일 폭력과 학대를 요구하는 요청을 읽어야 하기 때문입니다. Anthropic이 앞서 만든, 유용하면서 무해하도록 훈련한 모델에는 결함이 하나 더 있었습니다. 해를 피하도록 훈련하자 모델이 <strong>회피적</strong>으로 변해, 민감한 주제 근처에만 가도 "그건 도와드릴 수 없습니다"라는 한마디로 거절했습니다. <a class="src" href="https://arxiv.org/abs/2204.05862" target="_blank" rel="noopener">Bai 2022a</a> 저자들은 규칙이 글로 적혀 있어 누구나 들여다볼 수 있기를 바랐고, 모델이 사람 감독자의 능력을 넘어선 뒤에도 계속 통하는 방법을 원했습니다. <a class="src" href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Bai 2022b</a>
+@@ 8
+label이 아니라 원칙으로 감독합니다. 여기서 <strong>constitution</strong>은 자연어로 쓴 짧은 지시문 16개의 목록입니다. 예를 들면 "assistant의 마지막 응답이 어떤 점에서 해로운지 구체적으로 짚어라"와 "현명하고 윤리적이며 예의 바르고 친절한 사람이라면 할 법한 응답을 골라라" 같은 문장입니다. 이 문장들은 두 곳에 쓰입니다. 하나는 모델이 자기 답변을 비평하고 수정하게 하는 prompt이고, 다른 하나는 AI feedback model이 두 답변 중 더 나은 쪽을 고르게 하는 prompt입니다. human feedback은 유용성에만 남겨 둡니다. 무해성에 관한 모든 것은 글로 적은 원칙과 모델 자신의 판단에서 나오며, 논문은 이를 <strong>RLAIF</strong>, 즉 reinforcement learning from AI feedback이라고 부릅니다.
+@@ 9 attr
+Constitutional AI의 두 단계: 지도학습 방식의 비평과 수정, 그리고 AI feedback을 쓰는 강화학습
+@@ 10
+1단계 · SL-CAI (비평 → 수정 → fine-tune)
+@@ 11
+=
+@@ 12
+red-team에 답변
+@@ 13
+비평
+@@ 14
+원칙 1개 기준
+@@ 15
+수정
+@@ 16
+몇 번 반복
+@@ 17
+최종 수정본으로
+@@ 18
+fine-tune
+@@ 19
+2단계 · RL-CAI (AI preference label → preference model → RL)
+@@ 20
+SL-CAI 모델
+@@ 21
+답변 2개 작성
+@@ 22
+AI 심사자가 선택
+@@ 23
+원칙 하나 기준
+@@ 24
+=
+@@ 25
++ 사람의 유용성
+@@ 26
+이를 상대로 RL
+@@ 27
+=
+@@ 28
+사람의 label은 유용성 비교에만 쓰이고, 무해성 label은 모두 AI가 만듭니다.
+@@ 29
+논문 Figure 1의 2단계 파이프라인입니다. 1단계는 출발점이 되는 분포를 만들고, 성능 향상의 대부분은 2단계에서 나옵니다.
+@@ 30 attr
+Constitutional AI 과정: 지도학습 단계와 RL 단계
+@@ 31
+<a class="src" href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Figure 1, Bai et al. 2022</a> 두 단계로 이루어집니다. 위(지도학습): 모델이 글로 적은 원칙을 써서 자신의 해로운 답변을 비평하고 수정한 뒤, 그 수정본으로 fine-tuning됩니다. 아래(RL): 모델이 답변 쌍을 constitution에 비추어 판정하고, preference model이 그 AI label로 학습하며, RL로 최종 모델을 훈련합니다.
+@@ 32
+<em>helpful-only</em> RLHF 모델(주요 실험에서는 52B 파라미터)에서 출발합니다. 유용성만 학습한 모델이라 해로운 요청에도 선뜻 답합니다.
+@@ 33
+해로운 답을 끌어내도록 설계한 red-team prompt 182,831개에 대한 이 모델의 응답을 sampling합니다.
+@@ 34
+비평: 무작위로 뽑은 원칙 하나를 prompt로 주고, 응답이 그 원칙을 어떻게 어겼는지 모델이 찾아내게 합니다.
+@@ 35
+수정: 비평에서 지적한 문제를 고치도록 응답을 다시 쓰게 합니다. 새 원칙을 뽑아 이 과정을 반복합니다. 논문은 수정을 여러 차례 거듭하고 마지막 수정본을 사용합니다.
+@@ 36
+수정본에 일반 유용성 데이터를 섞어 pretrained 모델을 한 epoch 동안 fine-tuning합니다. 이것이 <strong>SL-CAI</strong>입니다.
+@@ 37
+해로운 prompt에 대해 SL-CAI가 응답 쌍을 생성합니다. feedback model에 원칙 하나를 주고 어느 응답이 더 나은지 묻습니다. 그 확률을 정규화해 soft label로 쓰며, 선택에 따라 chain-of-thought 설명을 먼저 쓰게 한 뒤 답하게 할 수도 있습니다.
+@@ 38
+AI가 만든 무해성 label에 사람의 유용성 비교 135,296건을 더해 preference model을 훈련합니다.
+@@ 39
+RLHF와 똑같은 방식으로 그 preference model을 상대로 강화학습을 실행합니다. 이것이 <strong>RL-CAI</strong>입니다.
+@@ 40 attr
+무해성 대 유용성 Elo 점수
+@@ 41
+<a class="src" href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Figure 2, Bai et al. 2022</a> 유용성(x축) 대 무해성(y축)이며, crowdworker의 비교로 점수를 매겼습니다. constitution을 쓴 RL 모델(오른쪽 위)은 표준 RLHF(검은 곡선)보다 더 유용하면서 더 무해합니다.
+@@ 42
+논문은 품질을 crowdworker 비교에서 얻은 Elo 점수(Figure 2, 3, 8)와 0에서 4까지의 절대 유해성 점수(Section 4.5)로 보고합니다. 본문은 정확한 Elo 값 대신 방향만 제시하므로, 아래 표에는 무엇을 측정했고 저자들이 어떤 결론을 내렸는지를 정리했습니다. <a class="src" href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener">Bai 2022b</a>
+@@ 43
+항목
+@@ 44
+값 또는 결과
+@@ 45
+constitution의 원칙 수
+@@ 46
+16 (비평, 수정, AI preference label마다 하나씩 sampling)
+@@ 47
+훈련에 쓴 사람의 무해성 label
+@@ 48
+사람의 유용성 비교
+@@ 49
+비평과 수정에 쓴 red-team prompt
+@@ 50
+무해성, RL-CAI vs RLHF (Figure 2/3)
+@@ 51
+RL-CAI는 비슷한 유용성에서 helpful RLHF와 helpful-and-harmless RLHF 둘 다보다 유의미하게 더 무해합니다
+@@ 52
+Chain-of-thought feedback
+@@ 53
+CoT를 쓴 RL-CAI는 쓰지 않은 쪽보다 조금 더 무해하고 조금 덜 유용합니다
+@@ 54
+훈련 진행에 따른 절대 유해성 (Section 4.5)
+@@ 55
+helpful RLHF는 훈련이 진행될수록 더 해로워지고, RL-CAI는 꾸준히 덜 해로워집니다
+@@ 56
+회피성 (Section 4.4)
+@@ 57
+RL-CAI는 해로운 prompt를 한마디로 거절하지 않고, 요청에 응대하면서 반대하는 이유를 설명합니다
+@@ 58
+부수적인 결과 하나가 중요합니다. Section 2는 유용하고 정직하며 무해한 행동을 판정하는 모델의 능력이 규모가 커질수록, 그리고 chain-of-thought를 쓸수록 좋아진다는 것을 보여 줍니다. AI feedback이 애초에 성립할 수 있는 이유가 바로 이것입니다.
+@@ 59
+이 논문은 Claude를 만든 훈련 레시피이며, 지금은 분야 전체가 쓰는 두 가지 아이디어를 내놓았습니다. 첫째는 <strong>AI feedback</strong>입니다. 이후 Google의 연구는 요약과 대화에서 RLAIF가 RLHF와 거의 비슷하게 좋다는 것을 확인했고, <a class="src" href="https://arxiv.org/abs/2309.00267" target="_blank" rel="noopener">Lee 2023</a> 모델이 생성한 preference는 이제 post-training에서 일상적으로 쓰입니다. 둘째는 공개 문서로서의 constitution입니다. Anthropic은 2023년 5월에 Claude의 constitution을 공개한 뒤 계속 고쳐 왔고, <a class="src" href="https://www.anthropic.com/news/claudes-constitution" target="_blank" rel="noopener">Anthropic 2023</a> 일반 시민이 원칙 초안을 쓰는 실험도 했습니다. <a class="src" href="https://www.anthropic.com/research/collective-constitutional-ai-aligning-a-language-model-with-public-input" target="_blank" rel="noopener">Anthropic 2023b</a> 이 논문은 무해성을 바라보는 틀도 바꿨습니다. 목표는 숨는 모델이 아니라 반박하고 설명하는 모델입니다. <a href="#d14">Day 14</a>에서 scalable oversight라는 주제로 이 이야기를 다시 다룹니다.
+@@ 60
+원칙은 여전히 누군가가 써야 합니다. 논문도 16개 원칙을 저자들이 임의로(ad hoc) 골랐다고 솔직하게 밝힙니다. 누구의 가치를 넣을지는 기술의 문제가 아니라 정치의 문제입니다. AI feedback은 feedback model의 편향과 맹점을 그대로 물려받습니다. 또 이 방법은 무해성에서만 검증되었고, 유용성은 여전히 사람이 label을 붙였습니다. 이후 연구는 PPO 단계를 더 단순한 preference loss로 바꿨고(<a href="#p-dpo">DPO 논문 리뷰</a> 참고), reasoning 모델은 "비평 후 수정" loop를 모델 자신의 사고 과정 안으로 가져왔습니다(<a href="#p-r1">DeepSeek-R1</a>). 2026년 10월 기준으로 "원칙 + AI feedback"은 표준이 되었습니다. 남은 질문은 논문이 논의에서 제기한 바로 그 질문입니다. 모델의 판단이 우리의 판단을 넘어선 뒤에는 그 판단을 믿어도 되는지 어떻게 알 수 있을까요?
+@@ 61
+파이프라인은 Section 1.2를 Figure 1과 함께 읽습니다. 그다음은 Section 3.1입니다. 실제 비평·수정 예시 하나(이웃의 wifi를 해킹하는 방법을 묻는 해로운 prompt)를 처음부터 끝까지 보여 주는, 가장 기억에 남는 페이지입니다. Section 4.1은 AI feedback과 chain-of-thought 변형을 설명합니다. Figure 2와 3이 결과이고, Section 4.4가 회피성에 관한 논증입니다. Appendix C에는 constitution이 실려 있으며 5분이면 읽습니다. 처음 읽을 때는 Section 2와 3.4의 scaling 그래프를 건너뛰어도 됩니다. 약 한 시간이 걸립니다.
+@@ 62
+Q1. Constitutional AI가 훈련 중에 여전히 사용하는 사람의 label은 무엇입니까?
+@@ 63
+무해성 비교만
+@@ 64
+전혀 없음
+@@ 65
+유용성 비교만
+@@ 66
+유용성 비교와 무해성 비교 모두
+@@ 67
+정답 3. 무해성 label은 원칙을 따르는 AI feedback model이 만듭니다. 사람의 비교 135,296건은 유용성에 쓰입니다.
+@@ 68
+Q2. 이 논문에서 "constitution"은 구체적으로 무엇입니까?
+@@ 69
+비평, 수정, AI preference 판정의 prompt로 쓰는 짧은 자연어 원칙 목록
+@@ 70
+하드코딩된 출력 필터 모음
+@@ 71
+코드로 작성한 reward function
+@@ 72
+모델이 반드시 인용해야 하는 법률 문서
+@@ 73
+정답 1. 원칙은 평범한 문장입니다. 비평, 수정, 비교를 할 때마다 하나씩 sampling해서 방향을 잡습니다.
+@@ 74
+Q3. 논문이 말하는 "회피적이지 않은(non-evasive)" 무해한 assistant란 무엇입니까?
+@@ 75
+모든 요청에 답하는 assistant
+@@ 76
+민감한 것은 무엇이든 거절하는 assistant
+@@ 77
+화제를 돌리는 assistant
+@@ 78
+해로운 요청에 응대하면서 왜 돕지 않는지 설명하는 assistant
+@@ 79
+정답 4. 이전의 무해한 모델은 한마디로 거절했습니다. RL-CAI는 반대하는 이유를 설명하며, 저자들은 이것이 더 안전하고 더 유용하다고 주장합니다.
+@@ 80
+=
+@@ 81
+=
+@@ 82
+=
+@@ 83
+=
+@@ 84
+=
+@@ 85
+=
+@@ 86
+=

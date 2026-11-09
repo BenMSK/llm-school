@@ -1,0 +1,88 @@
+@@ bpe
+"Try your own words"
+==
+"직접 단어를 입력해 보세요"
+@@ bpe
+"No pair appears twice any more, so training stops here."
+==
+"두 번 이상 나오는 쌍이 더 없으므로 학습은 여기서 멈춥니다."
+@@ bpe
+'Merge '+merges.length+': "'+a+'" + "'+b+'" appeared together '+best[1]+' times → new token "'+a+b+'".'
+==
+'Merge '+merges.length+': "'+a+'" + "'+b+'" 쌍이 '+best[1]+'번 나왔습니다 → 새 token "'+a+b+'".'
+@@ bpe
+"Base characters"
+==
+"기본 문자"
+@@ bpe
+"Merges learned"
+==
+"학습한 merge"
+@@ bpe
+"Vocabulary size"
+==
+"Vocabulary 크기"
+@@ bpe
+"Tokens for the training text"
+==
+"학습 텍스트의 token 수"
+@@ bpe
+"No merges yet. Every word is spelled out letter by letter (▁ marks the start of a word)."
+==
+"아직 merge가 없습니다. 모든 단어가 글자 하나씩으로 쪼개져 있습니다(▁는 단어의 시작 표시)."
+@@ bpe
+" = "+toks.length+" tokens"
+==
+" = token "+toks.length+"개"
+@@ bpe
+"Byte-pair encoding, one merge at a time"
+==
+"Byte-pair encoding, merge 한 번씩"
+@@ bpe
+"BPE starts from single characters and repeatedly glues together the most frequent neighbouring pair. Press Merge once to see one step, or Train to run until nothing repeats."
+==
+"BPE는 낱글자에서 시작해 가장 자주 나오는 이웃 쌍을 반복해서 붙입니다. 'Merge 한 번'을 누르면 한 단계가 진행되고, '끝까지 학습'을 누르면 반복되는 쌍이 없어질 때까지 실행됩니다."
+@@ bpe
+"Merge once"
+==
+"Merge 한 번"
+@@ bpe
+"Train (all merges)"
+==
+"끝까지 학습"
+@@ bpe
+"Merge rules, in the order learned"
+==
+"Merge 규칙 (학습한 순서)"
+@@ bpe
+"Training text, tokenized with the rules so far"
+==
+"지금까지의 규칙으로 tokenize한 학습 텍스트"
+@@ bpe
+"Tokenize your own text with those rules"
+==
+"같은 규칙으로 내 텍스트 tokenize하기"
+@@ embed
+"word map"
+==
+"단어 지도"
+@@ embed
+": nearest words are "+near.map(([n,d])=>n+" (distance "+d.toFixed(1)+")").join(", ")+". Tap any dot to change the word."
+==
+": 가장 가까운 단어는 "+near.map(([n,d])=>n+" (거리 "+d.toFixed(1)+")").join(", ")+"입니다. 점을 누르면 단어가 바뀝니다."
+@@ embed
+"Analogy: "
+==
+"유추: "
+@@ embed
+" (the orange circle lands "+best[1].toFixed(1)+" away from it)"
+==
+" (주황색 원과의 거리 "+best[1].toFixed(1)+")"
+@@ embed
+"A toy map of word vectors"
+==
+"단어 벡터의 작은 지도"
+@@ embed
+"Real embeddings have hundreds of dimensions; this map has two, hand-placed so that related words sit together. Distance ≈ similarity, and directions carry meaning: the arrow from man to king is the same arrow as from woman to queen."
+==
+"실제 embedding은 수백 차원이지만 이 지도는 2차원이고, 관련 있는 단어끼리 모이도록 손으로 배치했습니다. 거리 ≈ 유사도이고 방향에는 의미가 담깁니다. man에서 king으로 가는 화살표는 woman에서 queen으로 가는 화살표와 같습니다."

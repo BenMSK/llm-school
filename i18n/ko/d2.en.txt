@@ -1,0 +1,320 @@
+@@ 1
+<span class="eyebrow">Week 1 · Day 2</span>
+@@ 2
+Tokens and embeddings
+@@ 3
+After today you can explain how text becomes numbers a network can use, run the byte-pair-encoding algorithm by hand, and predict which strange LLM failures are really tokenizer failures.
+@@ 4
+About 90 min · Builds on Day 1
+@@ 5
+A model never sees letters or words. A tokenizer chops text into pieces from a fixed vocabulary, each piece gets an integer id, and each id selects one row of a big table of learned vectors. Those vectors, the embeddings, are the only thing the network ever reads. Almost everything odd about how models count, spell and price text comes from this one design choice.
+@@ 6
+1. Characters, words, or something in between?
+@@ 7
+A model predicts the next <strong>token</strong>; the first question is what a token should be. Three natural answers, each with a cost.
+@@ 8
+<strong>Characters.</strong> Treat every letter, digit and punctuation mark as a token. The vocabulary is tiny and nothing is ever "unknown". But "The cat sat on the mat" becomes 22 tokens, each carrying almost no meaning, and sequences get long, which is expensive: <a href="#d4">Day 4</a> shows that attention cost grows with the square of the length.
+@@ 9
+<strong>Words.</strong> Split on spaces and punctuation. Each token is meaningful and sequences are short. But the vocabulary explodes: "love", "loves", "loved", "loving" are separate entries that share nothing, and any word outside the list (a new name, a typo, "unbelievableness") becomes a single unknown token with all its meaning lost.
+@@ 10
+<strong>Subwords.</strong> Keep common words whole and break rare words into familiar pieces. "unbelievableness" might become "un", "believ", "able", "ness": four tokens that each occur in thousands of other words. Nothing is ever unknown and sequences stay short. Every large language model since 2018 uses some version of this. <a class="src" href="https://huggingface.co/docs/transformers/tokenizer_summary" target="_blank" rel="noopener">Hugging Face 2026</a>
+@@ 11
+Unit
+@@ 12
+Vocabulary size
+@@ 13
+Tokens in "The cat sat on the mat"
+@@ 14
+Unknown words?
+@@ 15
+Problem
+@@ 16
+Characters
+@@ 17
+about 100–300
+@@ 18
+never
+@@ 19
+long sequences, no meaning per token
+@@ 20
+Words
+@@ 21
+hundreds of thousands+
+@@ 22
+often
+@@ 23
+huge table, no sharing between word forms
+@@ 24
+Subwords
+@@ 25
+6 (common words stay whole)
+@@ 26
+odd splits of numbers, names, non-English text
+@@ 27
+A subword vocabulary is like a box of LEGO. A few big, specially shaped bricks are there because you use them constantly (a whole wheel, a door); everything else you build from small standard bricks. The box holds a fixed number of brick types, chosen so that the things people build most often need the fewest bricks. Byte-pair encoding decides which special bricks earn a place in the box.
+@@ 28
+2. Byte-pair encoding, step by step
+@@ 29
+<strong>Byte-pair encoding</strong> (BPE) is the algorithm most modern tokenizers use to choose their vocabulary. Philip Gage proposed it in 1994 as a compression trick: repeatedly find the most common pair of adjacent bytes and replace it with a new single byte. <a class="src" href="https://en.wikipedia.org/wiki/Byte-pair_encoding" target="_blank" rel="noopener">Wikipedia 2026</a> Sennrich, Haddow and Birch adapted it for translation in 2016: run the same merging on the characters of a training text, stop after a chosen number of merges, and the resulting pieces are your vocabulary. Their motivation was rare words, which earlier systems handled with a dictionary; subwords improved translation into German and Russian by over a BLEU point. <a class="src" href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener">Sennrich 2016</a>
+@@ 30
+The training algorithm is short enough to state in full:
+@@ 31
+Here is a worked example on a toy text containing the words <code>low</code> ×5, <code>lower</code> ×2, <code>newest</code> ×6, <code>widest</code> ×3 and <code>yes</code> ×2. Start by splitting into characters: <code>l o w</code>, <code>l o w e r</code>, <code>n e w e s t</code>, <code>w i d e s t</code>, <code>y e s</code>.
+@@ 32
+Merge
+@@ 33
+Most frequent pair
+@@ 34
+Count
+@@ 35
+Runner-up
+@@ 36
+Text after the merge
+@@ 37
+e + s → <code>es</code>
+@@ 38
+l o w · l o w e r · n e w <strong>es</strong> t · w i d <strong>es</strong> t · y <strong>es</strong>
+@@ 39
+es + t → <code>est</code>
+@@ 40
+l o w · l o w e r · n e w <strong>est</strong> · w i d <strong>est</strong> · y es
+@@ 41
+l + o → <code>lo</code>
+@@ 42
+o + w (7, a tie)
+@@ 43
+<strong>lo</strong> w · <strong>lo</strong> w e r · n e w est · w i d est · y es
+@@ 44
+lo + w → <code>low</code>
+@@ 45
+<strong>low</strong> · <strong>low</strong> e r · n e w est · w i d est · y es
+@@ 46
+After four merges the vocabulary is the 11 original characters plus <code>es</code>, <code>est</code>, <code>lo</code>, <code>low</code>. The suffix "est" was discovered before any whole word, purely because it was frequent. Merge 3 was a tie; implementations break ties by a fixed rule, which is one reason two tokenizers trained on the same data are rarely identical. To tokenize new text you do not recount anything: split into characters and apply the saved merges in order. "lowest" becomes <code>low</code> <code>est</code>; the never-seen "slowest" becomes <code>s</code> <code>low</code> <code>est</code>.
+@@ 47
+Try it: the widget below runs this algorithm on a sample text, one merge per click. Then type your own sentence and see how a trained tokenizer splits it.
+@@ 48
+Notice that early merges are common letter pairs and suffixes, later merges are whole common words, and a rare or misspelled word falls apart into several pieces. Try a long number and a word in another language.
+@@ 49
+3. The tokenizer family
+@@ 50
+BPE has several relatives. They all produce subwords; they differ in how they pick them and in what they treat as the starting alphabet.
+@@ 51
+<strong>WordPiece</strong> is Google's variant, used by BERT. It merges the pair whose combined frequency is highest relative to the frequencies of its parts, so it prefers pairs that occur together more often than chance. <a class="src" href="https://static.googleusercontent.com/media/research.google.com/en//pubs/archive/37842.pdf" target="_blank" rel="noopener">Schuster 2012</a> <a class="src" href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">Devlin 2018</a> You can recognise its output by the <code>##</code> prefix on pieces that continue a word, as in <code>play</code> <code>##ing</code>.
+@@ 52
+<strong>Unigram</strong> goes the other way: start with a huge candidate vocabulary and repeatedly remove the pieces whose loss hurts a probabilistic model of the text the least, until the target size is reached. Because several segmentations of a word remain possible, it can sample different splits during training, which acts as a regulariser. <a class="src" href="https://arxiv.org/abs/1804.10959" target="_blank" rel="noopener">Kudo 2018</a> <strong>SentencePiece</strong> is a library that runs either BPE or Unigram directly on raw text, treating the space as an ordinary symbol (shown as <code>▁</code>), which makes it work for languages such as Japanese and Chinese that do not use spaces between words. <a class="src" href="https://arxiv.org/abs/1808.06226" target="_blank" rel="noopener">Kudo &amp; Richardson 2018</a> T5 used it with Unigram; the first Llama models used it with BPE. <a class="src" href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">Touvron 2023</a>
+@@ 53
+<strong>Byte-level BPE</strong> solves the last "unknown" problem. If your base alphabet is characters, a text containing a character you never saw (an emoji, a rare Chinese character) still breaks the tokenizer. GPT-2 instead starts from the 256 possible byte values of UTF-8 text, so every string in every language can be encoded, and merges build up from bytes. <a class="src" href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Radford 2019</a> Almost all current models use this approach. <strong>tiktoken</strong> is OpenAI's open-source, fast implementation of byte-level BPE; its vocabularies are what GPT-3.5 and GPT-4 use, and Meta built Llama 3's tokenizer on top of one of them. <a class="src" href="https://github.com/openai/tiktoken" target="_blank" rel="noopener">OpenAI 2022</a>
+@@ 54
+4. Vocabulary sizes, and why they are what they are
+@@ 55
+GPT-2's vocabulary has 50,257 entries: 256 byte tokens, 50,000 learned merges, and one special end-of-text token. <a class="src" href="https://huggingface.co/docs/transformers/tokenizer_summary" target="_blank" rel="noopener">Hugging Face 2026</a> GPT-4's has about 100,000. <a class="src" href="https://en.wikipedia.org/wiki/Byte-pair_encoding" target="_blank" rel="noopener">Wikipedia 2026</a> Llama 3's has 128K: 100K tokens from tiktoken plus 28K chosen to serve non-English languages better. The payoff is measured in characters per token: on English text Llama 2's tokenizer averaged 3.17 and Llama 3's averages 3.94, so the same document costs about 20% fewer tokens. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>
+@@ 56
+Why not a million entries, then, so every word is one token? Three reasons. The embedding table grows with the vocabulary (section 7 has the arithmetic), and so does the output layer that scores every token at every step. Rare tokens are seen rarely during training, so their vectors are poorly learned; a word that appears 50 times is better represented by two pieces that each appear a million times. And a token that is too specific cannot share: "unhappiness" as one token learns nothing from "happiness". The sweet spot has drifted upward as models and datasets grew, from about 30,000 in BERT's era to 100,000–250,000 today; it is a trade-off, not a law.
+@@ 57
+5. Tokens are the unit of cost and of memory
+@@ 58
+Once you know that models think in tokens, several practical facts fall into place.
+@@ 59
+<strong>Price.</strong> Commercial APIs charge per million tokens, separately for input and output, because compute is proportional to token count. For English prose, a token is 3–4 characters or about three quarters of a word, so a 1,000-word document is about 1,300 tokens; code and numbers cost more.
+@@ 60
+<strong>Context window.</strong> The maximum amount of text a model can consider at once is also counted in tokens. GPT-2 could see 1,024 tokens, about 750 words. <a class="src" href="https://huggingface.co/openai-community/gpt2/raw/main/config.json" target="_blank" rel="noopener">Hugging Face 2026</a> Llama 3 models support 128K tokens, roughly a 300-page book. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> <a href="#d7">Day 7</a> explains why a long context costs memory at inference time.
+@@ 61
+<strong>Language inequality.</strong> Because vocabularies are learned mostly from English text, the same sentence in another language usually splits into more tokens. Petrov and colleagues found the same content costing up to 15 times as many tokens in some languages as in English: higher prices, less room in the context window and slower responses for those users. <a class="src" href="https://arxiv.org/abs/2305.15425" target="_blank" rel="noopener">Petrov 2023</a> This is exactly why Llama 3 spent 28K of its vocabulary on non-English pieces.
+@@ 62
+Imagine you have to send messages using only stickers from a sticker book, and you pay one coin per sticker. The book has a sticker for "the", one for "cat", one for "ing", and single-letter stickers for emergencies. Common English words cost one coin. A rare word, a long number or a word in another language must be spelled out with lots of little stickers, so it costs more. The computer never sees your letters, only which stickers you used, which is why it can be bad at counting letters: it would have to remember what is printed on each sticker.
+@@ 63
+6. When the tokenizer bites: strawberries, arithmetic, and spelling
+@@ 64
+Many famous LLM blunders are not reasoning failures. They are the model being asked about something it literally cannot see.
+@@ 65
+<strong>Counting letters.</strong> In 2024 "how many r's are in strawberry?" became a standard test that many models failed, answering two instead of three. The word is one or two tokens, so the model never receives an "r"; it must recall from training how that token is spelled, and spelling knowledge is only indirectly present in web text. Karpathy's tokenizer lecture walks through this and the related failures (reversing a string, counting words). <a class="src" href="https://www.youtube.com/watch?v=zduSFxRajkE" target="_blank" rel="noopener">Karpathy 2024</a> A model allowed to spell the word out first usually gets it right, because then each letter is its own token.
+@@ 66
+<strong>Arithmetic.</strong> Numbers are split by whatever the merge table happened to learn, so "1234567" might become "123", "456", "7" while "7654321" becomes "765", "43", "21", and adding numbers whose digit groups do not line up is harder than it should be. Singh and Strouse showed that inserting commas so that digits are grouped from the right raised GPT-3.5 and GPT-4 arithmetic accuracy markedly, with no change to the models. <a class="src" href="https://arxiv.org/abs/2402.14903" target="_blank" rel="noopener">Singh 2024</a> Several newer tokenizers split numbers into single digits or groups of three for this reason.
+@@ 67
+<strong>Typos and formats.</strong> A misspelled word falls apart into unusual pieces the model has rarely seen together, so a single typo can derail an easy question; larger models suffer less, and training with randomised segmentations helps. <a class="src" href="https://arxiv.org/abs/2406.11687" target="_blank" rel="noopener">Chai 2024</a> Case matters too: "Hello", "hello" and " hello" (with a leading space) are three different tokens. The space is part of the token, which is why a prompt ending in a trailing space often produces worse output: the model expected the space glued to the next word.
+@@ 68
+The lesson: when a task depends on characters or digits, let the model spell things out or hand the task to a tool (<a href="#d12">Day 12</a>); and before blaming the model's intelligence, check what the tokenizer did.
+@@ 69
+7. Embeddings: a token becomes a vector
+@@ 70
+The tokenizer's output is a list of integers, for example <code>[464, 3797, 3332]</code> for "The cat sat" in GPT-2's vocabulary. Integers like these are labels, not quantities; token 3797 is not "more" than token 464. A neural network needs numbers it can add and multiply, so the first layer of every language model converts each id into a vector of real numbers called its <strong>embedding</strong>.
+@@ 71
+The mechanism is a lookup table. The <strong>embedding matrix</strong> has one row per vocabulary entry and one column per dimension of the vector; looking up token id 3797 means taking row 3797. GPT-2 small has 50,257 rows of 768 numbers each, <a class="src" href="https://huggingface.co/openai-community/gpt2/raw/main/config.json" target="_blank" rel="noopener">Hugging Face 2026</a> which is 50,257 × 768 ≈ 38.6 million parameters, almost a third of the model's 124 million. Llama 3 405B has 128K rows of 16,384 numbers, <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> about 2.1 billion parameters, which is only half a percent of the model, which shows how the balance shifts as models grow.
+@@ 72
+Nobody writes these numbers down. They start random and are learned like everything else (<a href="#d3">Day 3</a>). Because the only pressure on them is to help predict the next token, tokens that appear in similar contexts end up with similar vectors: the "dog sat / cat sat" sharing that n-grams could not do.
+@@ 73 attr
+Text is split into tokens, each token becomes an integer id, and each id selects one row of the embedding matrix, which is a vector of numbers.
+@@ 74
+text
+@@ 75
+The
+@@ 76
+cat
+@@ 77
+sat
+@@ 78
+token ids
+@@ 79
+embedding matrix: 50,257 rows × 768 columns
+@@ 80
+row 0
+@@ 81
+row 3797: [0.12, −0.80, 0.33, … , 0.05]
+@@ 82
+row 50,256
+@@ 83
+"cat" → id 3797 → a 768-number vector the network can compute with
+@@ 84
+Embedding is a table lookup: the id picks a row, the row is the vector. The table's values are learned during training.
+@@ 85
+8. Measuring similarity: the dot product
+@@ 86
+Once words are vectors, "similar" has a precise meaning. The <strong>dot product</strong> of two vectors multiplies them element by element and adds the results. For a = (2, 1, 0) and b = (1, 2, 0), a·b = 2×1 + 1×2 + 0×0 = 4. The dot product is large when the vectors point in the same direction and have large entries, zero when they are perpendicular, and negative when they point in opposite directions. <strong>Cosine similarity</strong> removes the effect of length by dividing by both vectors' lengths: cos(a, b) = a·b / (|a| |b|). Here |a| = |b| = √5, so cos = 4/5 = 0.8; for c = (0, 0, 3), cos(a, c) = 0. Cosine runs from 1 (same direction) through 0 (unrelated) to −1 (opposite). <a class="src" href="https://web.stanford.edu/~jurafsky/slp3/6.pdf" target="_blank" rel="noopener">Jurafsky &amp; Martin 2025</a>
+@@ 87
+Keep the dot product in mind: it is the most important operation in this course. Attention (<a href="#d4">Day 4</a>) is a dot product between a query and a key, and section 11 shows that the model's final prediction is one too.
+@@ 88
+9. word2vec and the analogy trick, with its limits
+@@ 89
+In 2013 Mikolov and colleagues trained simple word vectors on billions of words and found that directions in the space corresponded to relations between words. The most quoted example: take the vector for "king", subtract "man", add "woman", and the nearest word is "queen". The same works for "Paris − France + Italy ≈ Rome" and for grammar, as in "walking − walk + swim ≈ swimming". <a class="src" href="https://aclanthology.org/N13-1090/" target="_blank" rel="noopener">Mikolov 2013</a> <a class="src" href="https://arxiv.org/abs/1301.3781" target="_blank" rel="noopener">Mikolov 2013</a> Nobody programmed this; it emerged from predicting nearby words. Stanford's GloVe (2014) obtained similar vectors from global co-occurrence counts. <a class="src" href="https://aclanthology.org/D14-1162/" target="_blank" rel="noopener">Pennington 2014</a>
+@@ 90
+Try it: the map below shows word vectors squashed into two dimensions. Hover or tap a word to see its cosine similarity to the others, and build an analogy of the king − man + woman kind.
+@@ 91
+Notice that related words cluster, that the "male → female" offset is roughly parallel for several pairs, and that some analogies fail. This is a 2-D picture of a space with hundreds of dimensions, so on-screen distances are approximate.
+@@ 92
+The demo is often oversold. The standard evaluation quietly excludes the three input words from the answer; allow them, and the nearest vector to king − man + woman is usually "king" itself. <a class="src" href="https://arxiv.org/abs/1606.07736" target="_blank" rel="noopener">Linzen 2016</a> Nissim and colleagues showed that several widely quoted "biased" analogies, such as man : doctor :: woman : nurse, are artefacts of that rule: with the honest query the answer is "doctor". <a class="src" href="https://arxiv.org/abs/1905.09866" target="_blank" rel="noopener">Nissim 2020</a> Word vectors do encode real regularities, and real biases from their training text, but one arithmetic trick is not proof of either.
+@@ 93
+10. Static versus contextual embeddings
+@@ 94
+word2vec gives one vector per word, forever. That is a problem for "bank": the river bank and the savings bank share one blurry average vector. A <strong>static embedding</strong> cannot know which sense is meant. In 2018 ELMo showed that vectors taken from inside a language model that has read the whole sentence give every occurrence of "bank" a different vector reflecting its context, and feeding those <strong>contextual embeddings</strong> to other systems improved the state of the art on all six tasks tried. <a class="src" href="https://arxiv.org/abs/1802.05365" target="_blank" rel="noopener">Peters 2018</a> BERT made the same point later that year and became the standard way to get such vectors. <a class="src" href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">Devlin 2018</a>
+@@ 95
+In a Transformer both kinds coexist. The embedding matrix of section 7 is static: row 3797 is the same numbers whatever the sentence. Each layer then mixes information between positions (<a href="#d4">Day 4</a>), so by the top of the network the vector at "bank" has absorbed "river" or "savings" from its neighbours. "The embedding of a sentence" used for search (<a href="#d12">Day 12</a>) means such a contextual vector, not a row of the lookup table.
+@@ 96
+11. The other end: the unembedding, and weight tying
+@@ 97
+Day 1 said the model outputs a probability for every vocabulary token. Where do 50,257 numbers come from, when the network's last layer produces one vector of 768? From another matrix, the <strong>unembedding</strong> or <strong>LM head</strong>, with one row per vocabulary token. The final vector is dot-producted with every row, giving 50,257 scores called <strong>logits</strong>; a <strong>softmax</strong> turns them into probabilities by exponentiating each and dividing by the total, so everything sums to 1. The model's prediction is literally "which vocabulary vector points most in the same direction as my current state?"
+@@ 98
+The unembedding has the same shape as the embedding matrix, so why not use one matrix for both? That is <strong>weight tying</strong>. Press and Wolf showed in 2016 that tying the input and output embeddings lowers perplexity and, for translation models, cuts the parameter count by more than half. <a class="src" href="https://arxiv.org/abs/1608.05859" target="_blank" rel="noopener">Press 2016</a> <a class="src" href="https://arxiv.org/abs/1611.01462" target="_blank" rel="noopener">Inan 2016</a> The original Transformer shares one matrix between its embedding layers and the pre-softmax projection, citing Press and Wolf, <a class="src" href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Vaswani 2017</a> and GPT-2 does the same, which is why its 124M parameters hold one 38.6M table rather than two. Very large models often untie them again, since the table is a tiny fraction of their size; <a href="#d5">Day 5</a> counts the whole block's parameters.
+@@ 99
+Vocabulary size also shapes compute at the output: scoring 128K tokens against a 16,384-dimensional state costs about 2 billion multiply-adds per generated token, before the softmax, which for small models is a large share of the per-token cost. Pre-tokenization matters too: GPT-2 first splits text with a regular expression so that merges never cross a space or join letters to punctuation, and the exact rules (are digits split, how many spaces may group together) are part of why code and numbers tokenize differently across models.
+@@ 100
+<strong>"Tokens are words."</strong> Common English words are usually one token, but rare words, names, numbers, code and most non-English text are several, and a leading space or a capital letter changes the token. Count tokens with a tokenizer, not with a word counter.
+@@ 101
+<strong>"The model reads letters, so it can spell."</strong> It reads token ids. Spelling, letter counting and reversing strings are hard because the letters are hidden inside the tokens.
+@@ 102
+<strong>"Embeddings are chosen by linguists."</strong> They are learned from scratch from the prediction objective; no one assigns meanings to dimensions.
+@@ 103
+<strong>"king − man + woman = queen proves the model understands gender."</strong> It shows a consistent direction exists in the space, under an evaluation rule that excludes the input words. Evidence of regularity, not understanding.
+@@ 104
+<strong>"A bigger vocabulary is always better."</strong> It shortens sequences but enlarges the tables and starves rare tokens of training examples; it is a trade-off.
+@@ 105
+Q1. In BPE training, what is merged at each step?
+@@ 106
+The two shortest tokens in the vocabulary
+@@ 107
+The most frequent pair of adjacent symbols in the training text
+@@ 108
+The two tokens whose embeddings are most similar
+@@ 109
+Any pair that forms a dictionary word
+@@ 110
+Answer 2. BPE is pure frequency counting over adjacent pairs; it knows nothing about dictionaries or embeddings, which is why it happily learns suffixes like "est" before whole words.
+@@ 111
+Q2. GPT-2's vocabulary size is 50,257. Where does that number come from?
+@@ 112
+The number of distinct words in its training data
+@@ 113
+A prime number chosen for hashing
+@@ 114
+50,000 characters plus 257 punctuation marks
+@@ 115
+256 byte tokens + 50,000 learned merges + 1 end-of-text token
+@@ 116
+Answer 4. Byte-level BPE starts from the 256 possible byte values, adds the chosen number of merges, and reserves a special token. The count has nothing to do with the number of words in the data.
+@@ 117
+Q3. Why do many models miscount the r's in "strawberry"?
+@@ 118
+The word arrives as one or two tokens, so the model never sees individual letters and must recall the spelling from memory
+@@ 119
+The models were trained before the word existed
+@@ 120
+The letter r is not in the vocabulary
+@@ 121
+Counting is impossible for any neural network
+@@ 122
+Answer 1. It is a tokenization problem: letters are hidden inside tokens. Spelling the word out letter by letter, so that each letter is its own token, usually fixes it, which rules out the other explanations.
+@@ 123
+Q4. Vectors a = (1, 0) and b = (3, 0). Their cosine similarity is…
+@@ 124
+3, because the dot product is 3
+@@ 125
+1, because they point the same way regardless of length
+@@ 126
+0, because they have different lengths
+@@ 127
+Answer 3. Cosine divides the dot product (3) by the product of the lengths (1 × 3), giving 1. The dot product alone would be 3; cosine deliberately ignores length.
+@@ 128
+Q5. What is the difference between a static and a contextual embedding?
+@@ 129
+Static embeddings are learned; contextual ones are hand-written
+@@ 130
+A static embedding is the same vector for a token wherever it occurs; a contextual embedding depends on the surrounding text
+@@ 131
+Static embeddings have fewer dimensions
+@@ 132
+Contextual embeddings are only used for images
+@@ 133
+Answer 2. The lookup-table row is static; the vectors inside a Transformer after attention has mixed in the neighbours are contextual (ELMo, BERT). Both are learned, and dimensionality is not what distinguishes them.
+@@ 134
+Q6. What does weight tying mean in a language model?
+@@ 135
+Freezing the embedding matrix during training
+@@ 136
+Making all embedding vectors the same length
+@@ 137
+Sharing weights between all Transformer layers
+@@ 138
+Using one matrix as both the input embedding table and the output unembedding (LM head)
+@@ 139
+Answer 4. The two matrices have the same shape (vocabulary × dimension), so they can be shared; Press and Wolf showed it helps perplexity and saves parameters. Sharing across layers is a different idea.
+@@ 140
+Subword tokenization keeps common words whole and splits rare ones; BPE builds the vocabulary by repeatedly merging the most frequent adjacent pair, and byte-level BPE guarantees nothing is ever unknown.
+@@ 141
+Vocabulary sizes (GPT-2 50,257; GPT-4 about 100K; Llama 3 128K) are a trade-off between shorter sequences and bigger, sparser tables.
+@@ 142
+Tokens are the unit of price, speed and context length; non-English text can cost many times more tokens for the same content.
+@@ 143
+Letter counting, digit arithmetic and typo sensitivity are mostly tokenizer effects: the model sees ids, not characters.
+@@ 144
+An embedding is a learned row of a lookup table; similarity is a dot product or cosine; contextual vectors from inside the network beat static ones; the output layer is the same lookup run backwards, often with the very same matrix.
+@@ 145
+<a href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener">Neural Machine Translation of Rare Words with Subword Units</a> — Sennrich, Haddow &amp; Birch, ACL 2016. The paper that brought BPE to NLP; it includes a short Python implementation of the merge loop.
+@@ 146
+<a href="https://huggingface.co/docs/transformers/tokenizer_summary" target="_blank" rel="noopener">Summary of the tokenizers</a> — Hugging Face Transformers documentation. BPE, WordPiece, Unigram and SentencePiece compared on one toy corpus, with the GPT-2 vocabulary arithmetic.
+@@ 147
+<a href="https://huggingface.co/learn/llm-course/chapter6/5" target="_blank" rel="noopener">Byte-Pair Encoding tokenization</a> — Hugging Face LLM Course, chapter 6. Train a BPE tokenizer yourself in a few dozen lines of Python.
+@@ 148
+<a href="https://www.youtube.com/watch?v=zduSFxRajkE" target="_blank" rel="noopener">Let's build the GPT Tokenizer</a> — Andrej Karpathy, YouTube, 2024. Builds the GPT-2 tokenizer from scratch and explains every weird LLM behaviour that traces back to tokenization.
+@@ 149
+<a href="https://arxiv.org/abs/1808.06226" target="_blank" rel="noopener">SentencePiece: A simple and language independent subword tokenizer and detokenizer</a> — Kudo &amp; Richardson, EMNLP 2018. Why treating the space as a symbol matters for languages without spaces.
+@@ 150
+<a href="https://arxiv.org/abs/1804.10959" target="_blank" rel="noopener">Subword Regularization</a> — Kudo, ACL 2018. The Unigram tokenizer and the idea of sampling segmentations during training.
+@@ 151
+<a href="https://github.com/openai/tiktoken" target="_blank" rel="noopener">tiktoken</a> — OpenAI, GitHub. The fast byte-level BPE library behind OpenAI's models; the README shows how to count tokens in three lines.
+@@ 152
+<a href="https://arxiv.org/abs/2305.15425" target="_blank" rel="noopener">Language Model Tokenizers Introduce Unfairness Between Languages</a> — Petrov, La Malfa, Torr &amp; Bibi, 2023. Measures how many more tokens the same text costs in different languages.
+@@ 153
+<a href="https://arxiv.org/abs/2402.14903" target="_blank" rel="noopener">Tokenization counts: the impact of tokenization on arithmetic in frontier LLMs</a> — Singh &amp; Strouse, 2024. Shows that how digits are grouped into tokens changes arithmetic accuracy.
+@@ 154
+<a href="https://web.stanford.edu/~jurafsky/slp3/6.pdf" target="_blank" rel="noopener">Speech and Language Processing, Chapter 6: Vector Semantics and Embeddings</a> — Jurafsky &amp; Martin, Stanford, 2025. Dot products, cosine, word2vec and GloVe explained carefully with small examples.
+@@ 155
+<a href="https://aclanthology.org/N13-1090/" target="_blank" rel="noopener">Linguistic Regularities in Continuous Space Word Representations</a> — Mikolov, Yih &amp; Zweig, NAACL 2013. The short paper where king − man + woman ≈ queen first appeared.
+@@ 156
+<a href="https://arxiv.org/abs/1606.07736" target="_blank" rel="noopener">Issues in evaluating semantic spaces using word analogies</a> — Linzen, 2016. A short paper explaining why the analogy test is weaker than it looks.
+@@ 157
+<a href="https://arxiv.org/abs/1802.05365" target="_blank" rel="noopener">Deep contextualized word representations</a> — Peters et al., NAACL 2018. ELMo: the case for contextual embeddings.
+@@ 158
+<a href="https://arxiv.org/abs/1608.05859" target="_blank" rel="noopener">Using the Output Embedding to Improve Language Models</a> — Press &amp; Wolf, EACL 2017. The weight-tying paper, cited by the Transformer.
+@@ 159
+<a href="https://web.stanford.edu/class/cs224n/" target="_blank" rel="noopener">CS224N: Natural Language Processing with Deep Learning</a> — Stanford. Lectures 1–2 cover word vectors in depth; free slides and videos.
+@@ 160
+Next: Day 3 — Neural networks in one day

@@ -1,0 +1,64 @@
+@@ rlhf
+"From predictor to assistant, in four steps"
+==
+"예측기에서 assistant까지, 네 단계"
+@@ rlhf
+"The InstructGPT recipe. Step through it; step 3 is interactive."
+==
+"InstructGPT 레시피입니다. 한 단계씩 넘겨 보세요. 3단계는 직접 눌러 볼 수 있습니다."
+@@ rlhf
+"Pretrained base model"
+==
+"Pretraining을 마친 base model"
+@@ rlhf
+"Reward model from human preferences"
+==
+"사람의 선호로 만드는 reward model"
+@@ rlhf
+"RL with a KL penalty"
+==
+"KL penalty를 건 RL"
+@@ rlhf
+"Explain why the sky is blue, in one sentence."
+==
+"하늘이 왜 파란지 한 문장으로 설명하세요."
+@@ rlhf
+"Answer A · reward "
+==
+"답변 A · reward "
+@@ rlhf
+"Answer B · reward "
+==
+"답변 B · reward "
+@@ rlhf
+"Sunlight scatters off air molecules, and blue light scatters most, so the sky looks blue."
+==
+"햇빛은 공기 분자에 부딪혀 산란하는데, 파란빛이 가장 많이 산란해서 하늘이 파랗게 보입니다."
+@@ rlhf
+"The sky is blue because of the ocean reflecting upward."
+==
+"하늘이 파란 것은 바다가 위로 비치기 때문입니다."
+@@ rlhf
+"A is better"
+==
+"A가 더 낫다"
+@@ rlhf
+"B is better"
+==
+"B가 더 낫다"
+@@ rlhf
+"Each click is one human comparison. The reward model is trained so that the preferred answer gets a higher score (the Bradley–Terry loss). After tens of thousands of comparisons it can score answers nobody has rated."
+==
+"한 번 누를 때마다 사람의 비교 한 건이 됩니다. reward model은 선호된 답변이 더 높은 점수를 받도록 학습합니다(Bradley–Terry loss). 비교가 수만 건 쌓이면 아무도 평가한 적 없는 답변에도 점수를 매길 수 있습니다."
+@@ rlhf
+"<p>After pretraining on trillions of tokens the model is a superb autocomplete. Ask it a question and it may answer, or continue with three more questions, because that is what text on the internet looks like.</p><div class='chat'><div class='msg u'><span class='who'>prompt</span>Explain why the sky is blue, in one sentence.</div><div class='msg a'><span class='who'>base model</span>Explain why grass is green, in one sentence. Explain why the sun is hot, in one sentence. 1. The sky is blue because</div></div>"
+==
+"<p>수조 개의 token으로 pretraining을 마친 모델은 뛰어난 자동 완성기입니다. 질문을 던지면 답할 수도 있지만, 질문을 세 개 더 이어 쓸 수도 있습니다. 인터넷의 텍스트가 그렇게 생겼기 때문입니다.</p><div class='chat'><div class='msg u'><span class='who'>prompt</span>하늘이 왜 파란지 한 문장으로 설명하세요.</div><div class='msg a'><span class='who'>base model</span>풀이 왜 초록색인지 한 문장으로 설명하세요. 태양이 왜 뜨거운지 한 문장으로 설명하세요. 1. 하늘이 파란 이유는</div></div>"
+@@ rlhf
+"<p>Humans write a few thousand to a few hundred thousand ideal question–answer pairs. The model is fine-tuned to imitate them with the same next-token loss. Now it answers in the right format.</p><div class='chat'><div class='msg u'><span class='who'>prompt</span>Explain why the sky is blue, in one sentence.</div><div class='msg a'><span class='who'>SFT model</span>Sunlight scatters off air molecules, and blue light scatters most, so the sky looks blue.</div></div>"
+==
+"<p>사람이 이상적인 질문–답변 쌍을 수천 개에서 수십만 개 씁니다. 모델은 같은 next-token loss로 이 쌍들을 흉내 내도록 fine-tuning됩니다. 이제 모델은 올바른 형식으로 답합니다.</p><div class='chat'><div class='msg u'><span class='who'>prompt</span>하늘이 왜 파란지 한 문장으로 설명하세요.</div><div class='msg a'><span class='who'>SFT 모델</span>햇빛은 공기 분자에 부딪혀 산란하는데, 파란빛이 가장 많이 산란해서 하늘이 파랗게 보입니다.</div></div>"
+@@ rlhf
+"<p>The SFT model (now called the policy) writes answers; the reward model scores them; the policy is nudged toward higher-scoring answers with PPO. A KL penalty keeps it close to the SFT model so it cannot drift into gibberish that happens to fool the reward model.</p><p class='math'>objective = reward(answer) − β · KL(policy ‖ SFT model)</p><p>Repeat for many prompts. The result is the InstructGPT / ChatGPT-style assistant. DPO (Day 9) folds steps 3 and 4 into one simpler loss.</p>"
+==
+"<p>SFT 모델(이제 policy라고 부릅니다)이 답변을 쓰고, reward model이 점수를 매기고, PPO가 policy를 점수가 더 높은 답변 쪽으로 조금씩 밉니다. KL penalty는 policy를 SFT 모델 가까이에 붙잡아 두어, 어쩌다 reward model을 속이는 횡설수설로 흘러가지 못하게 합니다.</p><p class='math'>objective = reward(답변) − β · KL(policy ‖ SFT 모델)</p><p>많은 prompt에 대해 이를 되풀이합니다. 그 결과가 InstructGPT / ChatGPT 방식의 assistant입니다. DPO(Day 9)는 3단계와 4단계를 더 단순한 loss 하나로 합칩니다.</p>"

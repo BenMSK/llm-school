@@ -1,0 +1,42 @@
+@@ 1
+Today's big idea
+@@ 2
+Explain it to a 10-year-old
+@@ 3
+Analogy
+@@ 4
+Common misunderstandings
+@@ 5
+Model
+@@ 6
+Parameters
+@@ 7
+Check yourself
+@@ 8
+Recap: five things to remember
+@@ 9
+References
+@@ 10
+Going deeper (optional)
+@@ 11
+Context
+@@ 12
+Benchmark
+@@ 13
+Why it mattered
+@@ 14
+In one sentence
+@@ 15
+The problem they wanted to solve
+@@ 16
+The key idea
+@@ 17
+How it works, step by step
+@@ 18
+What the results showed
+@@ 19
+Limitations, and what came after
+@@ 20
+How to read the actual paper
+@@ 21
+MMLU (5-shot)

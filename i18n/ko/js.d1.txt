@@ -1,0 +1,108 @@
+@@ ngram
+"1 word (bigram)"
+==
+"단어 1개 (bigram)"
+@@ ngram
+"2 words (trigram)"
+==
+"단어 2개 (trigram)"
+@@ ngram
+'After "'+ctx.join(" ")+'" the text continues '+tot+" time"+(tot>1?"s":"")+". Each bar is count ÷ "+tot+". The highlighted word was drawn at random with those odds."
+==
+'학습 텍스트에서 "'+ctx.join(" ")+'" 뒤에 단어가 이어진 횟수는 '+tot+"번입니다. 각 막대는 횟수 ÷ "+tot+"입니다. 강조된 단어는 이 확률대로 무작위로 뽑은 것입니다."
+@@ ngram
+'"'+ctx.join(" ")+'" never appears followed by another word, so this model is stuck. That is the n-gram weakness: no memory of anything it has not literally seen.'
+==
+'"'+ctx.join(" ")+'" 뒤에 다른 단어가 이어진 적이 한 번도 없어서 모델이 더 나아가지 못합니다. 이것이 n-gram의 약점입니다. 글자 그대로 본 적이 없는 것은 전혀 알지 못합니다.'
+@@ ngram
+"A tiny n-gram language model"
+==
+"아주 작은 n-gram 언어 모델"
+@@ ngram
+"This model only counts: after these words, which word came next, and how often? Edit the training text, then press Next word again and again."
+==
+"이 모델은 세기만 합니다. 이 단어들 뒤에 어떤 단어가 몇 번 왔는지를 셉니다. 학습 텍스트를 고친 뒤 '다음 단어' 버튼을 여러 번 눌러 보세요."
+@@ ngram
+"Next word"
+==
+"다음 단어"
+@@ history
+"Seventy-seven years in one list"
+==
+"목록 하나에 담은 77년"
+@@ history
+"The ideas arrived slowly, then all at once. Day 14 has the detailed 2023–2026 timeline."
+==
+"아이디어는 천천히 쌓이다가 한꺼번에 쏟아졌습니다. 2023–2026년의 자세한 타임라인은 Day 14에 있습니다."
+@@ history
+"entropy of English, letter-prediction games; the n-gram idea"
+==
+"영어의 entropy, 글자 맞히기 게임, n-gram이라는 아이디어"
+@@ history
+"first neural LM with learned word vectors"
+==
+"학습된 단어 벡터를 쓴 최초의 신경망 언어 모델"
+@@ history
+"cheap, good word embeddings; king − man + woman ≈ queen"
+==
+"싸고 품질 좋은 word embedding; king − man + woman ≈ queen"
+@@ history
+"encoder–decoder for translation"
+==
+"번역을 위한 encoder–decoder"
+@@ history
+"let the decoder look back at every input word"
+==
+"decoder가 모든 입력 단어를 다시 볼 수 있게 함"
+@@ history
+"drop recurrence; attention only"
+==
+"recurrence를 없애고 attention만 사용"
+@@ history
+"pretrain a decoder on books, then fine-tune"
+==
+"책으로 decoder를 pretraining한 뒤 fine-tuning"
+@@ history
+"bidirectional encoder pretraining"
+==
+"양방향 encoder pretraining"
+@@ history
+"zero-shot abilities from scale"
+==
+"규모에서 나온 zero-shot 능력"
+@@ history
+"loss falls predictably with size, data, compute"
+==
+"크기, 데이터, compute가 늘면 loss가 예측 가능하게 감소"
+@@ history
+"few-shot learning from a prompt"
+==
+"prompt만으로 하는 few-shot learning"
+@@ history
+"from text predictor to instruction follower"
+==
+"텍스트 예측기에서 지시를 따르는 모델로"
+@@ history
+"train on ~20 tokens per parameter"
+==
+"파라미터 하나당 약 20 token으로 학습"
+@@ history
+"100M users in two months"
+==
+"두 달 만에 사용자 1억 명"
+@@ history
+"multimodal, top-10% bar exam"
+==
+"multimodal, 변호사 시험 상위 10%"
+@@ history
+"open weights for commercial use"
+==
+"상업적 이용이 가능한 open weights"
+@@ history
+"reasoning models: think before answering"
+==
+"reasoning model: 답하기 전에 먼저 생각"
+@@ history
+"open reasoning model trained with RL"
+==
+"RL로 학습한 공개 reasoning model"

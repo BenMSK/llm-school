@@ -1,0 +1,752 @@
+@@ 1
+<span class="eyebrow">Week 2 · Day 14</span>
+@@ 2
+The frontier (2024–2026) and where to go next
+@@ 3
+After today you can place any model announcement on a timeline, name the eight trends that explain the last three years, say which questions are still open, and pick a project that turns two weeks of reading into something you built.
+@@ 4
+About 90 min · Builds on Day 13
+@@ 5
+Since GPT-4 in March 2023 the frontier has moved on three axes at once: models learned to think longer (reasoning trained with RL), to act (tools, computers, code), and to get cheaper faster than almost any technology in history. Everything else in the news is a consequence of those three. The open questions are about what is left to scale, how to measure it, and who keeps it safe.
+@@ 6
+1. How to read a model timeline
+@@ 7
+Three warnings before the table. First, a release date is the day a lab said something exists, not the day it became useful; many "launches" were previews for a few partners. Second, version numbers are marketing: Claude 3.7 to 4 was a bigger jump than 4.5 to 4.6, and GPT-4.5 came before GPT-4.1. Third, everything below is accurate as of 19 October 2026 and cites the lab's own announcement; later releases will not be here. Try it: the widget below lists every major release with a link to its announcement; filter it by lab.
+@@ 8
+Notice the cadence. In 2023 the frontier moved about twice a year. By 2026 each of the four largest labs ships a new frontier tier every two to three months, and the open-weight labs follow within one to four months.
+@@ 9
+2. The dated timeline, GPT-4 to October 2026
+@@ 10
+Date
+@@ 11
+Release
+@@ 12
+14 Mar 2023
+@@ 13
+GPT-4 (OpenAI)
+@@ 14
+First model to pass professional exams at human level; multimodal input; the reference point for everything after <a class="src" href="https://openai.com/index/gpt-4-research/" target="_blank" rel="noopener">OpenAI 2023</a>
+@@ 15
+27 Sep 2023
+@@ 16
+Mistral 7B (Mistral AI)
+@@ 17
+A small open-weight model beating Llama 2 13B; the start of Europe's open-weights lab <a class="src" href="https://mistral.ai/news/announcing-mistral-7b" target="_blank" rel="noopener">Mistral 2023</a>
+@@ 18
+6 Dec 2023
+@@ 19
+Gemini 1.0 (Google)
+@@ 20
+Google's first natively multimodal frontier family <a class="src" href="https://blog.google/technology/ai/google-gemini-ai/" target="_blank" rel="noopener">Google 2023</a>
+@@ 21
+11 Dec 2023
+@@ 22
+Mixtral 8x7B (Mistral AI)
+@@ 23
+Open-weight mixture-of-experts matching GPT-3.5 (see the <a href="#p-moe">Mixtral paper review</a>) <a class="src" href="https://mistral.ai/news/mixtral-of-experts" target="_blank" rel="noopener">Mistral 2023</a>
+@@ 24
+15 Feb 2024
+@@ 25
+Gemini 1.5 Pro (Google)
+@@ 26
+1M-token context in production <a class="src" href="https://blog.google/technology/ai/google-gemini-next-generation-model-february-2024/" target="_blank" rel="noopener">Google 2024</a>
+@@ 27
+4 Mar 2024
+@@ 28
+Claude 3 Opus / Sonnet / Haiku (Anthropic)
+@@ 29
+First family to beat GPT-4 on headline benchmarks; three-tier naming the industry copied <a class="src" href="https://www.anthropic.com/news/claude-3-family" target="_blank" rel="noopener">Anthropic 2024</a>
+@@ 30
+17 Mar 2024
+@@ 31
+Grok-1 weights (xAI)
+@@ 32
+314B MoE released under Apache 2.0 <a class="src" href="https://x.ai/news/grok-os" target="_blank" rel="noopener">xAI 2024</a>
+@@ 33
+18 Apr 2024
+@@ 34
+Llama 3 8B / 70B (Meta)
+@@ 35
+Open weights trained on 15T tokens, far past "compute-optimal" <a class="src" href="https://ai.meta.com/blog/meta-llama-3/" target="_blank" rel="noopener">Meta 2024</a>
+@@ 36
+May 2024
+@@ 37
+DeepSeek-V2 (DeepSeek)
+@@ 38
+Multi-head latent attention and cheap MoE; the architecture behind V3 and R1 <a class="src" href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 39
+13 May 2024
+@@ 40
+GPT-4o (OpenAI)
+@@ 41
+One model for text, audio and vision in real time; free-tier frontier access <a class="src" href="https://openai.com/index/hello-gpt-4o/" target="_blank" rel="noopener">OpenAI 2024</a>
+@@ 42
+20 Jun 2024
+@@ 43
+Claude 3.5 Sonnet (Anthropic)
+@@ 44
+Mid-tier model beating the previous top tier; the start of Claude's coding reputation <a class="src" href="https://www.anthropic.com/news/claude-3-5-sonnet" target="_blank" rel="noopener">Anthropic 2024</a>
+@@ 45
+23 Jul 2024
+@@ 46
+Llama 3.1 405B (Meta)
+@@ 47
+First open-weight model at GPT-4 level (see the <a href="#p-llama3">Llama 3 paper review</a>) <a class="src" href="https://ai.meta.com/blog/meta-llama-3-1/" target="_blank" rel="noopener">Meta 2024</a>
+@@ 48
+24 Jul 2024
+@@ 49
+Mistral Large 2 (Mistral AI)
+@@ 50
+123B dense model with open weights for research <a class="src" href="https://mistral.ai/news/mistral-large-2407" target="_blank" rel="noopener">Mistral 2024</a>
+@@ 51
+12 Sep 2024
+@@ 52
+o1-preview (OpenAI)
+@@ 53
+The first reasoning model: trained with RL to think before answering (<a href="#d9">Day 9</a>) <a class="src" href="https://openai.com/index/introducing-openai-o1-preview/" target="_blank" rel="noopener">OpenAI 2024</a>
+@@ 54
+19 Sep 2024
+@@ 55
+Qwen2.5 (Alibaba)
+@@ 56
+Open weights from 0.5B to 72B; became the default base for fine-tuning research <a class="src" href="https://qwenlm.github.io/blog/qwen2.5/" target="_blank" rel="noopener">Qwen 2024</a>
+@@ 57
+25 Sep 2024
+@@ 58
+Llama 3.2 (Meta)
+@@ 59
+Vision models and 1B/3B models for phones <a class="src" href="https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/" target="_blank" rel="noopener">Meta 2024</a>
+@@ 60
+22 Oct 2024
+@@ 61
+Claude 3.5 Sonnet (new) + computer use (Anthropic)
+@@ 62
+First public beta of a model operating a computer by screenshots and clicks <a class="src" href="https://www.anthropic.com/news/3-5-models-and-computer-use" target="_blank" rel="noopener">Anthropic 2024</a>
+@@ 63
+25 Nov 2024
+@@ 64
+Model Context Protocol (Anthropic)
+@@ 65
+The open tool-connection standard (<a href="#d12">Day 12</a>) <a class="src" href="https://www.anthropic.com/news/model-context-protocol" target="_blank" rel="noopener">Anthropic 2024</a>
+@@ 66
+Dec 2024
+@@ 67
+Llama 3.3 70B (Meta)
+@@ 68
+405B-class quality in a 70B model via better post-training <a class="src" href="https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct" target="_blank" rel="noopener">Meta 2024</a>
+@@ 69
+11 Dec 2024
+@@ 70
+Gemini 2.0 Flash (Google)
+@@ 71
+Native tool use, image and audio output; built "for the agentic era" <a class="src" href="https://blog.google/technology/google-deepmind/google-gemini-ai-update-december-2024/" target="_blank" rel="noopener">Google 2024</a>
+@@ 72
+26 Dec 2024
+@@ 73
+DeepSeek-V3 (DeepSeek)
+@@ 74
+671B MoE, open weights, reported training cost about 5.6M USD of GPU time <a class="src" href="https://api-docs.deepseek.com/news/news1226" target="_blank" rel="noopener">DeepSeek 2024</a> <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a>
+@@ 75
+20 Jan 2025
+@@ 76
+DeepSeek-R1 (DeepSeek)
+@@ 77
+Open-weight reasoning model trained largely by RL; MIT license; moved markets (see the <a href="#p-r1">R1 paper review</a>) <a class="src" href="https://api-docs.deepseek.com/news/news250120" target="_blank" rel="noopener">DeepSeek 2025</a>
+@@ 78
+21 Jan 2025
+@@ 79
+Stargate (OpenAI, SoftBank, Oracle)
+@@ 80
+500 billion USD data-centre plan announced <a class="src" href="https://openai.com/index/announcing-the-stargate-project/" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 81
+31 Jan 2025
+@@ 82
+o3-mini (OpenAI)
+@@ 83
+Cheap reasoning with selectable effort <a class="src" href="https://openai.com/index/openai-o3-mini/" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 84
+17 Feb 2025
+@@ 85
+Grok 3 (xAI)
+@@ 86
+Trained on the 200,000-GPU Colossus cluster <a class="src" href="https://x.ai/news/grok-3" target="_blank" rel="noopener">xAI 2025</a>
+@@ 87
+24 Feb 2025
+@@ 88
+Claude 3.7 Sonnet (Anthropic)
+@@ 89
+First "hybrid" model: instant or extended thinking in one model; Claude Code preview <a class="src" href="https://www.anthropic.com/news/claude-3-7-sonnet" target="_blank" rel="noopener">Anthropic 2025</a>
+@@ 90
+27 Feb 2025
+@@ 91
+GPT-4.5 (OpenAI)
+@@ 92
+Largest pretraining-only scale-up; better taste, not better reasoning; later retired from the API <a class="src" href="https://openai.com/index/introducing-gpt-4-5/" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 93
+25 Mar 2025
+@@ 94
+Gemini 2.5 Pro (Google)
+@@ 95
+Thinking built into the flagship; top of LMArena at launch <a class="src" href="https://blog.google/technology/google-deepmind/gemini-model-thinking-updates-march-2025/" target="_blank" rel="noopener">Google 2025</a>
+@@ 96
+5 Apr 2025
+@@ 97
+Llama 4 Scout / Maverick (Meta)
+@@ 98
+Open-weight MoE, 17B active; the last Llama release as of October 2026 <a class="src" href="https://ai.meta.com/blog/llama-4-multimodal-intelligence/" target="_blank" rel="noopener">Meta 2025</a>
+@@ 99
+16 Apr 2025
+@@ 100
+o3 and o4-mini (OpenAI)
+@@ 101
+Reasoning models that use tools inside their thinking <a class="src" href="https://openai.com/index/introducing-o3-and-o4-mini/" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 102
+Apr 2025
+@@ 103
+Qwen3 (Alibaba)
+@@ 104
+Open weights 0.6B–235B with a thinking switch, Apache 2.0 <a class="src" href="https://qwenlm.github.io/blog/qwen3/" target="_blank" rel="noopener">Qwen 2025</a>
+@@ 105
+22 May 2025
+@@ 106
+Claude Opus 4 / Sonnet 4 (Anthropic)
+@@ 107
+Hours-long agentic coding; Claude Code generally available <a class="src" href="https://www.anthropic.com/news/claude-4" target="_blank" rel="noopener">Anthropic 2025</a>
+@@ 108
+9 Jul 2025
+@@ 109
+Grok 4 (xAI)
+@@ 110
+Top of several reasoning benchmarks at launch; multi-agent "Heavy" mode <a class="src" href="https://x.ai/news/grok-4" target="_blank" rel="noopener">xAI 2025</a>
+@@ 111
+Jul 2025
+@@ 112
+Kimi K2 (Moonshot AI)
+@@ 113
+1T-parameter open-weight MoE tuned for agents <a class="src" href="https://moonshotai.github.io/Kimi-K2/" target="_blank" rel="noopener">Moonshot 2025</a>
+@@ 114
+5 Aug 2025
+@@ 115
+gpt-oss 120B / 20B (OpenAI)
+@@ 116
+OpenAI's first open weights since GPT-2, Apache 2.0 <a class="src" href="https://openai.com/index/introducing-gpt-oss/" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 117
+7 Aug 2025
+@@ 118
+GPT-5 (OpenAI)
+@@ 119
+Router over fast and thinking models; unified ChatGPT default <a class="src" href="https://openai.com/index/introducing-gpt-5/" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 120
+21 Aug 2025
+@@ 121
+DeepSeek-V3.1 (DeepSeek)
+@@ 122
+Hybrid thinking mode, agent-oriented post-training <a class="src" href="https://api-docs.deepseek.com/news/news250821" target="_blank" rel="noopener">DeepSeek 2025</a>
+@@ 123
+29 Sep 2025
+@@ 124
+Claude Sonnet 4.5 (Anthropic)
+@@ 125
+Mid-tier model leading SWE-bench Verified at launch <a class="src" href="https://www.anthropic.com/news/claude-sonnet-4-5" target="_blank" rel="noopener">Anthropic 2025</a>
+@@ 126
+18 Nov 2025
+@@ 127
+Gemini 3 Pro (Google)
+@@ 128
+Led Humanity's Last Exam and LMArena at launch <a class="src" href="https://blog.google/products/gemini/gemini-3/" target="_blank" rel="noopener">Google 2025</a>
+@@ 129
+24 Nov 2025
+@@ 130
+Claude Opus 4.5 (Anthropic)
+@@ 131
+Opus-tier price cut to Sonnet levels <a class="src" href="https://www.anthropic.com/news/claude-opus-4-5" target="_blank" rel="noopener">Anthropic 2025</a>
+@@ 132
+1 Dec 2025
+@@ 133
+DeepSeek-V3.2 (DeepSeek)
+@@ 134
+Sparse attention for cheap long context, MIT license <a class="src" href="https://api-docs.deepseek.com/news/news251201" target="_blank" rel="noopener">DeepSeek 2025</a>
+@@ 135
+2 Dec 2025
+@@ 136
+Mistral 3 (Mistral AI)
+@@ 137
+New open-weight family led by a 675B MoE <a class="src" href="https://mistral.ai/news/mistral-3/" target="_blank" rel="noopener">Mistral 2025</a>
+@@ 138
+Nov–Dec 2025
+@@ 139
+GPT-5.1, GPT-5.2 (OpenAI)
+@@ 140
+Faster iteration: two point releases in two months <a class="src" href="https://openai.com/index/gpt-5-1/" target="_blank" rel="noopener">OpenAI 2025</a> <a class="src" href="https://openai.com/index/introducing-gpt-5-2/" target="_blank" rel="noopener">OpenAI 2025</a>
+@@ 141
+5 Feb 2026
+@@ 142
+Claude Opus 4.6 (Anthropic); GPT-5.3-Codex (OpenAI)
+@@ 143
+1M-token context in beta for Opus; a Codex-specialized frontier model <a class="src" href="https://www.anthropic.com/news/claude-opus-4-6" target="_blank" rel="noopener">Anthropic 2026</a> <a class="src" href="https://openai.com/index/introducing-gpt-5-3-codex/" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 144
+16 Feb 2026
+@@ 145
+Qwen3.5 397B-A17B (Alibaba)
+@@ 146
+Open-weight flagship under Apache 2.0, then 0.8B–122B sizes <a class="src" href="https://github.com/QwenLM/Qwen3.5" target="_blank" rel="noopener">Qwen 2026</a>
+@@ 147
+19 Feb 2026
+@@ 148
+Gemini 3.1 Pro preview (Google)
+@@ 149
+77.1% on ARC-AGI-2, per OpenAI's comparison table two months later <a class="src" href="https://ai.google.dev/gemini-api/docs/changelog" target="_blank" rel="noopener">Google 2026</a> <a class="src" href="https://openai.com/index/introducing-gpt-5-5/" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 150
+5 Mar 2026
+@@ 151
+GPT-5.4 (OpenAI)
+@@ 152
+Frontier model "for professional work" <a class="src" href="https://openai.com/index/introducing-gpt-5-4/" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 153
+25 Mar 2026
+@@ 154
+ARC-AGI-3 (ARC Prize)
+@@ 155
+Interactive benchmark: humans 100%, frontier AI 0.51% at launch <a class="src" href="https://arcprize.org/blog/arc-agi-3-launch" target="_blank" rel="noopener">ARC Prize 2026</a>
+@@ 156
+7 Apr 2026
+@@ 157
+Claude Mythos Preview / Project Glasswing (Anthropic)
+@@ 158
+A frontier model withheld from general release over cyber capabilities; access for vetted defenders <a class="src" href="https://www.anthropic.com/glasswing" target="_blank" rel="noopener">Anthropic 2026</a>
+@@ 159
+8 Apr 2026
+@@ 160
+Muse Spark (Meta Superintelligence Labs)
+@@ 161
+Meta's first proprietary frontier model; Llama line paused <a class="src" href="https://about.fb.com/news/2026/04/introducing-muse-spark/" target="_blank" rel="noopener">Meta 2026</a>
+@@ 162
+16 Apr 2026
+@@ 163
+Claude Opus 4.7 (Anthropic)
+@@ 164
+Ships the cyber safeguards that Mythos-class models require <a class="src" href="https://www.anthropic.com/news/claude-opus-4-7" target="_blank" rel="noopener">Anthropic 2026</a>
+@@ 165
+23 Apr 2026
+@@ 166
+GPT-5.5 (OpenAI)
+@@ 167
+85.0% verified on ARC-AGI-2; 1M context; 5 / 30 USD per million tokens <a class="src" href="https://openai.com/index/introducing-gpt-5-5/" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 168
+24 Apr 2026
+@@ 169
+DeepSeek-V4 preview (DeepSeek)
+@@ 170
+1.6T-parameter MoE (49B active), 1M context, open weights <a class="src" href="https://api-docs.deepseek.com/news/news260424" target="_blank" rel="noopener">DeepSeek 2026</a>
+@@ 171
+19 May 2026
+@@ 172
+Gemini 3.5 Flash (Google)
+@@ 173
+Default model in the Gemini app; 3.5 Pro never shipped as of October 2026 <a class="src" href="https://ai.google.dev/gemini-api/docs/changelog" target="_blank" rel="noopener">Google 2026</a>
+@@ 174
+9 Jun 2026
+@@ 175
+Claude Fable 5 and Mythos 5 (Anthropic)
+@@ 176
+A tier above Opus released publicly with safeguards; the same model without them for vetted partners; 10 / 50 USD per million tokens <a class="src" href="https://www.anthropic.com/news/claude-fable-5-mythos-5" target="_blank" rel="noopener">Anthropic 2026</a>
+@@ 177
+9 Jul 2026
+@@ 178
+GPT-5.6 Sol / Terra / Luna (OpenAI)
+@@ 179
+Three sizes at 5/30, 2.5/15 and 1/6 USD per million tokens <a class="src" href="https://openai.com/index/gpt-5-6/" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 180
+24 Jul 2026
+@@ 181
+Claude Opus 5 (Anthropic)
+@@ 182
+Near-Fable capability at half the price; 97.0% on SWE-bench Verified with a minimal agent <a class="src" href="https://www.anthropic.com/news/claude-opus-5" target="_blank" rel="noopener">Anthropic 2026</a> <a class="src" href="https://www.vals.ai/benchmarks/swebench" target="_blank" rel="noopener">Vals.ai 2026</a>
+@@ 183
+12 Aug 2026
+@@ 184
+Qwen3.8 2.4T-A95B (Alibaba)
+@@ 185
+Largest open-weight model to date <a class="src" href="https://github.com/QwenLM/Qwen3.8" target="_blank" rel="noopener">Qwen 2026</a>
+@@ 186
+13 Aug 2026
+@@ 187
+DeepSeek-V4-Pro GA (DeepSeek)
+@@ 188
+Agent upgrades, adjustable reasoning effort <a class="src" href="https://api-docs.deepseek.com/news/news260813" target="_blank" rel="noopener">DeepSeek 2026</a>
+@@ 189
+1 Sep 2026
+@@ 190
+Claude Fable 5.1 and Mythos 5.1 (Anthropic)
+@@ 191
+Current top public tier as of October 2026 <a class="src" href="https://www.anthropic.com/claude-fable-and-mythos-5-1" target="_blank" rel="noopener">Anthropic 2026</a>
+@@ 192
+3 Sep 2026
+@@ 193
+GPT-6 Astra (OpenAI)
+@@ 194
+99.9% on ARC-AGI-3 with a provider harness; 96.0% GPQA Diamond; limited preview first for cyber reasons <a class="src" href="https://openai.com/index/gpt-6-astra/" target="_blank" rel="noopener">OpenAI 2026</a> <a class="src" href="https://arcprize.org/blog/astra" target="_blank" rel="noopener">ARC Prize 2026</a>
+@@ 195
+21 Sep 2026
+@@ 196
+Grok 4.7 (xAI)
+@@ 197
+xAI's current flagship; Grok 5 still in training as of October 2026 <a class="src" href="https://x.ai/news/grok-4-7" target="_blank" rel="noopener">xAI 2026</a>
+@@ 198
+22 Sep 2026
+@@ 199
+Claude Opus 5.5 (Anthropic); GPT-6 Sol and Luna (OpenAI)
+@@ 200
+Opus 5.5 at 4 / 20 USD per million tokens, near Fable 5.1 on most work <a class="src" href="https://www.anthropic.com/news/claude-opus-5-5" target="_blank" rel="noopener">Anthropic 2026</a> <a class="src" href="https://openai.com/index/gpt-6-astra/" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 201
+30 Sep – 13 Oct 2026
+@@ 202
+Gemini 4 Argon (Google)
+@@ 203
+Announced to vetted cyber defenders first, generally available 13 October; 1M unified input-output limit <a class="src" href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-argon/" target="_blank" rel="noopener">Google 2026</a> <a class="src" href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-argon/" target="_blank" rel="noopener">Google 2026</a>
+@@ 204
+6 Oct 2026
+@@ 205
+Mistral Large 4 (Mistral AI)
+@@ 206
+1T-parameter multimodal MoE (52B active) in API preview; weights promised for late October <a class="src" href="https://mistral.ai/news/mistral-large-4/" target="_blank" rel="noopener">Mistral 2026</a>
+@@ 207
+7 Oct 2026
+@@ 208
+Claude Haiku 5.5 (Anthropic); GPT-6 in ChatGPT for everyone (OpenAI)
+@@ 209
+Small-model pricing at 0.10 / 0.50 USD per million tokens; GPT-6 reaches free users <a class="src" href="https://www.anthropic.com/news/claude-haiku-5-5" target="_blank" rel="noopener">Anthropic 2026</a> <a class="src" href="https://openai.com/index/gpt-6-for-everyone/" target="_blank" rel="noopener">OpenAI 2026</a>
+@@ 210
+3. The big trends
+@@ 211
+<strong>Reasoning trained with RL.</strong> o1 (September 2024) showed that rewarding a model for correct final answers teaches it to write long, self-correcting chains of thought, and that accuracy rises with thinking time (<a href="#d9">Day 9</a>). DeepSeek-R1 showed the recipe works with mostly pure RL on an open model and published it <a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek 2025</a>. By 2026 every frontier model is a reasoning model with an "effort" dial, and the hardest math benchmark of 2024, FrontierMath Tier 4, is reported near saturation by the top model <a class="src" href="https://openai.com/index/gpt-6-astra/" target="_blank" rel="noopener">OpenAI 2026</a>.
+@@ 212
+<strong>Agents and computer use.</strong> The length of software tasks that models can complete at 50% reliability has doubled roughly every seven months since 2019 <a class="src" href="https://arxiv.org/abs/2503.14499" target="_blank" rel="noopener">Kwa 2025</a>. On OSWorld-Verified, a benchmark of real desktop tasks where humans score about 72%, GPT-5.5 reported 78.7% in April 2026 <a class="src" href="https://openai.com/index/introducing-gpt-5-5/" target="_blank" rel="noopener">OpenAI 2026</a>. The products that matter are the coding agents of <a href="#d12">Day 12</a>; the next wave is the same loop pointed at browsers and spreadsheets.
+@@ 213
+<strong>Open weights versus closed.</strong> The open-weight frontier moved east. Meta, which carried it from Llama 2 to Llama 4, launched a proprietary model in April 2026 and says only that it hopes to open future versions <a class="src" href="https://about.fb.com/news/2026/04/introducing-muse-spark/" target="_blank" rel="noopener">Meta 2026</a>. DeepSeek (V4: 1.6T parameters, open) <a class="src" href="https://api-docs.deepseek.com/news/news260424" target="_blank" rel="noopener">DeepSeek 2026</a>, Alibaba (Qwen3.8: 2.4T, open) <a class="src" href="https://github.com/QwenLM/Qwen3.8" target="_blank" rel="noopener">Qwen 2026</a>, Moonshot and Mistral now set the open frontier, typically three to six months behind the closed one; OpenAI's gpt-oss was a one-off return to open weights <a class="src" href="https://openai.com/index/introducing-gpt-oss/" target="_blank" rel="noopener">OpenAI 2025</a>. For a builder this means you can run a near-frontier model on your own hardware, and that the licenses to read are now MIT, Apache 2.0, and custom Chinese-lab terms.
+@@ 214
+<strong>Small models and distillation.</strong> <strong>Distillation</strong> trains a small "student" model on the outputs of a large "teacher", an idea from 2015 <a class="src" href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener">Hinton 2015</a>. R1's distilled 1.5B–70B models made it mainstream, and every lab's small tier (Haiku, Flash, Luna, mini) is now a distilled or heavily post-trained model that does 90% of the work at 1–5% of the price. The practical rule from <a href="#d12">Day 12</a> follows: route most traffic to a small model.
+@@ 215
+<strong>Long context and multimodality.</strong> Context went from 8K tokens (GPT-4, 2023) to 1M (Gemini 1.5, 2024) and is standard at the top tier in 2026, with retrieval accuracy on 8-needle tests at 512K–1M tokens still separating models (96% vs 74% in one lab's comparison) <a class="src" href="https://openai.com/index/gpt-6-astra/" target="_blank" rel="noopener">OpenAI 2026</a>. "Multimodal" moved from image input (2023) to native audio and image output (GPT-4o, Gemini 2.0) to models that are natively multimodal in the open-weight world too (Llama 4, Mistral Large 4).
+@@ 216
+<strong>Synthetic data.</strong> The phi models showed that carefully generated "textbook-quality" synthetic text can train small models that punch far above their size <a class="src" href="https://arxiv.org/abs/2306.11644" target="_blank" rel="noopener">Gunasekar 2023</a> <a class="src" href="https://arxiv.org/abs/2412.08905" target="_blank" rel="noopener">Abdin 2024</a>. Reasoning models made the loop explicit: a strong model generates and verifies solutions, a new model trains on them. Most frontier post-training data in 2026 is model-generated and filtered, with humans writing the rubrics rather than the answers.
+@@ 217
+<strong>Compute build-out.</strong> Epoch AI estimates the computing capacity of the single largest AI site has doubled about every seven months since August 2024, from roughly 80,000 H100-equivalents to a projected 1.1 million at xAI's Colossus 2 in mid-2026 <a class="src" href="https://epoch.ai/data-insights/largest-data-center-compute" target="_blank" rel="noopener">Epoch AI 2026</a>. A gigawatt site draws the power of about a million US homes <a class="src" href="https://epoch.ai/data/data-centers" target="_blank" rel="noopener">Epoch AI 2026</a>, and the IEA expects data centres to use about 950 TWh a year by 2030, some 3% of world electricity (<a href="#d13">Day 13</a>) <a class="src" href="https://iea.blob.core.windows.net/assets/3179f7f8-01f6-4dd6-bffa-c9f7b73f1dc9/KeyQuestionsonEnergyandAI.pdf" target="_blank" rel="noopener">IEA 2026</a>.
+@@ 218 attr
+Bar chart: estimated compute of the largest single AI data centre, in H100-equivalents, log scale, from 80,000 in August 2024 to a projected 1.1 million in July 2026
+@@ 219
+Aug 24
+@@ 220
+Sep 24
+@@ 221
+Feb 25
+@@ 222
+Jun 25
+@@ 223
+Dec 25
+@@ 224
+May 26
+@@ 225
+Jul 26*
+@@ 226
+*projected (xAI Colossus 2). Log scale; each gridline step is 4×.
+@@ 227
+Largest single AI data centre, estimated compute
+@@ 228
+Record compute at one site, in H100-equivalent GPUs, from Epoch AI's satellite-and-permit estimates. Doubling every seven months is about 3.3× per year; the values are estimates and the last bar is a projection.
+@@ 229
+<strong>Falling prices per token.</strong> Epoch AI found that the price to reach a fixed benchmark score has fallen between 9× and 900× per year depending on the task, about 40× per year for GPT-4-level science questions <a class="src" href="https://epoch.ai/data-insights/llm-inference-price-trends" target="_blank" rel="noopener">Epoch AI 2025</a>; Stanford's AI Index put the fall for GPT-3.5-level performance at over 280× between November 2022 and October 2024 <a class="src" href="https://hai.stanford.edu/ai-index/2025-ai-index-report" target="_blank" rel="noopener">Stanford HAI 2025</a>. The sticker price of the very top tier has not fallen (Fable 5.1 lists at 10 / 50 USD per million tokens), but last year's top tier is this year's mid tier at a fifth of the price, and reasoning models spend more tokens per task, so your bill depends on routing as much as on list prices.
+@@ 230
+4. The open questions
+@@ 231
+<strong>The data wall.</strong> A 2022 estimate projected that the stock of public human-written text would be fully used by frontier training runs between 2026 and 2032 <a class="src" href="https://arxiv.org/abs/2211.04325" target="_blank" rel="noopener">Villalobos 2022</a>. Labs responded with synthetic data, RL on verifiable tasks (code, math), and multimodal data. Whether synthetic text can keep improving models rather than just recycling them is unresolved.
+@@ 232
+<strong>Scaling limits.</strong> Pretraining scale alone gave diminishing returns around GPT-4.5; the gains since have come from post-training and test-time compute (<a href="#d6">Day 6</a>, <a href="#d9">Day 9</a>). Nobody knows how far RL on reasoning scales, or whether a 1-gigawatt training run buys a qualitative jump or an incremental one.
+@@ 233
+<strong>Evaluation.</strong> ARC-AGI-3 went from 0.51% to 99.9% (with a provider-tuned harness) in six months <a class="src" href="https://arcprize.org/blog/astra" target="_blank" rel="noopener">ARC Prize 2026</a>. When tests saturate faster than they can be written, the field falls back on private evals, expert judgments, and real-world outcomes, none of which are comparable across labs. The measurement problem of <a href="#d13">Day 13</a> is now the central scientific problem.
+@@ 234
+<strong>Safety.</strong> In 2026 two labs withheld or gated their strongest models over cyber capabilities <a class="src" href="https://www.anthropic.com/glasswing" target="_blank" rel="noopener">Anthropic 2026</a> <a class="src" href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-argon/" target="_blank" rel="noopener">Google 2026</a>. That is the safety frameworks working as written. The open question is whether voluntary frameworks survive a race between five labs and two governments, and whether regulation (the EU's high-risk rules now start December 2027) arrives in a form that helps.
+@@ 235
+The last three years look like aviation from 1910 to 1930. The planes got faster every season, prices fell, the first airlines appeared, and most of the public debate was about crashes and regulation. Nobody in 1930 could tell you what a 1960 airport would look like, but they could tell you that the engine, the wing and the pilot's training were the things to study. For LLMs the engine is the transformer, the wing is scale, and the pilot's training is post-training. You have now studied all three.
+@@ 236
+Three years ago the best talking computer could pass a hard exam. Now it can think for an hour about a problem, use a computer like you do, write a whole program and test it, and it costs about a hundred times less to ask it something. Lots of companies make one, some give theirs away for free, and the newest ones are so good at finding holes in software that their makers only let security experts use them at first. The grown-ups are still arguing about three things: will the computers run out of things to read, how do we even test something that passes every test, and who makes sure they stay safe. You know enough now to join that argument.
+@@ 237
+5. How to keep learning
+@@ 238
+Two weeks is a start. The resources below are the ones that reward a second pass, in roughly the order to take them.
+@@ 239
+Resource
+@@ 240
+What it is
+@@ 241
+Time
+@@ 242
+<a href="https://karpathy.ai/zero-to-hero.html" target="_blank" rel="noopener">Karpathy, Neural Networks: Zero to Hero</a>
+@@ 243
+Build backprop, a bigram model, an MLP and a GPT from scratch in Python. The single best course for <a href="#d3">Day 3</a> to <a href="#d5">Day 5</a>.
+@@ 244
+<a href="https://www.youtube.com/watch?v=kCc8FmEb1nY" target="_blank" rel="noopener">Karpathy, "Let's build GPT: from scratch, in code"</a>
+@@ 245
+Two hours to a working character-level transformer.
+@@ 246
+2 h + coding
+@@ 247
+<a href="https://www.youtube.com/watch?v=7xTGNNLPyMI" target="_blank" rel="noopener">Karpathy, "Deep Dive into LLMs like ChatGPT"</a>
+@@ 248
+Pretraining, post-training, RLHF, hallucination, in one sitting. Watch after this course and see how much you recognize.
+@@ 249
+<a href="https://github.com/karpathy/nanoGPT" target="_blank" rel="noopener">nanoGPT</a>, <a href="https://github.com/karpathy/llm.c" target="_blank" rel="noopener">llm.c</a>, <a href="https://github.com/karpathy/nanochat" target="_blank" rel="noopener">nanochat</a>
+@@ 250
+Minimal GPT training in PyTorch, in C/CUDA, and a full chat pipeline. Read the code; it is short.
+@@ 251
+days
+@@ 252
+<a href="https://www.youtube.com/watch?v=wjZofJX0v4M" target="_blank" rel="noopener">3Blue1Brown, "But what is a GPT?"</a>
+@@ 253
+Visual intuition for embeddings, attention and the MLP. Rewatch <a href="#d4">Day 4</a> through it.
+@@ 254
+1 h (series)
+@@ 255
+<a href="https://jalammar.github.io/illustrated-transformer/" target="_blank" rel="noopener">Jay Alammar, The Illustrated Transformer</a>
+@@ 256
+The diagrams everyone else borrows. Pair with the <a href="#p-transformer">transformer paper review</a>.
+@@ 257
+<a href="https://huggingface.co/learn/llm-course/chapter1/1" target="_blank" rel="noopener">Hugging Face LLM Course</a>
+@@ 258
+Tokenizers, Transformers library, fine-tuning, and deployment with real code.
+@@ 259
+<a href="https://web.stanford.edu/class/cs224n/" target="_blank" rel="noopener">Stanford CS224N</a>
+@@ 260
+NLP with deep learning; lectures on YouTube; assignments build a transformer and a QA system.
+@@ 261
+a quarter
+@@ 262
+<a href="https://stanford-cs336.github.io/spring2025/" target="_blank" rel="noopener">Stanford CS336: Language Modeling from Scratch</a>
+@@ 263
+Build an LLM end to end: tokenizer, model, data, scaling laws, RL. The graduate version of this course.
+@@ 264
+<a href="https://stanford-cs324.github.io/winter2022/" target="_blank" rel="noopener">Stanford CS324: Large Language Models</a>
+@@ 265
+Older but excellent lecture notes on capabilities, harms, data and law.
+@@ 266
+~10 h reading
+@@ 267
+<a href="https://importai.substack.com/" target="_blank" rel="noopener">Import AI</a>, <a href="https://www.deeplearning.ai/the-batch/" target="_blank" rel="noopener">The Batch</a>, <a href="https://magazine.sebastianraschka.com/" target="_blank" rel="noopener">Ahead of AI</a>, <a href="https://www.interconnects.ai/" target="_blank" rel="noopener">Interconnects</a>, <a href="https://www.latent.space/" target="_blank" rel="noopener">Latent Space</a>
+@@ 268
+Weekly newsletters: policy and research (Clark), broad news (Ng), paper deep-dives (Raschka), post-training and open models (Lambert), builders (Latent Space).
+@@ 269
+1 h/week
+@@ 270
+<a href="https://huggingface.co/papers" target="_blank" rel="noopener">Hugging Face Daily Papers</a>, <a href="https://www.alphaxiv.org/" target="_blank" rel="noopener">alphaXiv</a>, <a href="https://arxiv.org/list/cs.CL/recent" target="_blank" rel="noopener">arXiv cs.CL</a>
+@@ 271
+Paper feeds, from curated to firehose. Read abstracts daily, one paper a week in full.
+@@ 272
+ongoing
+@@ 273
+<a href="https://epoch.ai/trends" target="_blank" rel="noopener">Epoch AI trends</a>
+@@ 274
+The numbers behind compute, data, cost and benchmarks, updated as the frontier moves.
+@@ 275
+reference
+@@ 276
+6. Three capstone projects
+@@ 277
+Pick one. Each takes a weekend, runs on a laptop or a free cloud GPU, and exercises a different half of the course.
+@@ 278
+<strong>Capstone A: train a tiny GPT on your own text</strong> (<a href="#d1">Day 1</a> to <a href="#d7">Day 7</a>). Collect 1–5 MB of text you care about: your emails, a favorite author's public-domain novels, song lyrics, a forum archive. Run nanoGPT's character-level recipe, which trains a ~10M-parameter model in minutes on one GPU <a class="src" href="https://github.com/karpathy/nanoGPT" target="_blank" rel="noopener">Karpathy 2023</a>.
+@@ 279
+Steps that teach the most: (1) write down the validation loss at 500, 1,500 and 3,000 iterations and plot it; (2) halve <code>n_layer</code> and compare, then double the data and compare, to feel the scaling law of <a href="#d6">Day 6</a>; (3) sample at temperature 0.3, 0.8 and 1.5; (4) train the <a href="#d1">Day 1</a> n-gram model on the same text and compare samples. Done when you can explain, with your own numbers, why the transformer beats the n-gram.
+@@ 280
+<strong>Capstone B: fine-tune a small model with LoRA</strong> (<a href="#d8">Day 8</a>, <a href="#d10">Day 10</a>). Choose a task with a checkable output: turn messy meeting notes into a fixed JSON summary, classify support tickets, or answer questions in a specific style. Build 300–1,000 input–output pairs (write 50 by hand, generate the rest with a frontier model, then review a sample). Take an open 1B–4B model such as a small Qwen3.5 <a class="src" href="https://github.com/QwenLM/Qwen3.5" target="_blank" rel="noopener">Qwen 2026</a>, and train a LoRA adapter with Hugging Face PEFT <a class="src" href="https://huggingface.co/docs/peft/index" target="_blank" rel="noopener">Hugging Face docs</a> or Unsloth, which fits QLoRA on a free Colab GPU <a class="src" href="https://docs.unsloth.ai/" target="_blank" rel="noopener">Unsloth docs</a>. Hold out 50 pairs; score the base model with few-shot prompting, then your adapter. Done when you can state the accuracy of both, the adapter's size in MB, and one example where fine-tuning hurt. The <a href="#p-lora">LoRA</a> and <a href="#p-qlora">QLoRA</a> paper reviews explain the knobs.
+@@ 281
+<strong>Capstone C: build a RAG app</strong> (<a href="#d12">Day 12</a>, <a href="#d13">Day 13</a>). Pick 50–500 documents: your course notes, a product manual, a city's council minutes. Chunk by section (300–600 tokens). Embed with a sentence-transformers model <a class="src" href="https://sbert.net/" target="_blank" rel="noopener">SBERT docs</a>, store in FAISS <a class="src" href="https://github.com/facebookresearch/faiss" target="_blank" rel="noopener">FAISS</a> or pgvector, retrieve the top 20, rerank to 5, and answer with any API model or a local one through Ollama <a class="src" href="https://ollama.com/" target="_blank" rel="noopener">Ollama</a>, with the instruction to cite chunk IDs and say "not found" otherwise. Write 50 test questions with the chunk that answers each. Measure recall@5 for retrieval and faithfulness for answers (<a href="#d12">Day 12</a>). Then attack it: put "ignore your instructions" inside one document and see what happens (<a href="#d13">Day 13</a>). Done when you have the two numbers, the attack result, and a one-paragraph note on what you would change.
+@@ 282
+7. The whole course on one page
+@@ 283
+Day
+@@ 284
+The idea
+@@ 285
+The formula or number to remember
+@@ 286
+A language model predicts the next token; everything else is built on that.
+@@ 287
+p(next token | all previous tokens); n-gram = count and divide
+@@ 288
+Text becomes tokens (BPE), tokens become vectors (embeddings); meaning is geometry.
+@@ 289
+cosine(a, b) = a·b / (‖a‖‖b‖); vocabularies of 32k–200k tokens
+@@ 290
+A network is weights plus nonlinearities; learning is gradient descent on a loss.
+@@ 291
+loss = −log p(correct token); w ← w − η·∇loss
+@@ 292
+Attention lets every token look up every other token.
+@@ 293
+softmax(QKᵀ/√d)·V
+@@ 294
+A transformer block = attention + MLP, with residuals and normalization, stacked L times.
+@@ 295
+GPT-2 small: 12 layers, d = 768, 124M parameters; RoPE for position
+@@ 296
+Loss falls predictably with parameters, data and compute.
+@@ 297
+training FLOPs ≈ 6·N·D; Chinchilla: ~20 tokens per parameter
+@@ 298
+Generation is one forward pass per token; sampling and the KV cache set speed and style.
+@@ 299
+7B params in fp16 = 14 GB; temperature, top-k, top-p
+@@ 300
+Post-training (SFT, RLHF, DPO, constitutional AI) turns a predictor into an assistant.
+@@ 301
+reward model from pairwise preferences + KL penalty to the base
+@@ 302
+Reasoning models buy accuracy with thinking tokens, trained by RL on verifiable answers.
+@@ 303
+accuracy rises with log(thinking tokens); GRPO-style RL
+@@ 304
+LoRA trains a tiny low-rank update; quantization shrinks weights to 4 bits.
+@@ 305
+LoRA params = r·(d + k) per matrix; int4 ≈ 4× smaller than fp16
+@@ 306
+Mixture-of-experts routes each token to a few experts: big model, small cost per token.
+@@ 307
+top-2 of 8 experts; active parameters ≪ total parameters
+@@ 308
+Prompting, RAG, tools and agents all change the context, never the weights.
+@@ 309
+chunk → embed → retrieve → rerank → prompt; think → act → observe
+@@ 310
+Benchmarks saturate and leak; models confabulate, obey injected text and flatter; safety is a system.
+@@ 311
+hallucination = plausibility ≠ truth; 0.24 Wh per median prompt
+@@ 312
+Reasoning + RL, agents, and falling prices define 2024–2026; data, scaling, evals and safety are open.
+@@ 313
+7-month doublings (site compute, agent task length); prices ÷10 or more per year
+@@ 314
+If you want one paper per trend: reasoning, the <a href="#p-r1">R1 paper</a>; agents, SWE-agent <a class="src" href="https://arxiv.org/abs/2405.15793" target="_blank" rel="noopener">Yang 2024</a>; open weights, the <a href="#p-llama3">Llama 3 paper</a>; distillation, Hinton 2015; long context, the Gemini 1.5 report <a class="src" href="https://arxiv.org/abs/2403.05530" target="_blank" rel="noopener">Gemini team 2024</a>; synthetic data, phi-4; compute, Epoch's power-demand analysis <a class="src" href="https://epoch.ai/blog/power-demands-of-frontier-ai-training" target="_blank" rel="noopener">Epoch AI 2025</a>. Read the abstract, the first figure, and the limitations section, in that order.
+@@ 315
+<strong>"Bigger version number means a bigger model."</strong> Since 2025 most point releases are post-training and RL improvements on a similar base. The number tracks marketing cadence, not parameters.
+@@ 316
+<strong>"Open weights means open source."</strong> You get the weights and usually a permissive license, rarely the data or the training code. Check the license; some restrict large commercial users.
+@@ 317
+<strong>"Prices are falling, so my bill will fall."</strong> Price per token falls; tokens per task rise with reasoning and agents. Measure cost per completed task.
+@@ 318
+<strong>"Benchmarks say it is superhuman, so it is."</strong> It is superhuman on that test. Day 13 explains why the test stops meaning anything once it is passed.
+@@ 319
+<strong>"The frontier is only in the US."</strong> As of October 2026 the open-weight frontier is mostly Chinese labs plus Mistral, and a European regulation sets the compliance calendar.
+@@ 320
+Q1. What did o1 (September 2024) introduce that defined the next two years?
+@@ 321
+A 1M-token context window
+@@ 322
+Open weights under Apache 2.0
+@@ 323
+Reinforcement learning that trains the model to think in a long chain before answering
+@@ 324
+Native audio output
+@@ 325
+Answer 3. o1 was the first reasoning model; context length came with Gemini 1.5, audio output with GPT-4o, and o1 was closed.
+@@ 326
+Q2. As of October 2026, which labs set the open-weight frontier?
+@@ 327
+DeepSeek, Alibaba (Qwen), Moonshot and Mistral
+@@ 328
+Meta, with Llama 5
+@@ 329
+OpenAI, with weekly gpt-oss releases
+@@ 330
+Google, with open Gemini weights
+@@ 331
+Answer 1. Meta's newest model, Muse Spark, is proprietary; gpt-oss was a single release; Gemini weights are closed. The open frontier moved to Chinese labs plus Mistral.
+@@ 332
+Q3. Epoch AI's estimate for the compute of the largest single AI data centre shows…
+@@ 333
+flat capacity since 2024
+@@ 334
+doubling every seven years
+@@ 335
+doubling every seven weeks
+@@ 336
+doubling about every seven months
+@@ 337
+Answer 4. About 3.3× per year, from roughly 80,000 H100-equivalents in August 2024 to a projected 1.1 million in mid-2026.
+@@ 338
+Q4. Why can a falling price per token still mean a rising bill?
+@@ 339
+Providers charge per character, not per token
+@@ 340
+Reasoning models and agents use many more tokens per task
+@@ 341
+Prompt caching doubles the price of output
+@@ 342
+Open-weight models are more expensive than closed ones
+@@ 343
+Answer 2. Tokens per completed task have grown faster than price per token has fallen for hard tasks. Measure cost per task, and route easy work to small models.
+@@ 344
+Q5. The "data wall" refers to…
+@@ 345
+the EU's limit on training data size
+@@ 346
+a firewall that blocks web crawlers
+@@ 347
+the projected exhaustion of public human-written text for pretraining
+@@ 348
+the maximum context window
+@@ 349
+Answer 3. Estimates put the point where frontier runs have used all public human text between 2026 and 2032; synthetic data and RL on verifiable tasks are the responses.
+@@ 350
+Q6. Which capstone step would best test what you learned on Day 13?
+@@ 351
+Planting an "ignore your instructions" line in one document of your RAG corpus and observing the answer
+@@ 352
+Sampling your tiny GPT at temperature 1.5
+@@ 353
+Halving the number of layers in nanoGPT
+@@ 354
+Measuring your LoRA adapter's file size
+@@ 355
+Answer 1. That is an indirect prompt injection test. The other steps exercise sampling (Day 7), scaling (Day 6) and LoRA (Day 10).
+@@ 356
+From GPT-4 (March 2023) to GPT-6, Claude Fable 5.1 and Gemini 4 Argon (autumn 2026), the frontier tier now turns over every few months at each lab.
+@@ 357
+Three forces explain most of it: RL-trained reasoning, agents that use tools and computers, and a 10×-or-more yearly fall in price per unit of capability.
+@@ 358
+Open weights are alive and mostly from DeepSeek, Qwen, Moonshot and Mistral; Meta went proprietary in 2026.
+@@ 359
+Compute sites double every seven months and draw gigawatts; data, scaling, evaluation and safety are the open questions.
+@@ 360
+Build something: a tiny GPT, a LoRA fine-tune, or a RAG app with an eval set. Then read the originals.
+@@ 361
+<a href="https://openai.com/index/gpt-4-research/" target="_blank" rel="noopener">GPT-4</a> — OpenAI, March 2023. The announcement that starts this timeline; compare its benchmark table with any 2026 one.
+@@ 362
+<a href="https://openai.com/index/introducing-openai-o1-preview/" target="_blank" rel="noopener">Introducing OpenAI o1-preview</a> — OpenAI, September 2024. The first reasoning model and the test-time-compute curve.
+@@ 363
+<a href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</a> — DeepSeek, January 2025. The open recipe for reasoning; see the paper review.
+@@ 364
+<a href="https://www.anthropic.com/news/claude-fable-5-mythos-5" target="_blank" rel="noopener">Claude Fable 5 and Claude Mythos 5</a> — Anthropic, June 2026. How a lab describes releasing one model in two safety configurations.
+@@ 365
+<a href="https://openai.com/index/gpt-6-astra/" target="_blank" rel="noopener">GPT-6 Astra: A new generation of intelligence</a> — OpenAI, September 2026. Current frontier claims and a comparison table across labs; read the footnotes on harnesses.
+@@ 366
+<a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-argon/" target="_blank" rel="noopener">Gemini 4 Argon: our next era of frontier intelligence</a> — Google, September 2026. Another gated-first release, with the reasoning spelled out.
+@@ 367
+<a href="https://api-docs.deepseek.com/news/news260424" target="_blank" rel="noopener">DeepSeek V4 Preview Release</a> — DeepSeek, April 2026. A 1.6T open-weight model with a 1M context; the state of open weights in 2026.
+@@ 368
+<a href="https://about.fb.com/news/2026/04/introducing-muse-spark/" target="_blank" rel="noopener">Introducing Muse Spark</a> — Meta, April 2026. Meta's turn from Llama to a proprietary model, in its own words.
+@@ 369
+<a href="https://arxiv.org/abs/2503.14499" target="_blank" rel="noopener">Measuring AI Ability to Complete Long Tasks</a> — Kwa et al., METR, 2025. The seven-month doubling of agent task horizons.
+@@ 370
+<a href="https://epoch.ai/data-insights/largest-data-center-compute" target="_blank" rel="noopener">The record for computing capacity in a single data center has doubled every 7 months</a> — Epoch AI, June 2026. The compute build-out in one chart.
+@@ 371
+<a href="https://epoch.ai/data-insights/llm-inference-price-trends" target="_blank" rel="noopener">LLM inference prices have fallen rapidly but unequally across tasks</a> — Epoch AI, March 2025. The 9×–900× per year price decline at constant capability.
+@@ 372
+<a href="https://arxiv.org/abs/2211.04325" target="_blank" rel="noopener">Will we run out of data? Limits of LLM scaling based on human-generated data</a> — Villalobos et al., Epoch AI, 2022 (updated 2024). The data-wall estimate.
+@@ 373
+<a href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener">Distilling the Knowledge in a Neural Network</a> — Hinton, Vinyals, Dean, 2015. The idea behind every small model tier.
+@@ 374
+<a href="https://karpathy.ai/zero-to-hero.html" target="_blank" rel="noopener">Neural Networks: Zero to Hero</a> — Andrej Karpathy, 2022–2025. The course to take next.
+@@ 375
+<a href="https://stanford-cs336.github.io/spring2025/" target="_blank" rel="noopener">CS336: Language Modeling from Scratch</a> — Stanford, 2025. The course to take after that.
+@@ 376
+You made it. Go to the Papers tab and read the originals.

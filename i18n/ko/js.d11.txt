@@ -1,0 +1,68 @@
+@@ moe
+"Mixture of experts: a router picks two experts per token"
+==
+"Mixture of experts: router가 token마다 expert 둘을 선택"
+@@ moe
+"Six tokens, eight expert MLPs. A small router network scores each expert for each token; the top two are used (blue = first choice, orange = second) and their outputs are blended by the normalized scores, shown here as line thickness. Press Route again to redraw with new scores."
+==
+"token 여섯 개, expert MLP 여덟 개입니다. 작은 router 신경망이 token마다 각 expert에 점수를 매기고, 상위 두 개를 씁니다(파랑 = 1순위, 주황 = 2순위). 두 expert의 출력은 정규화한 점수로 섞이며, 여기서는 그 점수를 선 굵기로 나타냅니다. 'token 보내기'를 다시 누르면 새 점수로 다시 그립니다."
+@@ moe
+"Route tokens"
+==
+"token 보내기"
+@@ moe
+"real model"
+==
+"실제 모델"
+@@ moe
+loads[e]+" token"+(loads[e]===1?"":"s")
+==
+"token "+loads[e]+"개"
+@@ moe
+"Experts per layer"
+==
+"layer당 expert 수"
+@@ moe
+stat("Active per token","top-"+k)
+==
+stat("token당 active expert","top-"+k)
+@@ moe
+"Active per token"
+==
+"token당 active 파라미터"
+@@ moe
+"Total parameters"
+==
+"전체 파라미터"
+@@ moe
+"up to 1.6T"
+==
+"최대 1.6T"
+@@ moe
+"largest variant"
+==
+"가장 큰 버전"
+@@ moe
+(act/tot*100).toFixed(0)+"% of the total"
+==
+"전체의 "+(act/tot*100).toFixed(0)+"%"
+@@ moe
+"one expert"
+==
+"expert 하나"
+@@ moe
+"so compute ≈ a dense model of that size"
+==
+"즉 compute ≈ 그 크기의 dense 모델"
+@@ moe
+"Load balance (this draw)"
+==
+"Load balance (이번 결과)"
+@@ moe
+"max "+Math.max(...loads)+" / min "+Math.min(...loads)
+==
+"최대 "+Math.max(...loads)+" / 최소 "+Math.min(...loads)
+@@ moe
+"an auxiliary loss keeps this even"
+==
+"auxiliary loss가 이를 고르게 맞춥니다"

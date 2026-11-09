@@ -1,0 +1,260 @@
+@@ 1
+<span class="eyebrow">Week 1 · Day 4</span>
+@@ 2
+Attention: how a model decides what to look at
+@@ 3
+After today you can compute an attention layer by hand, explain why it replaced recurrence, and say in plain words what "multi-head", "causal" and "O(n²)" mean.
+@@ 4
+About 90 min · Builds on Day 3
+@@ 5
+Attention lets every token ask a question of every other token and pull in exactly the information it needs. It is a soft lookup: a token's <em>query</em> is compared with every token's <em>key</em>, the match scores become weights that sum to one, and the output is a weighted blend of the tokens' <em>values</em>. Everything else in a Transformer is scaffolding around this one operation.
+@@ 6
+1. The problem: a word means nothing on its own
+@@ 7
+Read two sentences: "She sat by the <em>bank</em> and watched the river" and "She walked into the <em>bank</em> and asked for a loan." The word is identical; the meaning is not. Day 2 gave every token a vector, but that vector is the same in both sentences. Something has to let the vector for <code>bank</code> change depending on <code>river</code> or <code>loan</code>. That something is attention.
+@@ 8
+Before 2017 the standard answer was the <strong>recurrent neural network (RNN)</strong>: a network that reads tokens one at a time and carries a summary vector, the <strong>hidden state</strong>, from each step to the next. The best-known kind, the LSTM, dates from 1997 <a class="src" href="https://en.wikipedia.org/wiki/Long_short-term_memory" target="_blank" rel="noopener">Wikipedia</a>. RNNs have two weaknesses. First, the summary has a fixed size, so a long sentence has to be squeezed into the same few hundred numbers as a short one. The 2014 "sequence to sequence" translation system did exactly that: it read the whole source sentence into one vector and generated the translation from it <a class="src" href="https://arxiv.org/abs/1409.3215" target="_blank" rel="noopener">Sutskever 2014</a>. A study the same year showed translation quality dropping rapidly as sentences grew longer <a class="src" href="https://arxiv.org/abs/1409.1259" target="_blank" rel="noopener">Cho 2014</a>. Second, information has to survive many hops. A word at position 3 reaches position 300 only by being copied through 297 updates, and each update can smudge it. Training signals travel the same long road backwards and fade (the vanishing gradients of Day 3).
+@@ 9
+The fix came in 2014: let the translator look back at <em>every</em> source word at every step, with learned weights saying how much to look at each <a class="src" href="https://arxiv.org/abs/1409.0473" target="_blank" rel="noopener">Bahdanau 2014</a>. That was the first attention mechanism, bolted onto an RNN. Three years later a Google team asked whether the RNN was needed at all, kept only attention, and titled the paper "Attention Is All You Need" <a class="src" href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Vaswani 2017</a>. Their model, the Transformer, is the subject of Day 5 and of the <a href="#p-transformer">Transformer paper review</a>. Dropping recurrence had a bonus that mattered as much as accuracy: every position can be processed at the same moment instead of one after another, which is exactly what a GPU is built for.
+@@ 10
+2. Queries, keys and values
+@@ 11
+Attention gives every token three vectors, all computed from the token's current vector <code>x</code> by multiplying with three learned matrices:
+@@ 12
+The <strong>query</strong> is the question this token is asking ("I am a verb; where is my subject?"). The <strong>key</strong> is the label each token advertises ("I am a singular noun near the start"). The <strong>value</strong> is what a token hands over if it is chosen: the content that actually gets mixed into the output. Three separate vectors, because what a token looks for, what it can be found by, and what it contributes are three different jobs. The word "the" is rarely worth looking up, so its key should match little, yet it may still carry a value worth passing along. Keeping the roles apart lets the model learn each one independently.
+@@ 13
+Analogy: the library that lends you a bit of every book
+@@ 14
+You walk into a library with a question (your query). Every book has a label on its spine (its key). You compare your question with every label and get a match score for each. In a normal library you then take the one best book. Attention is stranger: you take a little of <em>every</em> book, in proportion to how well its label matched, and blend their contents (the values) into a single page. A strong match contributes most; a weak match contributes almost nothing; nothing is ever ignored outright. The blend is the new, context-aware vector for the token that asked.
+@@ 15
+In GPT-2 small the token vector has 768 numbers. Attention splits that into 12 heads (Section 7), so each head's q, k and v are 64 numbers long. The figure shows the flow for one token in one head.
+@@ 16 attr
+Flow of one token through attention: the token vector is multiplied by three learned matrices to give a query, a key and a value; query and key produce scaled scores, softmax turns scores into weights, and the weighted sum of values is the output.
+@@ 17
+learned matrices
+@@ 18
+token x
+@@ 19
+scores q·kᵀ ÷ √d
+@@ 20
+softmax → weights
+@@ 21
+Σ weight × v
+@@ 22
+output
+@@ 23
+the keys and values come from every token in the context, not just this one
+@@ 24
+One token, one head. The same three matrices are applied to every token, so each token gets its own q, k and v. The query of the token being updated meets the keys of all tokens; the resulting weights blend all tokens' values.
+@@ 25
+3. Four steps: score, scale, softmax, sum
+@@ 26
+<strong>Step 1, score.</strong> Compare the query with each key using the <strong>dot product</strong>: multiply the vectors entry by entry and add up. The dot product is large and positive when two vectors point the same way, near zero when they are unrelated, and negative when they point in opposite directions. So q·k is literally "how well does this token's question match that token's label".
+@@ 27
+<strong>Step 2, scale.</strong> Divide every score by √d, where d is the length of the key vector (64 in GPT-2 small, so divide by 8). The reason is practical. If the entries of q and k are of size about 1, a dot product over d entries is typically of size about √d. Feeding numbers like ±8 into a softmax produces weights that are almost exactly 0 or 1, and in that regime the gradient is tiny, so learning stalls. The authors wrote that large dot products "push the softmax function into regions where it has extremely small gradients" <a class="src" href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Vaswani 2017</a>. Scaling keeps the scores in the range where softmax is still soft. You will see the effect with real numbers in the next section.
+@@ 28
+<strong>Step 3, softmax.</strong> Turn the scaled scores into positive weights that add up to 1 (Day 3). Each weight says what fraction of the output comes from that token.
+@@ 29
+<strong>Step 4, weighted sum.</strong> Multiply each token's value by its weight and add them all up. That sum is the output for the querying token: its old vector, updated with context.
+@@ 30
+In matrix form, with Q, K and V holding all tokens' queries, keys and values as rows, the whole layer is one line:
+@@ 31
+Attention(Q, K, V) = softmax(Q·Kᵀ / √d)·V
+@@ 32
+Q·Kᵀ is an n × n table of scores, one row per querying token and one column per key. Keep that table in mind; it is where the cost of attention lives (Section 9).
+@@ 33
+4. A worked example with real numbers
+@@ 34
+Three tokens, "The cat sat", and two-dimensional vectors so you can check every number. Suppose the learned matrices have already produced the keys and values in the table, and the query of <code>sat</code> is q = [2, 0]. We will compute the new vector for <code>sat</code>.
+@@ 35
+Token
+@@ 36
+Key k
+@@ 37
+Value v
+@@ 38
+Score q·k
+@@ 39
+exp
+@@ 40
+Weight
+@@ 41
+The
+@@ 42
+cat
+@@ 43
+sat
+@@ 44
+The softmax step: exp of each scaled score, then divide by the total (1.00 + 16.92 + 4.11 = 22.03). The weights are 0.045, 0.768 and 0.187; check that they sum to 1. Now the weighted sum of values:
+@@ 45
+output = 0.045·[1, 0] + 0.768·[0, 1] + 0.187·[1, 1] = [0.23, 0.95]
+@@ 46
+The vector for <code>sat</code> is now mostly the value of <code>cat</code>. In words: the verb has found its subject and absorbed information about it. That is the whole mechanism; a real model does the same thing with 64- or 128-dimensional vectors, for every token at once, in every head of every layer.
+@@ 47
+Now redo step 3 <em>without</em> the √2 scaling. The exps become 1, 54.6 and 7.39, and the weights become 0.016, 0.867 and 0.117. Same ranking, but the distribution is sharper. With 64-dimensional vectors the unscaled scores would be about eight times larger still, and the softmax would be a near-perfect one-hot: no gradient, no learning. Dividing by √d is a small trick with a large effect.
+@@ 48
+Try it: the widget below runs the same arithmetic on a real sentence. Tap a word to make it the query and watch the scores, the softmax and the resulting weights over every other word.
+@@ 49
+Notice three things. The weights always sum to 1. Pronouns and verbs tend to put weight on the nouns they depend on. And a token usually gives itself some weight too: a query can match its own key, and often should.
+@@ 50
+5. The causal mask: why a decoder may not peek
+@@ 51
+A GPT-style model is trained to predict the next token. During training it sees a whole document at once and is scored at every position: at position 5 it must predict token 6, at position 6 token 7, and so on (Day 1). If the attention at position 5 were allowed to read token 6, the model would learn the easiest possible trick, copy what you can see, and it would be useless at generation time, when token 6 does not exist yet.
+@@ 52
+So decoder attention is <strong>causal</strong>: each token may attend only to itself and to earlier tokens. The implementation is blunt. Before the softmax, every score where the key comes after the query is replaced by −∞. Since exp(−∞) = 0, those positions get exactly zero weight and the remaining weights still sum to 1. In the n × n score table the mask zeroes everything above the diagonal:
+@@ 53
+The mask is applied whenever the model processes several tokens at once, which includes reading your prompt, not only training. Two consequences you will meet again. Because earlier tokens never look at later ones, their keys and values never change once computed, so they can be stored and reused as the model generates; that is the KV cache of Day 7. And an encoder-style model such as BERT drops the mask entirely, so every token sees every other, which is better for understanding and useless for generation (Day 5).
+@@ 54
+6. Many heads, many questions
+@@ 55
+One attention head computes one notion of relevance. But a token needs several at once: a verb wants its subject, its object, and the tense of the previous clause. <strong>Multi-head attention</strong> runs several attention operations in parallel, each with its own W_Q, W_K and W_V, and concatenates the results. The original Transformer used 8 heads; GPT-2 small uses 12; GPT-3 175B uses 96 <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a>.
+@@ 56
+Heads are not extra cost stacked on top. The model dimension is <em>split</em> among them: 768 = 12 heads × 64, so each head works with 64-number vectors and the total arithmetic is about the same as one head of size 768. After the heads are concatenated back to 768 numbers, one more learned matrix W_O mixes them. The paper's reason for heads is that a single head would average over all the kinds of relevance at once, and averaging blurs <a class="src" href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Vaswani 2017</a>.
+@@ 57
+What do heads actually learn? Nobody programs them; they emerge from training, and researchers have catalogued several recurring kinds:
+@@ 58
+<strong>Previous-token heads</strong> attend almost entirely to the token one step back, so each token's vector picks up a copy of what came before it. <strong>Induction heads</strong> do something cleverer: when the current token is A, they look for an earlier A in the context, attend to the token that followed it, B, and raise the probability of B coming next. On the pattern "… Mr Dursley … Mr" an induction head predicts "Dursley". Anthropic's interpretability team found that an induction head is really a two-head circuit, a previous-token head in an earlier layer feeding an induction head in a later one, that these circuits appear abruptly during training, and that their appearance coincides with the model becoming able to learn from examples in its context <a class="src" href="https://arxiv.org/abs/2209.11895" target="_blank" rel="noopener">Olsson 2022</a> <a class="src" href="https://transformer-circuits.pub/2021/framework/index.html" target="_blank" rel="noopener">Elhage 2021</a>. In BERT, specific heads were found attending from verbs to their direct objects and from nouns to their determiners, while many heads simply park on punctuation when they have nothing to do <a class="src" href="https://arxiv.org/abs/1906.04341" target="_blank" rel="noopener">Clark 2019</a>.
+@@ 59
+Not every head earns its keep. Two 2019 studies showed that a large fraction of heads in trained translation models can be removed after training with little loss, and that a few specialised heads do most of the work <a class="src" href="https://arxiv.org/abs/1905.09418" target="_blank" rel="noopener">Voita 2019</a> <a class="src" href="https://arxiv.org/abs/1905.10650" target="_blank" rel="noopener">Michel 2019</a>. Heads are cheap redundancy, not a precise set of modules.
+@@ 60
+7. Self-attention and cross-attention
+@@ 61
+Everything so far was <strong>self-attention</strong>: queries, keys and values all come from the same sequence. The 2017 Transformer also had <strong>cross-attention</strong>, where the queries come from one sequence and the keys and values from another. Its decoder, generating a French sentence, sent queries to the encoder's representation of the English sentence; that is how each French word found the English words it should translate <a class="src" href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Vaswani 2017</a>. It is Bahdanau's 2014 idea, kept intact inside the new architecture.
+@@ 62
+A decoder-only model such as GPT has no encoder and uses self-attention only. When it needs to read a document and then answer a question about it, the document is simply placed in the same context as the question, and self-attention does the rest. That is why retrieval-augmented generation (Day 12) needs no new mechanism: retrieved text is just more tokens. Cross-attention survives in encoder-decoder models such as T5 and in some multimodal systems, where image features serve as the keys and values that text queries look at.
+@@ 63
+8. The n² bill
+@@ 64
+Every head computes an n × n table of scores for a context of n tokens. With n = 1,024, that is about one million scores per head, and GPT-2 small has 12 heads in each of 12 layers, so about 150 million scores per forward pass. Make the context 128,000 tokens and the table has 16 billion entries per head. Doubling the context quadruples the score table. Both the time and, if you store the table, the memory grow with n², which is what "attention is O(n²) in sequence length" means. The rest of the network (the MLPs of Day 5) grows only linearly with n, so long contexts are where attention dominates the cost.
+@@ 65
+This is the reason long context was slow to arrive, and the reason it eventually did. FlashAttention computes exactly the same result without ever writing the full n × n table to the GPU's main memory: it processes the table in tiles that fit in the much faster on-chip memory, trading some recomputation for far fewer memory transfers <a class="src" href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">Dao 2022</a>. A second line of work shrinks the memory for keys and values by sharing them across heads: multi-query attention uses one key and value head for all query heads <a class="src" href="https://arxiv.org/abs/1911.02150" target="_blank" rel="noopener">Shazeer 2019</a>, and grouped-query attention is the compromise in between <a class="src" href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener">Ainslie 2023</a>. Llama 3 8B, for instance, has 32 query heads but only 8 key/value heads <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>. Day 11 covers both, with the <a href="#p-flash">FlashAttention paper review</a>.
+@@ 66
+At generation time the picture changes. With the KV cache, the model computes only the new token's query and compares it with the stored keys of all previous tokens, so each new token costs O(n) rather than O(n²), and the total for generating n tokens is still O(n²) but spread over n steps. The real constraint becomes memory: the stored keys and values for a long context can exceed the model's own weights. Day 7 puts numbers on this. Also note that attention's cost depends on n but not on the vocabulary, while the final prediction step depends on the vocabulary but not on n; the two bottlenecks are different.
+@@ 67
+9. Attention is a soft lookup
+@@ 68
+A dictionary in a programming language is a hard lookup: you provide a key, and you get back exactly one value if the key matches and nothing otherwise. Attention is the soft version. Every stored key matches a little, the match strength is a dot product rather than equality, and the result is a blend of all values weighted by match. The softness is not a compromise; it is the point. A hard lookup has no gradient, so nothing about it could be learned. A soft lookup is a smooth function of the queries, keys and values, so gradient descent (Day 3) can tune the matrices that produce them until the lookups the model performs are the useful ones.
+@@ 69
+That gives a compact way to hold the whole day in your head. Attention: each token's query is matched against every token's key; softmax turns the matches into weights; the output is the weighted sum of values. Causal: only earlier keys are visible. Multi-head: several lookups in parallel, each with its own notion of "match". Cost: an n × n table per head.
+@@ 70
+Imagine a classroom where every kid is holding one word of a sentence. When it is your turn to understand your word, you shout a question, like "who is doing the action?" Every other kid holds up a sign saying what they are, like "I am a cat" or "I am the word 'the'". You look at all the signs and decide how interesting each one is to you: the cat gets most of your attention, "the" gets almost none. Then every kid whispers a bit of what they know, and you listen more closely to the kids you found interesting. Now you understand your word better, because you know who it is about. Every kid does this at the same time, and the class does it over and over, on several questions at once. The only rule: you cannot listen to kids holding words that come after yours, because when the model is writing, those words do not exist yet.
+@@ 71
+<strong>"Attention weights show what the model is thinking."</strong> They show where information flows in one head of one layer, which is useful but partial. A head can attend to a token whose value is nearly empty, and different weight patterns can produce the same output, so weights are weak evidence about the model's reasoning <a class="src" href="https://arxiv.org/abs/1902.10186" target="_blank" rel="noopener">Jain 2019</a>.
+@@ 72
+<strong>"The model attends to words."</strong> It attends to positions holding vectors that earlier layers have already mixed. By layer 10 the vector at <code>sat</code> carries a good deal of the whole sentence, so "attending to <code>sat</code>" is not the same as "looking at the verb".
+@@ 73
+<strong>"More heads is always better."</strong> Many trained heads can be pruned with little loss. Heads are a cheap way to let several patterns coexist, not a knob where more is better.
+@@ 74
+<strong>"The causal mask is only a training trick."</strong> It is applied whenever several tokens are processed at once, including when the model reads your prompt. Without it, the model's predictions for a prompt would be computed with information it will not have when generating.
+@@ 75
+Q1. In attention, which vector is compared with the query to produce the scores?
+@@ 76
+The value of each token
+@@ 77
+The key of each token
+@@ 78
+The output of the previous layer's softmax
+@@ 79
+The positional vector of each token
+@@ 80
+Answer 2. Scores are dot products of the query with every key. Values are what gets blended after the weights are known; they never enter the scoring. Positions can influence the keys, but they are not what the query is compared against.
+@@ 81
+Q2. Why are the dot-product scores divided by √d before the softmax?
+@@ 82
+To make the weights sum to 1
+@@ 83
+To make the computation cheaper
+@@ 84
+To keep the scores small enough that the softmax does not saturate and gradients stay useful
+@@ 85
+To remove the effect of sequence length
+@@ 86
+Answer 3. Dot products of d-dimensional vectors grow like √d; large scores push softmax to near one-hot weights with tiny gradients. The softmax already makes weights sum to 1 regardless of scaling, and the division costs more, not less.
+@@ 87
+Q3. In the worked example, why did <code>cat</code> get most of the weight for the query from <code>sat</code>?
+@@ 88
+Its key [2, 1] had the largest dot product with the query [2, 0]
+@@ 89
+Its value [0, 1] was the largest
+@@ 90
+It was the closest token to <code>sat</code>
+@@ 91
+Nouns always receive the most attention
+@@ 92
+Answer 1. Weights come only from query–key dot products: 4 for cat versus 2 and 0. Values do not affect the weights, distance plays no role in plain attention, and there is no rule about nouns; the matrices learn whatever helps prediction.
+@@ 93
+Q4. What does the causal mask do, mechanically?
+@@ 94
+Deletes future tokens from the input
+@@ 95
+Sets the values of future tokens to zero
+@@ 96
+Reverses the order of the sequence
+@@ 97
+Sets the scores for future keys to −∞ before the softmax so they get zero weight
+@@ 98
+Answer 4. The mask acts on the score table, not on the input or the values; after softmax, exp(−∞) = 0 removes future positions while the remaining weights still sum to 1.
+@@ 99
+Q5. You double the context length from 4,000 to 8,000 tokens. What happens to the number of attention scores per head?
+@@ 100
+It doubles
+@@ 101
+It quadruples
+@@ 102
+It stays the same because of the KV cache
+@@ 103
+It grows eightfold
+@@ 104
+Answer 2. The score table is n × n, so doubling n multiplies the entries by 4. The KV cache changes how the work is spread over generation steps, not how many scores exist.
+@@ 105
+Q6. What does an induction head do?
+@@ 106
+Attends to the first token of the document
+@@ 107
+Attends to the previous token only
+@@ 108
+Finds an earlier occurrence of the current token and attends to what followed it, so that it can be copied as the prediction
+@@ 109
+Computes the position of each token
+@@ 110
+Answer 3. Induction heads implement "A B … A → B". Attending to the previous token is the job of a previous-token head, which is the other half of the circuit; attending to the first token is a common idle behaviour, not induction.
+@@ 111
+A word's vector must change with context; RNNs did this through a fixed-size memory that forgot and could not be parallelised. Attention replaced it.
+@@ 112
+Each token gets a query, a key and a value from three learned matrices. Scores are query–key dot products; scaling by √d keeps the softmax soft; the output is the weighted sum of values.
+@@ 113
+A decoder uses a causal mask: future scores are set to −∞, so a token only sees itself and the past. This is also what makes the KV cache possible.
+@@ 114
+Multi-head attention runs several lookups in parallel at the same total cost; trained heads include previous-token heads and induction heads, and many heads are redundant.
+@@ 115
+Attention costs n² scores per head. FlashAttention and shared key/value heads (Day 11) are what made long contexts practical.
+@@ 116
+<a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Attention Is All You Need</a> — Vaswani et al., Google, NeurIPS 2017. The Transformer paper; Section 3.2 is the ten-minute read that defines scaled dot-product and multi-head attention.
+@@ 117
+<a href="https://arxiv.org/abs/1409.0473" target="_blank" rel="noopener">Neural Machine Translation by Jointly Learning to Align and Translate</a> — Bahdanau, Cho, Bengio, ICLR 2015 (arXiv 2014). The first attention mechanism; its alignment heatmaps show attention doing visible work.
+@@ 118
+<a href="https://arxiv.org/abs/1409.3215" target="_blank" rel="noopener">Sequence to Sequence Learning with Neural Networks</a> — Sutskever, Vinyals, Le, Google, NeurIPS 2014. The fixed-vector bottleneck in its purest form.
+@@ 119
+<a href="https://arxiv.org/abs/1409.1259" target="_blank" rel="noopener">On the Properties of Neural Machine Translation: Encoder-Decoder Approaches</a> — Cho et al., 2014. The measurement that quality falls as sentences get longer, which motivated attention.
+@@ 120
+<a href="https://jalammar.github.io/illustrated-transformer/" target="_blank" rel="noopener">The Illustrated Transformer</a> — Jay Alammar, 2018. The classic picture-by-picture walk through Q, K, V and multi-head attention.
+@@ 121
+<a href="https://www.3blue1brown.com/lessons/attention" target="_blank" rel="noopener">Attention in transformers, step-by-step</a> — 3Blue1Brown, 2024. An animated version of today's lesson; watch it after reading, not instead.
+@@ 122
+<a href="https://www.youtube.com/watch?v=kCc8FmEb1nY" target="_blank" rel="noopener">Let's build GPT: from scratch, in code, spelled out</a> — Andrej Karpathy, 2023. Builds attention line by line in PyTorch, including the mask trick, in front of your eyes.
+@@ 123
+<a href="https://nlp.seas.harvard.edu/annotated-transformer/" target="_blank" rel="noopener">The Annotated Transformer</a> — Harvard NLP. The 2017 paper interleaved with runnable code; the reference implementation to read once you know the ideas.
+@@ 124
+<a href="https://arxiv.org/abs/2209.11895" target="_blank" rel="noopener">In-context Learning and Induction Heads</a> — Olsson et al., Anthropic, 2022. The evidence that induction heads appear suddenly during training and power in-context learning.
+@@ 125
+<a href="https://arxiv.org/abs/1906.04341" target="_blank" rel="noopener">What Does BERT Look At? An Analysis of BERT's Attention</a> — Clark et al., Stanford, 2019. A catalogue of what individual heads attend to, with pictures.
+@@ 126
+<a href="https://arxiv.org/abs/1905.09418" target="_blank" rel="noopener">Analyzing Multi-Head Self-Attention: Specialized Heads Do the Heavy Lifting, the Rest Can Be Pruned</a> — Voita et al., ACL 2019. Why most heads can be deleted after training.
+@@ 127
+<a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</a> — Dao et al., Stanford, NeurIPS 2022. The tiling trick that removes the n × n matrix from memory; preview for Day 11.
+@@ 128
+<a href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener">GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</a> — Ainslie et al., Google, 2023. Grouped-query attention, now standard in open models.
+@@ 129
+<a href="https://arxiv.org/abs/1902.10186" target="_blank" rel="noopener">Attention is not Explanation</a> — Jain and Wallace, NAACL 2019. A caution against reading attention weights as the model's reasons.
+@@ 130
+Next: Day 5 — The Transformer, fully assembled

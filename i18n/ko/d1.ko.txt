@@ -1,0 +1,274 @@
+@@ 1
+<span class="eyebrow">1주차 · Day 1</span>
+@@ 2
+언어 모델이란 무엇인가?
+@@ 3
+오늘 레슨을 마치면 언어 모델이 무엇을 계산하는지, 왜 token을 한 번에 하나씩 생성하는지, 다음 단어를 맞히던 기계가 어떻게 사실을 알고 지시를 따르게 되었는지를 실제 예를 들어 설명할 수 있습니다.
+@@ 4
+약 90분 · 선수 지식 없음
+@@ 5
+언어 모델은 텍스트 sequence를 받아, 다음에 올 수 있는 모든 텍스트 조각 각각에 확률을 돌려주는 함수입니다. 챗봇부터 코딩 도우미까지 나머지는 전부 이 함수를 반복해서 호출해 만든 것입니다. 그런데 인터넷 전체를 대상으로 이 확률을 제대로 맞히려면 문법과 사실, 그리고 놀랄 만큼 많은 reasoning이 필요합니다.
+@@ 6
+1. 다음 단어를 맞히는 기계
+@@ 7
+다음 문장을 완성해 보세요. "The cat sat on the ___." 아마 "mat"을 떠올렸을 겁니다. "floor"나 "sofa"였을 수도 있습니다. "photosynthesis"(광합성)를 떠올린 사람은 거의 없을 겁니다. 방금 여러분의 머리가 한 일이 바로 언어 모델이 하는 일입니다. 지금까지의 단어를 받아, 다음에 올 수 있는 것들을 순위를 매겨 내놓았습니다.
+@@ 8
+<strong>언어 모델</strong>은 지금까지의 텍스트가 주어졌을 때 다음에 올 텍스트 조각에 확률을 매기는 프로그램입니다. 이 "조각"을 <strong>token</strong>(토큰)이라고 부릅니다. token은 보통 단어 하나나 단어의 일부에 해당하는 텍스트 덩어리로, 모델은 이것을 더 쪼갤 수 없는 기본 단위로 다룹니다(<a href="#d2">Day 2</a>는 전부 token 이야기입니다). 그러니 모델이 하는 일을 정확히 말하면, 다음 값을
+@@ 9
+p(다음 token | 지금까지의 모든 token)
+@@ 10
+vocabulary에 있는 모든 token에 대해 한꺼번에 계산하는 것입니다. vocabulary에 token이 50,000개 있다면 모델은 숫자 50,000개를 출력합니다. 모두 0과 1 사이이고 합하면 1입니다. 이 숫자 목록이 <strong>확률 분포</strong>입니다. 각 후보가 얼마나 그럴듯한지를 빠짐없이 적은 것입니다. "The cat sat on the"에 대해 좋은 모델이라면 "mat" 0.31, "floor" 0.12, "couch" 0.08을 주고, 나머지 49,997개 token에는 아주 작은 값을 줄 것입니다.
+@@ 11
+모델이 무엇이 아닌지도 눈여겨보세요. 문장을 모아 둔 데이터베이스도 아니고 문법 규칙집도 아닙니다. 모델은 점수를 매기는 함수입니다. 어떤 문장이든, 앞선 token들이 주어졌을 때 각 token의 확률을 모두 곱하면 점수를 매길 수 있습니다. "The cat sat on the mat"은 높은 점수를 받고 "Mat the on sat cat the"는 0에 가까운 점수를 받습니다. 이 곱셈이 <strong>확률의 chain rule</strong>(연쇄 법칙)이며, 다음 token을 예측하는 모델이 글 전체를 평가하는 심판도 되는 이유입니다. <a class="src" href="https://web.stanford.edu/~jurafsky/slp3/3.pdf" target="_blank" rel="noopener">Jurafsky &amp; Martin 2025</a>
+@@ 12
+휴대폰 키보드의 자동 완성을 떠올려 보세요. 자판 위에 추천 단어 세 개가, 다음에 올 가능성이 높은 순서대로 나옵니다. 대규모 언어 모델(LLM)은 엄청나게 강화된 자동 완성입니다. 아이디어는 같지만 두 단어가 아니라 수천 단어의 context를 고려하고, 세 개가 아니라 수만 개의 후보에 순위를 매기며, 어떤 사람도 읽을 수 없을 만큼 많은 텍스트를 읽었습니다. 규모의 차이가 너무 커서 종류의 차이가 됩니다.
+@@ 13
+2. Autoregressive generation: 한 번에 token 하나씩
+@@ 14
+다음 token 하나만 예측하는 모델은 쓸모없어 보입니다. 어떻게 문단 전체를 쓸까요? 반복하면 됩니다. 모델이 다음 token의 분포를 예측하고, 그 분포에서 token 하나를 고르고, 그것을 텍스트 끝에 붙인 다음, 길어진 텍스트를 다시 모델에 넣습니다. 그러면 모델이 다시 예측합니다. 이 반복을 <strong>autoregressive generation</strong>(자기회귀 생성)이라고 합니다. "auto"는 모델 자신의 출력이 다음 입력이 된다는 뜻이고, "regressive"는 과거로부터 예측한다는 뜻입니다.
+@@ 15
+여기서 두 가지 결과가 따라옵니다. 첫째, 모델은 답 전체를 미리 계획하지 않습니다. token 하나하나가 다음 token을 고려하기 전에 확정되므로, 문장을 잘못 시작한 모델은 대개 만회하지 못합니다. 둘째, 분포에서 어떻게 고르느냐가 중요합니다. 항상 확률이 가장 높은 token 하나만 고르는 <strong>greedy decoding</strong>은 밋밋하고 반복적인 텍스트를 만듭니다. 확률에 비례해 무작위로 고르는 <strong>sampling</strong>(샘플링)은 더 생기 있는 텍스트를 만들고, 물을 때마다 모델이 다른 말을 할 수 있게 해 줍니다. 이 선택을 조절하는 temperature와 그 밖의 설정은 <a href="#d7">Day 7</a>에서 다룹니다.
+@@ 16 attr
+autoregressive 반복 과정: context가 모델에 들어가고, 모델이 확률 막대 그래프를 출력하고, token 하나를 골라 뒤에 붙이면, 새 context가 다시 모델로 들어갑니다.
+@@ 17
+=
+@@ 18
+=
+@@ 19
+모델
+@@ 20
+p(다음 token)
+@@ 21
+=
+@@ 22
+=
+@@ 23
+=
+@@ 24
+하나를 골라 붙이기
+@@ 25
+반복: "The cat sat on the mat"을 다시 입력
+@@ 26
+모델을 한 번 통과시키면 다음 token에 대한 분포 하나가 나옵니다. 생성은 이 그림을 token마다 한 번씩 반복하는 것입니다.
+@@ 27
+3. 직접 만들어 보기: n-gram 모델
+@@ 28
+실제로 동작하는 가장 단순한 언어 모델은 <strong>n-gram 모델</strong>입니다. 학습 텍스트에서 앞의 n−1개 단어 뒤에 무엇이 왔는지를 세어 다음 단어를 예측합니다. <strong>bigram</strong> 모델(n=2)은 바로 앞 단어 하나만 봅니다. 학습 텍스트에서 "sat" 뒤에 "on"이 40번, "down"이 10번 왔다면 bigram 모델은 p(on | sat) = 0.8, p(down | sat) = 0.2라고 말합니다. 모델은 이것이 전부입니다. 횟수를 적은 표를 비율로 바꾼 것입니다. <a class="src" href="https://web.stanford.edu/~jurafsky/slp3/3.pdf" target="_blank" rel="noopener">Jurafsky &amp; Martin 2025</a>
+@@ 29
+직접 해 보기: 아래 위젯은 브라우저 안에서 n-gram 모델을 학습시킵니다. n을 고르고 버튼을 눌러 텍스트를 생성하면서, 모델이 step마다 참고하는 확률 표를 살펴보세요.
+@@ 30
+눈여겨볼 점: 세 가지가 있습니다. n=1이면 출력은 뒤죽박죽인 단어 나열입니다. n=2나 3이면 학습 텍스트와 비슷하게 들리기 시작합니다. n이 크면 긴 구절을 글자 그대로 베낍니다. 5단어짜리 context는 대부분 딱 한 번만 나왔으므로 "선택지"가 하나뿐이기 때문입니다. 모든 언어 모델이 이 긴장을 안고 있습니다. context가 짧으면 너무 멍청하고, 길면 데이터가 너무 드뭅니다.
+@@ 31
+n-gram 모델은 1970년대와 1980년대 Frederick Jelinek의 IBM 그룹에서 시작해 2000년대까지 30년 동안 음성 인식과 기계 번역을 떠받쳤습니다. 또한 <strong>perplexity</strong>를 도입했습니다. 모델이 테스트 텍스트에 얼마나 놀라는지를 재는 표준 척도로, 지금도 쓰입니다. <a class="src" href="https://en.wikipedia.org/wiki/Language_model" target="_blank" rel="noopener">Wikipedia 2026</a> n-gram의 치명적인 약점은 세는 것만으로는 일반화할 수 없다는 점입니다. 학습 텍스트에 "the cat sat"은 있지만 "the dog sat"은 한 번도 없다면, bigram 모델은 "dog sat"이 불가능하다고 봅니다. 고양이와 개가 비슷하다는 것은 뻔한데도 말입니다. 이 약점을 고쳐 나간 과정이 그 뒤 40년의 이야기입니다.
+@@ 32
+더 깊이 (선택): perplexity
+@@ 33
+perplexity는 모델이 테스트 텍스트의 실제 token 각각에 부여한 negative log-probability의 평균에 지수 함수를 취한 값입니다. perplexity가 20이라는 것은 모델이 평균적으로 token 20개 중에서 균등하게 고를 때만큼 불확실했다는 뜻입니다. 낮을수록 좋습니다. Shannon의 1951년 실험은 사람의 perplexity를 잰 것으로 볼 수 있습니다. 피험자들의 추측에 따르면 영어는 글자 하나당 대략 0.6~1.3 bit의 정보를 담고 있으므로, 완벽한 글자 예측기는 평균적으로 확률이 같은 글자 약 2개 중에서만 고르는 셈입니다. <a class="src" href="https://en.wikipedia.org/wiki/Entropy_(information_theory)" target="_blank" rel="noopener">Wikipedia 2026</a> <a href="#d3">Day 3</a>에서 이 숫자를 모든 현대 모델의 학습에 쓰이는 loss 함수와 연결합니다.
+@@ 34
+4. 단어 맞히기에 진짜 지식이 필요한 이유: 압축이라는 관점
+@@ 35
+이 분야 전체를 이해하게 해 주는 질문이 있습니다. LLM이 "그저" 다음 token을 예측할 뿐이라면, 어떻게 질문에 답하고 번역하고 제대로 동작하는 코드를 쓸 수 있을까요?
+@@ 36
+잘 예측하기가 어렵기 때문입니다. "The capital of France is"라는 텍스트를 봅시다. "Paris"에 높은 확률을 주려면 모델은 어떤 형태로든 그 사실을 저장하고 있어야 합니다. "17 × 23 ="을 봅시다. 아무 숫자가 아니라 "391"을 예측하려면 곱셈을 실제로 하거나, 곱셈표를 외우거나, 답을 맞히는 절차를 배워야 합니다. 마지막 쪽이 "and so the murderer was"로 끝나는 추리 소설을 봅시다. 이름을 예측하려면 모델은 책 전체에 걸친 단서를 따라가야 합니다. 이 모두가 다음 token 예측이고, 하나하나가 문법, 사실, 산술, reasoning 같은 밑바탕 구조를 학습한 시스템만 잘 해낼 수 있습니다. 학습 목표에는 이런 것들이 전혀 언급되지 않습니다. 그런데도 모델 안에 들어갈 수밖에 없습니다. 방대하고 다양한 corpus에서 예측 오차를 낮추는 가장 값싼 방법이기 때문입니다.
+@@ 37
+이를 깔끔하게 표현하는 방법이 <strong>압축</strong>입니다. Claude Shannon은 1948년에, 어떤 정보원(source)을 가장 잘 압축했을 때의 압축률은 그 정보원의 entropy와 같고, entropy는 정보원이 얼마나 예측 가능한지에 달려 있으며, 따라서 좋은 예측기는 곧 좋은 압축기임을 보였습니다. <a class="src" href="https://en.wikipedia.org/wiki/A_Mathematical_Theory_of_Communication" target="_blank" rel="noopener">Shannon 1948</a> 언어 모델이 바로 그런 예측기입니다. 언어 모델을 arithmetic coder와 함께 쓰면 텍스트를 약 −log₂ p(text) bit로 저장할 수 있으므로, 모델의 확률이 좋을수록 파일이 작아집니다. DeepMind 연구자들은 2023년에 Chinchilla 70B를 압축기로 써서 이를 문자 그대로 보여 주었습니다. 텍스트로만 학습한 이 모델은 텍스트에서 gzip을 이겼고, ImageNet 이미지 patch를 원본 크기의 43.4%로(PNG: 58.5%), LibriSpeech 오디오를 16.4%로(FLAC: 30.3%) 압축하기까지 했습니다. 다만 "압축기" 자체가 엄청나게 큽니다. <a class="src" href="https://arxiv.org/abs/2309.10668" target="_blank" rel="noopener">Delétang 2023</a> 압축과 이해는 같은 것을 보는 두 가지 관점입니다. 물리학 교과서를 잘 압축하려면 어떤 의미에서는 물리학을 알아야 합니다.
+@@ 38
+한 가지 주의할 점이 있습니다. 위에서 "어떤 형태로든"이라는 말이 많은 것을 떠안고 있습니다. 사실과 절차가 신경망 안에서 어떻게 표현되는지는 아무도 완전히 알지 못하며, "예측에 도움이 되어서 학습되었다"는 것이 믿을 만하다는 뜻은 아닙니다. 평균 loss를 낮출 만큼만 좋으면 되기 때문입니다. 어떻게 실패하는지는 7절에서 봅니다.
+@@ 39
+게임을 하나 상상해 봐요. 내가 책을 한 단어씩 읽어 주고, 여러분은 단어가 나오기 전에 그게 무엇일지 맞혀 보는 거예요. 처음에는 잘 못 맞혀요. 하지만 책을 백만 권쯤 듣고 나면 잘하게 돼요. 문장이 어떻게 이루어지는지 배웠으니까요. 그런데 공룡 책에서 잘 맞히려면 공룡에 관한 사실도 배워야 했어요. 수학 문제의 끝을 맞히려면 수학도 배워야 했고요. 언어 모델은 지금까지 쓰인 거의 모든 글을 가지고 바로 이 게임을 하는 컴퓨터예요. 사실이나 수학을 배우라는 말은 한 번도 듣지 않았어요. 맞히기 게임에서 이기는 방법이 그것뿐이라서 배운 거예요.
+@@ 40
+5. 날짜로 보는 짧은 역사
+@@ 41
+직접 해 보기: 아래 타임라인은 1948년부터 오늘까지 이어집니다. 주요 사건을 누르면 무엇이 달라졌는지 볼 수 있습니다. 그 아래 문단들은 이야기를 순서대로 들려줍니다.
+@@ 42
+눈여겨볼 점: 사건 사이의 긴 공백입니다. 통계적 언어 모델링은 수십 년 동안 이미 성숙한 분야였습니다. 최근의 폭발적 성장은 세 가지가 한꺼번에 맞아떨어진 결과입니다. 더 나은 아키텍처(2017), 그것을 키우는 방법(2018–2020), 그리고 대화형으로 만드는 방법(2022)입니다.
+@@ 43
+<strong>1948년과 1951년: Shannon.</strong> Claude Shannon은 정보 이론을 창시했고, 같은 논문에서 최초의 언어 모델도 만들었습니다. 영어의 글자 n-gram과 단어 n-gram으로, 이를 이용해 점점 더 영어처럼 보이는 횡설수설을 생성했습니다. <a class="src" href="https://people.math.harvard.edu/~ctm/home/text/others/shannon/entropy/entropy.pdf" target="_blank" rel="noopener">Shannon 1948</a> 1951년에는 맞히기 게임을 사람에게 시켰습니다. 피험자들이 텍스트의 다음 글자를 예측했고, Shannon은 그 추측으로부터 영어 글자 하나가 담는 정보량을 추정했습니다. <a class="src" href="https://www.princeton.edu/~wbialek/rome/refs/shannon_51.pdf" target="_blank" rel="noopener">Shannon 1951</a> 텍스트를 예측하는 능력이 그 텍스트에 대한 이해를 잰다는 생각이 여기서 나왔습니다.
+@@ 44
+<strong>1970년대–2000년대: n-gram.</strong> IBM의 Jelinek 그룹은 단어 세기를 실제로 동작하는 음성 인식기로 만들었습니다. 정교한 smoothing을 더한 n-gram은 수십 년 동안 state of the art 자리를 지켰습니다. <a class="src" href="https://en.wikipedia.org/wiki/Language_model" target="_blank" rel="noopener">Wikipedia 2026</a>
+@@ 45
+<strong>2003년: 최초의 신경망 언어 모델.</strong> Yoshua Bengio와 동료들은 횟수 표를 작은 신경망으로 바꿨습니다. 이 신경망은 먼저 각 단어를 학습된 벡터로 바꿉니다. 이것이 <strong>embedding</strong>(임베딩)의 기원이며 <a href="#d2">Day 2</a>에서 설명합니다. 그다음 앞선 단어들의 벡터로부터 다음 단어를 예측합니다. 비슷한 단어는 비슷한 벡터를 갖게 되므로 "the dog sat"은 "the cat sat"의 덕을 봅니다. <a class="src" href="https://www.jmlr.org/papers/volume3/bengio03a/bengio03a.pdf" target="_blank" rel="noopener">Bengio 2003</a> 2010년에는 Tomáš Mikolov가, 기억 벡터를 지닌 채 텍스트를 한 단어씩 읽는 <strong>recurrent neural network</strong>(RNN, 순환 신경망)가 n-gram을 확실히 이긴다는 것을 보였습니다. <a class="src" href="https://www.isca-archive.org/interspeech_2010/mikolov10_interspeech.html" target="_blank" rel="noopener">Mikolov 2010</a>
+@@ 46
+<strong>2013년: word2vec.</strong> Google의 Mikolov 팀은 수십억 단어로 단어 벡터를 빠르게 학습하는 방법을 공개했습니다. 유명한 결과는 king − man + woman ≈ queen처럼 벡터 연산이 의미를 담아낸다는 것이었습니다. <a class="src" href="https://arxiv.org/abs/1301.3781" target="_blank" rel="noopener">Mikolov 2013</a>
+@@ 47
+<strong>2014–2015년: sequence to sequence와 attention.</strong> <strong>LSTM</strong>은 1997년에 발명된 RNN의 한 종류로, 긴 구간에 걸쳐 기억을 유지합니다. <a class="src" href="https://en.wikipedia.org/wiki/Long_short-term_memory" target="_blank" rel="noopener">Wikipedia 2026</a> Sutskever, Vinyals, Le는 LSTM을 써서, 한 신경망이 영어 문장을 읽어 벡터 하나로 만들고 두 번째 신경망이 그 벡터에서 프랑스어 번역을 써낼 수 있음을 보였습니다. <a class="src" href="https://arxiv.org/abs/1409.3215" target="_blank" rel="noopener">Sutskever 2014</a> 이어서 Bahdanau, Cho, Bengio는 decoder가 출력 단어를 하나 쓸 때마다 모든 입력 단어를 다시 볼 수 있게 했고, 어디를 볼지는 학습된 <strong>attention</strong> weight로 정하게 했습니다. <a class="src" href="https://arxiv.org/abs/1409.0473" target="_blank" rel="noopener">Bahdanau 2014</a> 이 기법이 그 뒤에 나온 모든 것의 씨앗입니다.
+@@ 48
+<strong>2017년: Transformer.</strong> Google의 Vaswani와 동료들은 recurrence를 완전히 없애고 attention만으로 신경망을 만들었습니다. 덕분에 모든 위치에 대해 학습을 병렬로 할 수 있게 되어 GPU에서 훨씬 빨라졌습니다. <a class="src" href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Vaswani 2017</a> <a href="#d4">Day 4</a>와 <a href="#d5">Day 5</a>에서 이 아키텍처를 하나씩 조립합니다. <a href="#p-transformer">Transformer 논문 리뷰</a>도 참고하세요.
+@@ 49
+<strong>2018–2020년: GPT-1, GPT-2, GPT-3.</strong> OpenAI는 Transformer를 단순한 다음 token 예측에 적용하고 규모를 키웠습니다. GPT-1(2018년 6월)은 책으로 pretraining한 뒤 fine-tuning하는 방식이 과제별 전용 모델을 이긴다는 것을 보였습니다. <a class="src" href="https://openai.com/index/language-unsupervised/" target="_blank" rel="noopener">OpenAI 2018</a> 파라미터는 117M개로, GPT-2 논문의 크기 표에서 가장 작은 행입니다. <a class="src" href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Radford 2019</a> GPT-2(2019년 2월, 1.5B 파라미터, 웹 페이지 800만 개로 학습)는 fine-tuning 없이 prompt만 주어도 요약이나 번역 같은 과제를 할 수 있었습니다. <a class="src" href="https://openai.com/index/better-language-models/" target="_blank" rel="noopener">OpenAI 2019</a> GPT-3(2020년 5월, 175B 파라미터)는 <strong>in-context learning</strong>을 전면에 내세웠습니다. prompt에 예시 몇 개를 주면 가중치를 전혀 바꾸지 않고도 과제를 수행합니다. <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a> <a href="#p-gpt1">GPT-1</a>, <a href="#p-gpt2">GPT-2</a>, <a href="#p-gpt3">GPT-3</a> 논문 리뷰에서 각각을 자세히 다룹니다.
+@@ 50
+<strong>2022년 11월: ChatGPT.</strong> OpenAI는 지시를 따르고 대화를 이어 가도록 조정한 GPT-3.5 모델을 무료 채팅 인터페이스에 담아 내놓았습니다. <a class="src" href="https://openai.com/index/chatgpt/" target="_blank" rel="noopener">OpenAI 2022</a> 바탕이 된 모델은 도약이 아니었습니다. 도약은 포장 방식이었고, 그것이 언어 모델을 대중에게 가져다주었습니다.
+@@ 51
+<strong>2023–2026년을 한 문단으로.</strong> GPT-4(2023년 3월)는 이미지 입력과 훨씬 강한 reasoning을 더했습니다. <a class="src" href="https://arxiv.org/abs/2303.08774" target="_blank" rel="noopener">OpenAI 2023</a> Meta의 LLaMA(2023년 2월)는 누구나 내려받아 실행할 수 있는 <strong>open-weights</strong> 모델의 물결을 일으켰습니다. <a class="src" href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">Touvron 2023</a> OpenAI의 o1(2024년 9월)은 답하기 전에 긴 chain of thought를 보이지 않게 써 내려가는 <strong>reasoning model</strong>을 선보였고, 이 모델은 강화학습으로 학습합니다. <a class="src" href="https://openai.com/index/learning-to-reason-with-llms/" target="_blank" rel="noopener">OpenAI 2024</a> DeepSeek-R1(2025년 1월)은 같은 방법이 공개 모델에서도 통한다는 것을 보였습니다. <a class="src" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek 2025</a> 그 뒤로 최전선의 주제는 더 긴 context, tool use와 agent, multimodality, 더 값싼 inference입니다. <a href="#d14">Day 14</a>에서 2025–2026년 모델들과 함께 이 부분을 제대로 이야기합니다.
+@@ 52
+6. "대규모"의 의미: 파라미터, 데이터, compute
+@@ 53
+언어 모델의 크기는 숫자 세 개로 나타냅니다.
+@@ 54
+<strong>파라미터</strong>는 신경망 안에 있는 학습된 숫자, 곧 가중치이며 학습 방법은 <a href="#d3">Day 3</a>에서 설명합니다. 파라미터가 많을수록 패턴을 저장할 용량이 커집니다. <strong>학습 데이터</strong>는 token 수로 잽니다. token 하나는 대략 영어 단어의 4분의 3입니다. <strong>compute</strong>는 학습에 쓰인 산술 연산의 총 횟수이며 floating-point operations(FLOPs)로 잽니다. 유용한 어림 규칙은 학습에 파라미터 하나당, token 하나당 약 6 FLOPs가 든다는 것입니다. 따라서 compute ≈ 6 × 파라미터 수 × token 수입니다. <a class="src" href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Kaplan 2020</a> <a href="#d6">Day 6</a>에서 이것을 계산기로 만듭니다.
+@@ 55
+연도
+@@ 56
+학습 token 수
+@@ 57
+학습 compute
+@@ 58
+GPT-2 (가장 큰 모델)
+@@ 59
+웹 페이지 8M개, 텍스트 약 40 GB
+@@ 60
+공개되지 않음
+@@ 61
+=
+@@ 62
+=
+@@ 63
+=
+@@ 64
+3.8 × 10²⁵ FLOPs, H100 GPU 최대 16,000개 사용
+@@ 65
+출처: GPT-2는 OpenAI의 논문, <a class="src" href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Radford 2019</a> GPT-3는 해당 논문의 부록, <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a> Llama 3는 Meta의 보고서입니다. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> 어림 규칙을 Llama 3에 확인해 봅시다. 6 × 405 × 10⁹ × 15.6 × 10¹² ≈ 3.8 × 10²⁵. 맞아떨어집니다.
+@@ 66
+크기를 실감해 봅시다. 파라미터 하나는 보통 16-bit 숫자, 즉 2 byte로 저장합니다. 그래서 7B 파라미터 모델은 불러오는 데만 메모리 14 GB가 필요하고, 70B 모델은 140 GB, 405B 모델은 810 GB가 필요합니다. 큰 모델을 여러 GPU에 나누어 올리는 이유이고, <a href="#d10">Day 10</a>이 모델을 줄이는 방법을 다루는 이유입니다. "대규모"는 고정된 기준이 아닙니다. GPT-2는 2019년에 대규모라고 불렸지만 오늘날이라면 아주 작다고 할 것입니다. 2026년 10월 기준으로 가장 큰 frontier 모델은 파라미터가 조(trillion) 단위일 것으로 여겨지지만, 연구소들이 더 이상 정확한 크기를 공개하지 않으므로 이런 수치는 모두 추정으로 받아들이세요.
+@@ 67
+7. LLM이 할 수 있는 것과 할 수 없는 것
+@@ 68
+모델은 어느 한 시점까지의 텍스트로 학습한 다음 token 예측기이므로, 강점과 약점에는 일정한 패턴이 있습니다. 이 패턴을 익히면 놀라워 보이던 행동 대부분이 더는 놀랍지 않습니다.
+@@ 69
+<strong>잘하는 것.</strong> 많이 본 스타일로 문서를 이어 쓰는 것처럼 보이는 일이라면 무엇이든 잘합니다. 글의 초안 작성과 편집, 널리 쓰이는 언어 사이의 번역, 코드 작성과 설명, 요약, 답이 학습 데이터 여러 곳에 나오는 질문에 답하기, prompt에서 예시 몇 개를 본 뒤 과제 수행하기가 그렇습니다. <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a> 최신 모델은 긴 chain of thought를 써서, 예전 모델이 풀지 못하던 여러 단계의 수학 문제와 reasoning 문제도 풉니다. 어떻게, 그리고 어디까지 가능한지는 <a href="#d9">Day 9</a>에서 다룹니다.
+@@ 70
+<strong>못하는 것, 그리고 그 이유.</strong>
+@@ 71
+<strong>지어내기.</strong> 모델은 바탕이 되는 사실을 알든 모르든 가장 그럴듯한 다음 token을 채워 넣습니다. 그래서 자신만만하게 들리는 틀린 인용이나 틀린 날짜는 오류가 아니라 자연스러운 출력입니다. 이를 <strong>hallucination</strong>(환각)이라고 합니다. OpenAI의 2025년 분석은 "모르겠습니다"라고 말하기보다 추측하는 쪽에 보상을 주는 학습과 평가가 hallucination을 강화한다고 주장합니다. <a class="src" href="https://openai.com/index/why-language-models-hallucinate/" target="_blank" rel="noopener">OpenAI 2025</a> <a href="#d12">Day 12</a>에서 retrieval이 이를 어떻게 줄이는지 봅니다.
+@@ 72
+<strong>training cutoff 이후의 모든 것.</strong> 가중치는 학습이 끝나면 고정됩니다. 검색 도구가 없으면 모델은 오늘 아침 뉴스를 모르고, 자기가 모른다는 사실조차 모를 수 있습니다.
+@@ 73
+<strong>글자 세기, 정밀한 산술, 철자 거꾸로 쓰기.</strong> 모델은 글자가 아니라 token을 봅니다. 그래서 "strawberry에 r이 몇 개 있나"는 모델이 직접 볼 수 없는 것에 대한 질문입니다. <a href="#d2">Day 2</a>에서 자세히 설명합니다.
+@@ 74
+<strong>세상에 직접 작용하기.</strong> 모델 혼자서는 텍스트만 내놓습니다. 코드 실행, 웹 탐색, 이메일 전송, 자기 작업 검토에는 모델을 감싸는 tool이 필요하며, 이것이 <a href="#d12">Day 12</a>의 주제입니다.
+@@ 75
+<strong>일관성 유지.</strong> sampling 때문에 같은 prompt를 두 번 실행해도 결과가 서로 다를 수 있고, 표현을 조금만 바꿔도 답이 달라질 수 있습니다.
+@@ 76
+<strong>"본 적 있는 문장을 찾아올 뿐이다."</strong> 그럴 수 없습니다. 70B 파라미터 모델은 수백 GB 크기로 학습 텍스트보다 훨씬 작고, 어디에도 나온 적 없는 문장을 만들어 냅니다. 모델이 저장하는 것은 데이터의 사본이 아니라 압축된 패턴입니다. 외운 텍스트 조각이 있기는 하지만 예외에 해당합니다.
+@@ 77
+<strong>"아무것도 이해하지 못한다. 통계일 뿐이다."</strong> 압축 논증은 오히려 반대쪽을 가리킵니다. 이 통계를 제대로 맞히는 유일한 방법은 텍스트를 만들어 낸 구조를 모델링하는 것입니다. 그것을 이해라고 부를 수 있는지는 실제로 논쟁 중이지만, "통계일 뿐"은 모델이 학습한 것을 제대로 설명하는 말이 아닙니다.
+@@ 78
+<strong>"자기가 틀렸을 때를 안다."</strong> 모델의 확률은 텍스트가 얼마나 그럴듯한지를 나타낼 뿐, 얼마나 참인지를 나타내지 않습니다. 말투의 자신감과 사실에 대한 확신은 서로 다른 것입니다.
+@@ 79
+<strong>"모델은 클수록 항상 좋다."</strong> 크기는 도움이 되지만 데이터, 학습 방법, post-training도 그만큼 중요합니다. <a href="#d6">Day 6</a>에서 이를 수치로 보입니다.
+@@ 80
+8. Base model과 assistant
+@@ 81
+가공하지 않은 인터넷 텍스트로 다음 token 예측을 학습해 나온 결과물을 <strong>base model</strong>(또는 pretrained model)이라고 합니다. base model에 질문을 하면 인터넷에서 흔히 그러듯이 문서를 이어 씁니다. 답을 할 수도 있지만, 같은 스타일의 질문을 다섯 개 더 만들어 낼 수도 있습니다. 질문 목록은 흔한 웹 페이지 유형이기 때문입니다. ChatGPT 같은 <strong>assistant model</strong>은 base model을 추가로 학습시킨 것입니다. 사람이 쓴 예시와 답변에 대한 피드백으로 학습시켜, 사용자의 텍스트를 지시로 받아들이고 도움이 되게 응답하도록 만듭니다. OpenAI의 2022년 InstructGPT 논문이 이 방법을 설명하며, 이렇게 조정한 1.3B 파라미터 모델을 사람 평가자들이 175B base GPT-3보다 선호한다는 것을 보였습니다. <a class="src" href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang 2022</a> <a href="#d8">Day 8</a> 전체와 <a href="#p-instructgpt">InstructGPT 논문 리뷰</a>가 이 두 번째 단계를 다룹니다. 오늘은 "다음 token을 예측한다"는 설명이 두 모델 모두에 해당한다는 것, 그리고 assistant는 질문 뒤에 올 가장 그럴듯한 다음 token이 좋은 답변이라고 배웠을 뿐이라는 것만 기억하세요.
+@@ 82
+Q1. "The cat sat on the"라는 텍스트를 받으면 언어 모델은 무엇을 출력합니까?
+@@ 83
+정답인 다음 단어 하나
+@@ 84
+문장의 문법 구조 분석(parse)
+@@ 85
+vocabulary의 모든 token에 대한 확률
+@@ 86
+학습 데이터에서 가장 잘 맞는 문장
+@@ 87
+정답 3. 모델은 vocabulary 전체에 대한 확률 분포를 돌려줍니다. 다음 단어 하나는 그 뒤에 sampling을 하거나 최댓값을 골라야 얻습니다. 학습 문장을 찾아오지도 않고 parse를 만들지도 않습니다.
+@@ 88
+Q2. 생성을 "autoregressive"라고 부르는 이유는 무엇입니까?
+@@ 89
+모델이 자기 실수를 자동으로 고치기 때문에
+@@ 90
+생성된 token이 하나씩 입력에 덧붙고, 모델이 자신의 출력으로부터 다시 예측하기 때문에
+@@ 91
+모델이 classification이 아니라 regression으로 학습되었기 때문에
+@@ 92
+답 전체를 먼저 계획한 다음 써 내려가기 때문에
+@@ 93
+정답 2. 모델의 출력이 token 하나씩 다음 입력이 됩니다. 답 전체를 미리 계획하지 않고, 앞선 token을 고치지도 않습니다.
+@@ 94
+Q3. "the dog"는 한 번도 나오지 않지만 "the cat"은 자주 나오는 텍스트로 bigram 모델을 학습했습니다. 이 모델이 "the" 뒤의 "dog"에 주는 확률은…
+@@ 95
+개와 고양이가 비슷하므로 "cat"과 비슷한 확률
+@@ 96
+"the"가 흔한 단어이므로 높은 확률
+@@ 97
+정확히 모든 단어의 평균 확률
+@@ 98
+본 것만 세므로 (smoothing이 없으면) 0
+@@ 99
+정답 4. n-gram 모델은 횟수 표입니다. 본 적 없는 쌍은 smoothing을 더하지 않는 한 0이 됩니다. 고양이와 개가 비슷하다는 것을 알려면 학습된 단어 벡터가 필요하고, 그것이 Bengio의 2003년 신경망 모델이 도입한 것입니다.
+@@ 100
+Q4. 언어 모델링의 "압축 관점"을 가장 잘 나타낸 문장은 무엇입니까?
+@@ 101
+텍스트를 잘 예측하는 모델은 텍스트를 잘 압축할 수 있고, 다양한 텍스트에서 그렇게 하려면 텍스트 뒤에 있는 구조를 학습해야 한다
+@@ 102
+언어 모델은 인터넷을 zip으로 압축해 가중치에 넣는 방식으로 학습된다
+@@ 103
+작은 모델이 큰 모델보다 항상 더 잘 압축한다
+@@ 104
+압축은 비유일 뿐이고 측정할 수 있는 결과는 없다
+@@ 105
+정답 1. 예측과 압축은 수학적으로 연결되어 있고(Shannon), Delétang et al.은 70B 언어 모델이 실제로 gzip보다 텍스트를 더 잘 압축함을 보였습니다. 모델은 데이터의 zip 사본을 저장하지 않습니다.
+@@ 106
+Q5. Llama 3 405B는 약 15.6조 token으로 학습했습니다. 6 × 파라미터 수 × token 수 규칙을 쓰면 학습 compute는 대략…
+@@ 107
+=
+@@ 108
+=
+@@ 109
+=
+@@ 110
+=
+@@ 111
+정답 3. 6 × 4.05 × 10¹¹ × 1.56 × 10¹³ ≈ 3.8 × 10²⁵로, Meta가 보고한 수치와 정확히 같습니다. 다른 선택지는 적어도 100,000배씩 차이가 납니다.
+@@ 112
+Q6. base model과 assistant model의 주된 차이는 무엇입니까?
+@@ 113
+assistant가 파라미터가 훨씬 많다
+@@ 114
+assistant는 입력을 지시로 받아들이고 도움이 되게 답하도록 추가 학습을 받았다. 둘 다 여전히 다음 token을 예측한다
+@@ 115
+base model은 텍스트를 생성하지 못하고 점수만 매길 수 있다
+@@ 116
+assistant는 더 이상 확률을 쓰지 않는다
+@@ 117
+정답 2. instruction tuning과 피드백은 모델이 질문 뒤에 이어질 법하다고 보는 내용을 바꿀 뿐, 작동 방식은 그대로입니다. InstructGPT는 조정한 1.3B 모델이 사람의 선호도에서 175B base model을 이긴다는 것을 보였으므로, 크기가 차이는 아닙니다.
+@@ 118
+언어 모델은 vocabulary의 모든 token에 대해 p(다음 token | context)를 계산합니다. 이 분포가 모델 출력의 전부입니다.
+@@ 119
+텍스트는 autoregressive하게 생성됩니다. 예측하고, token 하나를 고르고, 덧붙이고, 반복합니다. 고르는 방식(greedy 또는 sampling)에 따라 결과가 달라집니다.
+@@ 120
+n-gram 모델은 횟수 표입니다. 본 적 없는 단어 조합으로 일반화하지 못하며, 그래서 단어 벡터를 쓰는 신경망 모델이 그 자리를 대신했습니다.
+@@ 121
+다양한 텍스트를 잘 예측하려면 모델은 문법, 사실, 절차를 학습할 수밖에 없습니다. 그것이 예측 오차를 줄이는 가장 값싼 방법이기 때문입니다. 예측과 압축은 같은 문제입니다.
+@@ 122
+"대규모"는 파라미터, token, FLOPs를 함께 뜻합니다(GPT-2 1.5B, GPT-3 175B에 token 300B, Llama 3 405B에 token 15.6T). base model은 크기가 아니라 추가 학습을 거쳐 assistant가 됩니다.
+@@ 123
+<a href="https://web.stanford.edu/~jurafsky/slp3/3.pdf" target="_blank" rel="noopener">Speech and Language Processing, Chapter 3: N-gram Language Models</a> — Jurafsky &amp; Martin, Stanford, 3판 초안, 2025. n-gram, smoothing, perplexity를 가장 명쾌하게 소개한 글입니다. 3.1–3.3절과 3.7절을 읽으세요.
+@@ 124
+<a href="https://people.math.harvard.edu/~ctm/home/text/others/shannon/entropy/entropy.pdf" target="_blank" rel="noopener">A Mathematical Theory of Communication</a> — Shannon, Bell System Technical Journal, 1948. 3절에 최초의 n-gram 텍스트 생성기가 나옵니다. 나머지 부분은 정보 이론을 창시했습니다.
+@@ 125
+<a href="https://www.princeton.edu/~wbialek/rome/refs/shannon_51.pdf" target="_blank" rel="noopener">Prediction and Entropy of Printed English</a> — Shannon, Bell System Technical Journal, 1951. 사람이 글자를 맞히는 실험으로, 영어가 얼마나 예측 가능한지를 처음으로 측정했습니다.
+@@ 126
+<a href="https://www.jmlr.org/papers/volume3/bengio03a/bengio03a.pdf" target="_blank" rel="noopener">A Neural Probabilistic Language Model</a> — Bengio, Ducharme, Vincent &amp; Jauvin, JMLR, 2003. 최초의 신경망 언어 모델이자 학습된 word embedding의 기원입니다.
+@@ 127
+<a href="https://arxiv.org/abs/1301.3781" target="_blank" rel="noopener">Efficient Estimation of Word Representations in Vector Space</a> — Mikolov et al., Google, 2013. word2vec 논문입니다. 짧고 읽기 쉽습니다.
+@@ 128
+<a href="https://arxiv.org/abs/1409.0473" target="_blank" rel="noopener">Neural Machine Translation by Jointly Learning to Align and Translate</a> — Bahdanau, Cho &amp; Bengio, ICLR 2015. attention이 태어난 논문입니다. Figure 3의 alignment map만으로도 찾아볼 가치가 있습니다.
+@@ 129
+<a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Attention Is All You Need</a> — Vaswani et al., Google, NeurIPS 2017. Transformer 논문입니다. Day 4에서 제대로 읽습니다.
+@@ 130
+<a href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Language Models are Few-Shot Learners</a> — Brown et al., OpenAI, NeurIPS 2020. GPT-3 논문입니다. 위에서 인용한 크기와 compute 수치는 Table 2.1과 Appendix D에 있습니다.
+@@ 131
+<a href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">The Llama 3 Herd of Models</a> — Meta AI, 2024. frontier 규모 모델을 어떻게 학습했는지 공개된 자료 가운데 가장 자세합니다. 오늘 표의 수치는 1절과 3절에 있습니다.
+@@ 132
+<a href="https://arxiv.org/abs/2309.10668" target="_blank" rel="noopener">Language Modeling Is Compression</a> — Delétang et al., Google DeepMind, 2023. 텍스트, 이미지, 오디오 실험으로 압축 관점을 문자 그대로 보여 줍니다.
+@@ 133
+<a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Training language models to follow instructions with human feedback</a> — Ouyang et al., OpenAI, 2022. InstructGPT 논문입니다. base model이 어떻게 assistant가 되는지 다룹니다.
+@@ 134
+<a href="https://openai.com/index/why-language-models-hallucinate/" target="_blank" rel="noopener">Why language models hallucinate</a> — OpenAI, 2025. 모델이 답을 보류하지 않고 추측하는 이유를 수치와 함께 짧고 솔직하게 설명합니다.
+@@ 135
+<a href="https://www.youtube.com/watch?v=7xTGNNLPyMI" target="_blank" rel="noopener">Deep Dive into LLMs like ChatGPT</a> — Andrej Karpathy, YouTube, 2025. 일반 청중을 위해 전체 pipeline을 3.5시간 동안 훑는 강의입니다. 첫 1시간이 오늘 레슨과 잘 맞습니다.
+@@ 136
+<a href="https://en.wikipedia.org/wiki/Language_model" target="_blank" rel="noopener">Language model</a> — Wikipedia. Jelinek의 n-gram부터 오늘까지의 역사를 간결하게 정리했고, 1차 논문으로 가는 링크가 있습니다.
+@@ 137
+다음: Day 2 — Token과 embedding

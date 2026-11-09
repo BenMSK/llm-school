@@ -1,0 +1,88 @@
+@@ lora
+"LoRA: train two thin matrices instead of one fat one"
+==
+"LoRA: 두꺼운 행렬 하나 대신 얇은 행렬 두 개를 학습"
+@@ lora
+"The pretrained weight W stays frozen. The update is written as B·A, where both are thin (rank r). Slide the rank and the hidden size."
+==
+"Pretrained 가중치 W는 freeze된 채로 둡니다. Update는 둘 다 얇은(rank r) 행렬의 곱 B·A로 씁니다. Rank와 hidden size를 바꿔 보세요."
+@@ lora
+"only B and A are trained"
+==
+"B와 A만 학습"
+@@ lora
+"Full matrix"
+==
+"전체 행렬"
+@@ lora
+"parameters in W"
+==
+"W의 파라미터 수"
+@@ lora
+"Ratio"
+==
+"비율"
+@@ lora
+"of full fine-tuning"
+==
+"full fine-tuning 대비"
+@@ lora
+"Llama 3 8B, LoRA on all 7 linear layers"
+==
+"Llama 3 8B, linear layer 7개 모두에 LoRA"
+@@ lora
+"≈ "+(model/modelFull*100).toFixed(2)+"% of 8.03B"
+==
+"8.03B의 ≈ "+(model/modelFull*100).toFixed(2)+"%"
+@@ quant
+"Quantization: rounding weights onto a coarser grid"
+==
+"Quantization: 가중치를 더 성긴 grid로 반올림"
+@@ quant
+"Sixteen real-looking weights are snapped to the nearest level an integer of this many bits can represent. Fewer bits, bigger error, smaller file. Toggle the outlier to see why one big weight ruins a shared grid, and why methods use small groups each with their own scale."
+==
+"실제처럼 보이는 가중치 16개를, 선택한 비트 수의 정수가 표현할 수 있는 가장 가까운 level로 옮깁니다. 비트가 적을수록 오차는 커지고 파일은 작아집니다. Outlier를 켜면 큰 가중치 하나가 왜 함께 쓰는 grid를 망치는지, 그리고 여러 방법이 왜 scale을 따로 갖는 작은 group을 쓰는지 볼 수 있습니다."
+@@ quant
+"representable values: "+(2*levels+1)+" evenly spaced levels (scale = "+scale.toFixed(4)+")"
+==
+"표현 가능한 값: 균등 간격 level "+(2*levels+1)+"개 (scale = "+scale.toFixed(4)+")"
+@@ quant
+"original weights (fp16)"
+==
+"원래 가중치 (fp16)"
+@@ quant
+"after rounding to the grid"
+==
+"grid로 반올림한 뒤"
+@@ quant
+"Bits per weight"
+==
+"가중치당 비트"
+@@ quant
+"Mean rounding error"
+==
+"평균 반올림 오차"
+@@ quant
+"average |w − q|"
+==
+"|w − q|의 평균"
+@@ quant
+"7B model size"
+==
+"7B 모델 크기"
+@@ quant
+"fp16 would be 14 GB"
+==
+"fp16이면 14 GB"
+@@ quant
+"Largest |weight|"
+==
+"가장 큰 |가중치|"
+@@ quant
+"one outlier stretches the grid"
+==
+"outlier 하나가 grid를 늘림"
+@@ quant
+" add one outlier weight (4.0)"
+==
+" outlier 가중치 하나 추가 (4.0)"

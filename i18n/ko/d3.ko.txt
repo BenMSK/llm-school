@@ -1,0 +1,272 @@
+@@ 1
+<span class="eyebrow">1주차 · Day 3</span>
+@@ 2
+하루에 끝내는 신경망
+@@ 3
+오늘을 마치면 training loop를 한 줄씩 읽고, cross-entropy loss를 손으로 계산하고, "모델이 학습했다"는 말이 무슨 뜻인지 가중치, gradient, learning rate로 설명할 수 있습니다.
+@@ 4
+약 90분 · Day 2 필요
+@@ 5
+신경망은 곱셈과 덧셈을 잔뜩 쌓고 군데군데 꺾임을 넣은 것이고, 파라미터라고 부르는 수백만 개의 조절 가능한 숫자가 이를 제어합니다. 학습이란 이런 것입니다. 출력이 얼마나 틀렸는지를 loss로 재고, 그 loss를 줄이려면 각 파라미터가 어느 방향으로 움직여야 하는지(gradient)를 계산한 다음, 모든 파라미터를 그 방향으로 아주 조금씩 옮깁니다. 이것을 수백만 번 반복합니다. 모든 LLM 뒤에 있는 학습 알고리즘은 이것이 전부입니다.
+@@ 6
+1. neuron 하나: 가중합, bias, 꺾임
+@@ 7
+신경망의 <strong>neuron</strong>(뉴런)은 아주 작은 함수입니다. 입력 숫자 몇 개를 받아 각각에 고유한 <strong>가중치</strong>(weight)를 곱하고, 그 곱들을 모두 더한 뒤 <strong>bias</strong>(편향)라는 상수를 더합니다. 마지막으로 그 결과를 <strong>activation</strong>(활성화 함수)이라는 간단한 비선형 함수에 통과시킵니다.
+@@ 8
+출력 = f(w₁x₁ + w₂x₂ + … + wₙxₙ + b)
+@@ 9
+풀어 본 예시입니다. x = (2, −1), 가중치 w = (0.5, 1.0), bias b = 0.3이라고 합시다. 가중합은 0.5×2 + 1.0×(−1) + 0.3 = 0.3이고, ReLU activation(다음 절)을 쓰면 출력은 0.3입니다. bias를 −0.5로 바꾸면 합이 −0.5가 되고, ReLU는 이를 0으로 만듭니다. neuron이 "꺼진" 것입니다. 가중치는 neuron이 어떤 입력에 어느 방향으로 반응할지를 정하고, bias는 neuron이 얼마나 쉽게 켜지는지를 정합니다. 학습은 이 숫자들을 자동으로 고르는 일입니다.
+@@ 10
+직접 해 보기: 아래 위젯은 neuron 하나이고, 가중치 두 개와 bias를 조절하는 슬라이더가 달려 있습니다. 슬라이더를 움직이면서 ReLU와 GELU에서 출력이 어떻게 달라지는지 보세요.
+@@ 11
+눈여겨볼 점: ReLU에서는 입력의 한 영역 전체에서 출력이 정확히 0입니다. GELU는 같은 모양을 매끄럽게 만든 것으로, 올라가기 전에 0 아래로 살짝 내려갑니다. 또 슬라이더를 어떻게 맞춰도 출력 곡선이 두 번 굽이치게 만들 수는 없습니다. neuron 하나는 아주 단순한 함수입니다. 힘은 neuron을 많이 쌓는 데서 나옵니다.
+@@ 12 attr
+neuron 하나: 입력 세 개에 가중치를 곱하고 bias와 함께 더한 뒤 activation 함수에 통과시켜 출력을 냅니다.
+@@ 13
+=
+@@ 14
+neuron이 하는 일의 전부: 가중치 곱하기, 더하기, 밀기, 꺾기. layer는 같은 입력을 공유하는 neuron 여러 개를 나란히 둔 것입니다.
+@@ 15
+2. Activation: 꺾임을 뺄 수 없는 이유
+@@ 16
+activation을 빼서 각 neuron이 가중합만 계산한다고 해 봅시다. 그런 layer를 열 개 쌓으면 나오는 것은… 가중합입니다. 선형 함수를 합성하면 선형 함수가 되므로, 선형 layer를 백 개 쌓아도 데이터 위에 직선(또는 평평한 평면)밖에 긋지 못합니다. "cat"과 "dog"은 서로 가깝지만 "the"와는 멀다는 것도, "if"가 들어가는 어떤 것도 배울 수 없습니다. <strong>non-linearity</strong>(비선형성)가 있어야 쌓은 layer가 곡선, 모서리, 스위치를 표현할 수 있습니다. 게다가 neuron이 충분히 많으면 비선형 activation을 쓴 hidden layer 하나만으로도 어떤 연속 함수든 원하는 정밀도로 근사할 수 있는데, 이 결과를 universal approximation theorem이라고 합니다. <a class="src" href="https://en.wikipedia.org/wiki/Universal_approximation_theorem" target="_blank" rel="noopener">Wikipedia 2026</a> 이 정리는 그런 신경망이 존재한다고 말할 뿐, 학습으로 그것을 찾을 수 있다고 말하지는 않습니다. 오늘의 나머지가 학습 이야기인 이유입니다.
+@@ 17
+어떤 꺾임을 쓸까요? 초기 신경망은 S자 모양 함수(sigmoid, tanh)를 썼습니다. 이 함수들은 모든 값을 정해진 범위 안으로 눌러 넣고, 입력이 크면 기울기가 사라져서 깊은 신경망을 학습시키기 어렵게 만듭니다. 요즘의 기본 선택은 모두 "양수는 통과시키고 음수는 없앤다"의 변형입니다.
+@@ 18
+=
+@@ 19
+수식
+@@ 20
+쓰이는 곳
+@@ 21
+=
+@@ 22
+=
+@@ 23
+최초의 Transformer, 대부분의 비전 신경망
+@@ 24
+=
+@@ 25
+=
+@@ 26
+=
+@@ 27
+=
+@@ 28
+=
+@@ 29
+Llama (SwiGLU 내부), 2023년 이후의 많은 모델
+@@ 30
+<strong>ReLU</strong>(rectified linear unit)는 max(0, x)입니다. 계산이 싸고, 양수 입력에서는 기울기가 1이라 gradient가 그대로 통과합니다. 2010–2012년 무렵 깊은 신경망을 실용적으로 만든 activation이 바로 이것입니다. <a class="src" href="https://www.cs.toronto.edu/~fritz/absps/reluICML.pdf" target="_blank" rel="noopener">Nair &amp; Hinton 2010</a> <a class="src" href="https://proceedings.mlr.press/v15/glorot11a.html" target="_blank" rel="noopener">Glorot 2011</a> <strong>GELU</strong>는 x에, 표준 정규분포를 따르는 변수가 x보다 작을 확률을 곱합니다. |x|가 크면 ReLU처럼 동작하지만 작은 음수는 조금 통과시키는 매끄러운 곡선이며, BERT와 GPT 계열에서 쓰입니다. <a class="src" href="https://arxiv.org/abs/1606.08415" target="_blank" rel="noopener">Hendrycks 2016</a> <strong>SiLU</strong>(Swish)는 x에 x의 sigmoid를 곱한 것으로, 자동 탐색으로 발견되었고 모양이 GELU와 거의 같습니다. <a class="src" href="https://arxiv.org/abs/1710.05941" target="_blank" rel="noopener">Ramachandran 2017</a> <strong>SwiGLU</strong>는 activation이라기보다 layer 설계입니다. 입력이 선형 변환 두 개를 거치고, 그중 하나가 SiLU를 통과한 뒤 두 결과를 곱합니다. 한 경로가 다른 경로의 문을 여닫는("gate") 셈입니다. Shazeer는 2020년에 이 방식이 단순한 ReLU나 GELU layer보다 Transformer의 품질을 높인다는 것을 보였고, <a class="src" href="https://arxiv.org/abs/2002.05202" target="_blank" rel="noopener">Shazeer 2020</a> Llama와 그 뒤에 나온 공개 모델 대부분이 이를 씁니다.
+<a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> 이들 사이의 차이는 작습니다. 하지만 하나라도 있는 것과 아예 없는 것의 차이는 전부입니다.
+@@ 31
+3. Layer, MLP, 파라미터
+@@ 32
+<strong>layer</strong>(층)는 모두 같은 입력을 읽는 neuron 한 줄입니다. 어떤 layer에 neuron이 3,072개 있고 각각 숫자 768개짜리 벡터를 읽는다면, 이 layer에는 768 × 3,072 가중치 행렬과 bias 3,072개가 있습니다. 이 layer를 계산하는 것은 행렬 곱셈 한 번에 이어 activation을 적용하는 일입니다. 이런 layer를 두 개, 하나는 넓히고 하나는 다시 줄이도록 쌓으면 <strong>MLP</strong>(multi-layer perceptron)가 됩니다. 모든 Transformer block에서 궂은일을 도맡는 부품입니다. GPT-2 small의 MLP는 768 → 3,072 → 768로 이어집니다. 파라미터는 768×3,072 + 3,072 + 3,072×768 + 768 = 4,722,432개, 약 470만 개입니다. 모델에는 이런 MLP가 12개 있으므로, 전체 파라미터 1억 2,400만 개 중 약 5,700만 개가 여기에 있습니다. <a class="src" href="https://huggingface.co/openai-community/gpt2/raw/main/config.json" target="_blank" rel="noopener">Hugging Face 2026</a> 나머지는 <a href="#d5">Day 5</a>에서 셈합니다.
+@@ 33
+모델의 <strong>파라미터</strong>(parameter)는 모든 가중치와 bias를 합친 것입니다(<a href="#d2">Day 2</a>의 embedding table도 포함됩니다). "GPT-3의 파라미터는 1,750억 개"라는 말은 조절 가능한 숫자가 1,750억 개 있고, 그 하나하나가 다음 네 절에서 설명할 절차로 정해졌다는 뜻입니다. 그 밖에 학습되는 것은 없습니다. 아키텍처, activation, tokenizer는 학습이 시작되기 전에 설계자가 정해 둡니다.
+@@ 34
+슬라이더가 백만 개 달린 스튜디오 믹싱 콘솔을 떠올려 보세요. 손으로는 아무도 맞출 수 없습니다. 그래서 기준이 되는 곡을 틀고, 출력이 그 곡과 얼마나 다른지 잽니다(loss). 그러면 기계가 모든 슬라이더에 대해 한꺼번에 "조금 올려라" 또는 "조금 내려라", 그리고 얼마만큼인지를 알려 줍니다(gradient). 모든 슬라이더를 아주 조금씩 움직이고(learning rate), 곡의 다음 부분을 틀고, 이를 반복합니다. 수백만 번 조정하고 나면 콘솔이 기준 곡을 그대로 재현합니다. 언어 모델의 학습이 바로 이것이고, 이때 기준 곡은 "텍스트의 다음 token"입니다.
+@@ 35
+4. Loss: 얼마나 틀렸나?
+@@ 36
+나아지려면 모델에는 지금의 출력이 얼마나 나쁜지를 말해 주는 숫자 하나가 필요합니다. 다음 token 예측에서 그 숫자는 <strong>cross-entropy loss</strong>(교차 엔트로피 손실)이고, <strong>negative log-likelihood</strong>(음의 로그 가능도)라고도 부릅니다. 실제로 다음에 온 token에 모델이 준 확률을 찾아 로그를 취하고 부호를 뒤집으면 됩니다. <a class="src" href="https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html" target="_blank" rel="noopener">PyTorch 2026</a>
+@@ 37
+loss = −log p(정답인 다음 token)
+@@ 38
+풀어 본 예시입니다. vocabulary에 token이 네 개 있고, "The cat sat on the" 다음에 모델이 mat 0.60, floor 0.20, car 0.15, the 0.05라는 확률을 냈다고 합시다. 실제 다음 token은 "mat"이었으므로 loss는 −ln 0.60 = 0.51입니다. 실제 token이 "floor"였다면 loss는 −ln 0.20 = 1.61, "the"였다면 −ln 0.05 = 3.00입니다. loss가 0이 되는 것은 확률이 1일 때뿐이고, 정답의 확률이 떨어질수록 loss는 가파르게 올라갑니다. 정답에 0.001을 주면 6.9를 치르지만 0.5를 주면 0.69만 치릅니다. 텍스트 전체에 대해서는 모든 위치의 loss를 평균합니다. 언어 모델을 학습시킨다는 것은 수조 개의 token에 대해 이 평균을 끌어내리는 일입니다. <a href="#d1">Day 1</a>의 <strong>perplexity</strong>는 그저 e를 평균 loss만큼 거듭제곱한 값입니다. 모든 token에서 loss가 0.51이면 perplexity는 1.67입니다.
+@@ 39
+왜 "1 빼기 확률"이 아니라 로그일까요? 첫째, 곱이 합으로 바뀝니다. 텍스트의 확률은 token별 확률의 곱인데(<a href="#d1">Day 1</a>), 로그를 취하면 이것이 평균으로 바뀌어 텍스트가 길어져도 0으로 쪼그라들지 않습니다. 둘째, 로그는 확신에 찬 오답을 혹독하게 벌합니다. 그래서 모델은 한 가지에 거는 대신 그럴듯한 모든 것에 확률을 나눠 주게 됩니다. 이것은 Shannon의 양이기도 합니다. bit 단위의 loss(밑이 2인 로그)는 모델을 기준으로 정답 token을 부호화하는 데 필요한 bit 수입니다. 따라서 cross-entropy를 최소화하는 것은 말 그대로 압축을 최대화하는 것입니다. <a class="src" href="https://arxiv.org/abs/2309.10668" target="_blank" rel="noopener">Delétang 2023</a>
+@@ 40
+5. Gradient descent와 learning rate
+@@ 41
+이제 핵심 동작입니다. loss는 모든 파라미터의 함수입니다. 어느 파라미터 하나를 놓고 이렇게 물을 수 있습니다. 이 값을 조금 키우면 loss가 올라갈까 내려갈까, 얼마나 가파르게? 이 변화율이 그 파라미터의 <strong>gradient</strong>(기울기)입니다. 모델 전체의 gradient는 모든 파라미터의 변화율을 늘어놓은 목록이고, loss가 가장 가파르게 증가하는 방향을 가리킵니다. 따라서 loss를 줄이려면 모든 파라미터를 그 반대 방향으로 조금씩 옮기면 됩니다.
+@@ 42
+=
+@@ 43
+step 크기에 곱하는 η가 <strong>learning rate</strong>(학습률)이고, 실무자가 손으로 정하는 숫자 중 가장 중요합니다. 파라미터가 하나뿐인 작은 예를 보면 이유를 알 수 있습니다. loss가 (w − 3)²라고 합시다. 바닥이 w = 3에 있는 그릇 모양이고, gradient는 2(w − 3)입니다. w = 0에서 출발합니다.
+@@ 44
+=
+@@ 45
+step 1 후의 w
+@@ 46
+=
+@@ 47
+=
+@@ 48
+움직임
+@@ 49
+3을 향해 조금씩 다가감. 수렴하지만 느림
+@@ 50
+한 step 만에 바닥으로 뛰어내림 (운 좋은 특수한 경우)
+@@ 51
+영원히 진동하며 자리를 잡지 못함
+@@ 52
+발산. step마다 더 멀리 지나침
+@@ 53
+직접 해 보기: 아래 위젯은 그릇 모양 loss 위에서 gradient descent를 실행합니다. learning rate 슬라이더를 움직이면서 공이 자리를 잡는지, 진동하는지, 날아가 버리는지 보세요.
+@@ 54
+눈여겨볼 점: 너무 작으면 느리지만 안전하고, 너무 크면 폭발하며, 그 사이의 쓸 만한 범위는 좁습니다. 실제 학습에서는 작은 step으로 warm up을 하고, 최고 learning rate를 한동안 유지하다가, 마지막 파라미터가 자리를 잡도록 0을 향해 decay시킵니다. GPT-3 175B는 최고 learning rate로 0.6 × 10⁻⁴을, Llama 3 405B는 8 × 10⁻⁵을 썼습니다. step 하나가 수백만 token에 대한 평균이기 때문에 이렇게 작은 숫자를 씁니다. <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a> <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>
+@@ 55
+실제 loss는 깔끔한 그릇이 아닙니다. 파라미터가 수십억 개이면 표면에 골짜기, 고원, saddle point가 있고, 우리는 작은 batch로 얻은 noise 섞인 추정치만 볼 수 있습니다. 그런데도 gradient descent는 통합니다. 2012년 이전에는 누구도 예상하지 못했을 만큼 잘 통하며, 정확히 왜 그런지는 아직도 연구 주제입니다.
+@@ 56
+6. Backpropagation: 책임을 거꾸로 전달하기
+@@ 57
+gradient descent에는 1,750억 개 파라미터 하나하나에 대한 loss의 gradient가 필요합니다. 파라미터를 하나씩 건드려 보고 모델을 다시 돌린다면 step마다 forward pass가 1,750억 번 필요합니다. <strong>backpropagation</strong>(역전파)은 forward pass 두 번 정도의 비용으로 이 모두를 계산합니다. 쓰는 것은 대학 1학년 미적분의 규칙 하나, <strong>chain rule</strong>(연쇄 법칙)입니다. y가 u에 의존하고 u가 w에 의존하면, w가 y에 미치는 영향은 w가 u에 미치는 영향에 u가 y에 미치는 영향을 곱한 것이라는 규칙입니다.
+@@ 58
+책임을 나누는 일이라고 생각하면 됩니다. 마지막 layer는 자기 출력 하나하나가 loss에 얼마나 기여했는지 직접 볼 수 있습니다. 그리고 바로 앞 layer에 이렇게 알려 줍니다. "네 7번 출력이 한 단위 커질 때마다 내 loss가 이만큼 나빠졌어." 그 layer는 여기에 자신의 국소 기울기를 곱해 자기 가중치 각각과 입력 각각에 책임이 얼마씩 돌아가는지 계산하고, 입력 몫의 책임을 다시 뒤로 넘깁니다. 이렇게 layer를 하나씩 거슬러 올라가며 책임이 loss에서 첫 가중치까지 흘러가고, 모든 가중치는 자신이 어떻게 바뀌어야 하는지를 말해 주는 숫자를 하나씩 받습니다. 모든 연산(곱셈, 덧셈, ReLU, softmax)의 국소 미분이 간단하므로 전체 과정은 기계적입니다. PyTorch 같은 라이브러리는 forward 계산을 기록해 두었다가 거꾸로 재생하는 방식으로 이를 자동으로 해 줍니다. <a class="src" href="https://en.wikipedia.org/wiki/Backpropagation" target="_blank" rel="noopener">Wikipedia 2026</a>
+@@ 59
+두 단계짜리 예시입니다. 입력이 하나인 neuron이 y = w·x를 계산하고, loss는 (y − t)²이며 t는 목표값입니다. x = 2, w = 1, t = 5라고 하면 y = 2이고 loss = 9입니다. chain rule에 따르면 ∂loss/∂w = ∂loss/∂y × ∂y/∂w = 2(y − t) × x = 2(−3) × 2 = −12입니다. 부호가 음수라는 것은 w를 키우면 loss가 내려간다는 뜻입니다. η = 0.1로 gradient step을 한 번 밟으면 w = 1 − 0.1×(−12) = 2.2가 되고, y = 4.4이며 loss는 9에서 0.36으로 떨어집니다. layer가 백만 개인 신경망도 같은 일을 백만 번 되풀이할 뿐입니다.
+@@ 60
+Rumelhart, Hinton, Williams는 다른 분야에서 먼저 이루어진 발견들에 이어 1986년에 신경망을 위한 현대적 형태를 발표했고, 모든 딥러닝 시스템이 지금도 이를 씁니다. <a class="src" href="https://www.cs.toronto.edu/~hinton/absps/naturebp.pdf" target="_blank" rel="noopener">Rumelhart 1986</a> Karpathy의 micrograd는 완전한 backpropagation 엔진을 Python 약 100줄로 구현합니다. chain rule이 코드가 되는 모습을 보고 싶다면 여기서 시작하세요. <a class="src" href="https://github.com/karpathy/micrograd" target="_blank" rel="noopener">Karpathy 2020</a>
+@@ 61
+아이들이 길게 줄을 서서 연못에서 불이 난 곳까지 물 양동이를 건네준다고 상상해 봐요. 그런데 불이 꺼지지 않아요. 이게 바로 loss, 그러니까 문제예요. 누구 탓일까요? 맨 끝 아이는 불까지 온 물이 얼마나 적은지 보고 바로 앞 아이에게 말해요. "네가 나한테 너무 조금 줬어." 그 아이는 그중 얼마가 자기 탓이고 얼마가 그 앞 아이 탓인지 따져 보고, 불평을 줄 따라 넘겨요. 결국 모든 아이가 다음번에는 얼마나 더(또는 덜) 넘겨야 하는지 알게 돼요. 누구도 줄 전체를 볼 필요가 없었고요. 이게 backpropagation이에요. 그다음에 모두가 아주 조금씩 고치고 다시 해 봐요. 이게 gradient descent예요.
+@@ 62
+7. Minibatch, SGD, Adam
+@@ 63
+step마다 학습 token 15조 개 전체에 대해 정확한 gradient를 계산하는 것은 말이 안 됩니다. 대신 각 step은 데이터에서 무작위로 뽑은 sample인 <strong>minibatch</strong>(미니배치)를 쓰고, 이 batch로 얻은 noise 섞인 gradient 추정치로 step을 밟는 것이 <strong>stochastic gradient descent</strong>(SGD)입니다. 이 noise는 대체로 장점입니다. 계산이 싸고, 평평한 영역에서 빠져나오는 데 도움이 됩니다. GPT-3 175B는 320만 token짜리 batch를 썼고, <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a> Llama 3 405B는 batch당 400만 token에서 시작해 1,600만까지 키웠습니다. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> batch가 클수록 gradient가 깨끗해지고 더 많은 GPU에 나눠 실을 수 있지만, 어느 선을 넘으면 더는 도움이 되지 않습니다.
+@@ 64
+기본 SGD는 모든 파라미터에 같은 learning rate를 씁니다. 그런데 언어 모델에서는 어떤 파라미터는 크고 잦은 gradient를 받고(흔한 token의 embedding), 어떤 파라미터는 작고 드문 gradient를 받습니다. <strong>Adam</strong>은 파라미터마다 최근 gradient의 이동 평균(momentum, noise를 고르게 해 줍니다)과 gradient 제곱의 이동 평균(그 파라미터의 gradient가 보통 얼마나 큰지)을 유지하고, 앞의 것을 뒤의 것의 제곱근으로 나눕니다. 그래서 사실상 파라미터마다 자기만의 learning rate를 갖게 됩니다. <a class="src" href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Kingma 2014</a> <strong>AdamW</strong>는 <strong>weight decay</strong>(가중치 감쇠)를 올바르게 적용한 Adam입니다. weight decay는 step마다 모든 가중치를 0 쪽으로 조금씩 줄이는 것으로, 어느 한 가중치가 지나치게 커지는 것을 막고 일반화 성능을 높입니다. Loshchilov와 Hutter는 이전의 Adam 구현들이 weight decay를 gradient에 섞어 넣던 방식이 미묘하게 틀렸으며, 둘을 분리하면 decay 설정이 learning rate와 독립이 된다는 것을 보였습니다. <a class="src" href="https://arxiv.org/abs/1711.05101" target="_blank" rel="noopener">Loshchilov 2017</a> AdamW는 그 뒤로 학습된 사실상 모든 LLM의 optimizer입니다. PyTorch의 기본값은 learning rate 0.001, 평균 상수 0.9와 0.999, weight decay 0.01이지만, LLM 학습에서는 대개 이를 모두 바꿔 씁니다.
+<a class="src" href="https://docs.pytorch.org/docs/stable/generated/torch.optim.AdamW.html" target="_blank" rel="noopener">PyTorch 2026</a>
+@@ 65
+Adam의 대가는 메모리입니다. 파라미터마다 숫자가 두 개씩 더 필요하므로, 32-bit 정밀도의 7B 모델이라면 optimizer state가 가중치와 gradient 외에 56 GB를 더 차지합니다. 큰 모델의 fine-tuning이 왜 어려운지 설명할 때 <a href="#d10">Day 10</a>에서 이 비용을 다시 다룹니다.
+@@ 66
+8. Overfitting: train/validation 간격
+@@ 67
+파라미터가 수십억 개인 모델은 학습 데이터 속 패턴을 배우는 대신 데이터를 통째로 외울 수 있습니다. 증상은 간격입니다. 학습 batch에 대한 loss는 계속 떨어지는데, 따로 떼어 둔 텍스트에 대한 loss인 <strong>validation loss</strong>(검증 손실)는 떨어지기를 멈추고 이내 올라갑니다. 이 상승이 <strong>overfitting</strong>(과적합)입니다. 목표는 모델이 본 적 없는 텍스트를 예측하는 것이므로, 중요한 숫자는 validation loss입니다. 머신러닝을 하는 사람은 누구나 두 곡선을 지켜보다가 둘이 벌어지면 무언가를 바꿉니다.
+@@ 68 attr
+training loss는 꾸준히 떨어지고 validation loss는 떨어지다가 어느 지점부터 올라갑니다. 둘 사이의 간격이 overfitting입니다.
+@@ 69
+=
+@@ 70
+=
+@@ 71
+최적 checkpoint
+@@ 72
+=
+@@ 73
+=
+@@ 74
+overfitting 간격
+@@ 75
+고전적인 그림입니다. 마지막 시점이 아니라 validation loss가 가장 낮았던 시점의 파라미터를 남겨 둡니다.
+@@ 76
+고전적인 처방은 더 많은 데이터, 더 작은 모델, <strong>dropout</strong>(학습 중에 neuron을 무작위로 꺼서 어느 하나에만 기댈 수 없게 하는 것), <a class="src" href="https://jmlr.org/papers/v15/srivastava14a.html" target="_blank" rel="noopener">Srivastava 2014</a> weight decay, 그리고 최적 checkpoint에서 멈추는 <strong>early stopping</strong>(조기 종료)입니다. 대규모 언어 모델은 대체로 첫 번째 처방으로 이 문제를 비켜 갑니다. token이 수조 개나 되어 데이터 대부분을 한 번씩만 보므로 외울 것이 별로 없습니다. 데이터가 모자라면 위험이 되돌아옵니다. Muennighoff와 동료들은 dataset을 약 네 번까지 반복하는 것은 거의 손해가 없지만, 그 이상에서는 epoch를 늘려도 도움이 되지 않다가 결국 해가 된다는 것을 발견했습니다. <a class="src" href="https://arxiv.org/abs/2305.16264" target="_blank" rel="noopener">Muennighoff 2023</a> "새 데이터가 바닥나는 것"이 overfitting의 현대적 형태이며, <a href="#d6">Day 6</a>에서 다시 다루는 주제입니다.
+@@ 77
+9. 왜 GPU인가
+@@ 78
+3절을 다시 보세요. layer는 행렬 곱셈입니다. attention도(<a href="#d4">Day 4</a>), output layer도 그렇습니다. 언어 모델의 연산은 forward든 backward든 거의 전부 큰 행렬의 곱셈이고, 이는 한꺼번에 일어날 수 있는 독립적인 곱셈-덧셈 수천 개입니다. CPU에는 서로 다른 일을 차례로 하도록 만든 빠른 core가 몇 개 있습니다. <strong>GPU</strong>(graphics processing unit)에는 많은 숫자에 같은 일을 한꺼번에 하도록 만든 느린 core가 수천 개 있고, 이것이 바로 행렬 곱셈에 필요한 것입니다. GPU가 원래 맡았던 일, 즉 프레임마다 픽셀 수백만 개를 칠하는 일도 같은 종류의 연산입니다.
+@@ 79
+전환점은 2012년이었습니다. 소비자용 GPU 두 개로 학습한 AlexNet이 ImageNet 대회에서 큰 차이로 우승하면서 GPU 학습이 기본이 되었습니다. <a class="src" href="https://en.wikipedia.org/wiki/AlexNet" target="_blank" rel="noopener">Wikipedia 2026</a> 오늘날의 칩은 행렬 곱셈을 중심으로 설계됩니다. NVIDIA는 H100 SXM의 tensor core가 16-bit 연산을 초당 1,979조 번 수행한다고 밝히고 있으며(sparse 행렬을 가정한 값이고, dense 행렬에서는 그 절반쯤입니다), 메모리는 80 GB이고 3.35 TB/s로 읽습니다. <a class="src" href="https://www.nvidia.com/en-us/data-center/h100/" target="_blank" rel="noopener">NVIDIA 2026</a> Llama 3 405B는 이 칩을 한 번에 최대 16,000개까지 써서 학습했습니다. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a> bandwidth 숫자는 compute만큼 중요합니다. token을 하나씩 생성할 때 병목은 대개 연산이 아니라 가중치를 메모리에서 core로 옮기는 일입니다. 이것이 <a href="#d7">Day 7</a>의 바탕이 되는 핵심 사실입니다.
+@@ 80
+10. 열 줄로 보는 전체
+@@ 81
+장난감 모델부터 frontier 모델까지, 모든 언어 모델이 실제로 돌리는 training loop가 이것입니다. 이 코스의 나머지는 모두 이 줄들 가운데 하나에 대한 세부 사항입니다.
+@@ 82
+눈여겨볼 세부 사항이 두 가지 있습니다. 입력은 마지막 token을 뺀 텍스트이고 target은 첫 token을 뺀 텍스트입니다. 그래서 4,096-token sequence를 한 번 통과시키면 예측 4,095개를 한꺼번에 하고 모두 채점합니다. 한 번에 한 단어씩 처리하는 RNN보다 Transformer가 효율적인 이유가 여기에 있습니다. 그리고 loop 안의 어떤 것도 문법, 사실, 대화를 알지 못합니다. loss가 유일한 선생님이고, 이것이 <a href="#d1">Day 1</a>에서 압축을 두고 한 이야기입니다. Karpathy는 정확히 이 loop에 살을 붙여 네 시간짜리 영상에서 GPT-2를 재현합니다. <a class="src" href="https://www.youtube.com/watch?v=l8pRSuU81PU" target="_blank" rel="noopener">Karpathy 2024</a>
+@@ 83
+언어 모델의 loss 곡선은 놀랄 만큼 규칙적입니다. Kaplan과 동료들은 2020년에, validation loss가 모델 크기, 데이터, compute에 대해 여러 자릿수에 걸쳐 매끄러운 power law로 떨어지며, 데이터가 모델과 함께 커지는 한 overfitting으로 꺾이는 지점도 없다는 것을 발견했습니다. <a class="src" href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Kaplan 2020</a> 이 규칙성 덕분에 연구소는 비용을 치르기 전에 학습의 최종 loss를 예측할 수 있습니다. <a href="#d6">Day 6</a>과 <a href="#p-scaling">scaling laws 논문 리뷰</a>를 보세요. 실제 loop에는 있지만 오늘 건너뛴 것들도 있습니다. gradient clipping(나쁜 batch 하나가 가중치를 날려 버리지 못하도록 gradient의 길이에 상한을 두는 것), mixed precision(가중치의 32-bit 원본을 두고 16-bit로 연산하는 것), 그리고 모델을 여러 GPU에 나누는 것입니다.
+@@ 84
+<strong>"신경망은 규칙으로 프로그래밍되어 있다."</strong> 설계되는 것은 아키텍처뿐입니다. 동작을 결정하는 모든 숫자는 loss에 대한 gradient descent로 찾습니다. 누구도 가중치에 규칙을 써 넣지 않습니다.
+@@ 85
+<strong>"backpropagation이 모델이 학습하는 방법이다."</strong> backpropagation은 gradient를 계산할 뿐입니다. 학습은 update step에서 일어나고, backprop은 그 update를 싸게 만들어 주는 장부 정리입니다.
+@@ 86
+<strong>"training loss가 낮을수록 언제나 더 좋은 모델이다."</strong> 일반화를 재는 것은 본 적 없는 텍스트에 대한 validation loss뿐입니다. training loss는 떨어지는데 validation loss가 올라간다면 암기하고 있다는 뜻입니다.
+@@ 87
+<strong>"GPU를 쓰는 것은 무엇이든 더 빠르기 때문이다."</strong> 순차적인 작업에서는 오히려 느립니다. GPU가 이기는 것은 작업의 거의 전부가 행렬 곱셈이고, 행렬 곱셈은 아무 어려움 없이 병렬화되는(embarrassingly parallel) 일이기 때문입니다.
+@@ 88
+Q1. 어떤 neuron의 입력이 (1, 2), 가중치가 (3, −1), bias가 0.5이고 activation은 ReLU입니다. 출력은…
+@@ 89
+정답 3. 가중합은 3×1 + (−1)×2 + 0.5 = 1.5이고 양수이므로 ReLU는 그대로 둡니다. bias를 빠뜨리면 1이 나옵니다. 합이 음수인데 ReLU를 빠뜨리면 음수 출력이 나오지만, ReLU는 절대 음수를 내지 않습니다.
+@@ 90
+Q2. activation 함수 없이 layer만 쌓으면 왜 복잡한 패턴을 배울 수 없을까요?
+@@ 91
+선형 변환을 합성하면 또 하나의 선형 변환이 되므로 깊이가 아무것도 더하지 못한다
+@@ 92
+gradient가 너무 커진다
+@@ 93
+행렬 곱셈은 layer가 두 개를 넘으면 정의되지 않는다
+@@ 94
+배울 수 있다. activation은 메모리를 아끼려고 있을 뿐이다
+@@ 95
+정답 1. 가중합의 가중합도 여전히 가중합입니다. 깊이를 의미 있게 만드는 것이 non-linearity이고, universal approximation theorem도 이를 요구합니다.
+@@ 96
+Q3. 모델이 정답인 다음 token에 확률 0.05를 주었습니다. 이 token에 대한 cross-entropy loss(자연로그)는 약…
+@@ 97
+정답 4. −ln(0.05) ≈ 3.0입니다. loss는 "1 빼기 확률"(0.95)도 아니고 확률 그 자체도 아닙니다. 1.30은 밑이 10인 로그를 쓴 값인데, 그것은 관례가 아닙니다.
+@@ 98
+Q4. loss가 (w − 3)²이고 w가 0에서 출발할 때, learning rate가 1.1이면 gradient descent는…
+@@ 99
+learning rate가 0.1일 때보다 빨리 수렴한다
+@@ 100
+발산하며, w가 step마다 더 멀리 지나친다
+@@ 101
+정확히 한 step 만에 수렴한다
+@@ 102
+영원히 w = 0에 머문다
+@@ 103
+정답 2. step마다 최솟값까지의 거리에 |1 − 2η| = 1.2가 곱해지므로 w는 0 → 6.6 → −1.32 → 8.18로 움직이며 계속 커집니다. 한 step 만에 끝나는 경우는 learning rate가 0.5일 때이고, 0.1이면 느리게 수렴합니다.
+@@ 104
+Q5. backpropagation은 무엇을 계산할까요?
+@@ 105
+모든 가중치의 새 값
+@@ 106
+validation set에 대한 loss
+@@ 107
+chain rule을 써서 구한, 모든 파라미터에 대한 loss의 gradient
+@@ 108
+layer별 learning rate
+@@ 109
+정답 3. backpropagation은 gradient 계산입니다. 그다음 optimizer(SGD, AdamW)가 그 gradient를 써서 새 가중치를 만듭니다. validation loss는 별도의 forward pass입니다.
+@@ 110
+Q6. training loss는 계속 떨어지는데 validation loss가 올라가기 시작합니다. 무슨 일이 일어나고 있고, 어떻게 해야 할까요?
+@@ 111
+Overfitting: 이전 checkpoint를 남기고, 데이터나 regularization을 더한다
+@@ 112
+Underfitting: 더 높은 learning rate로 더 오래 학습한다
+@@ 113
+learning rate가 너무 작다: 키운다
+@@ 114
+아무 문제 없다: training loss만 중요하다
+@@ 115
+정답 1. 두 곡선 사이의 간격이 곧 overfitting의 정의입니다. 더 오래, 또는 더 빠르게 학습하면 간격이 더 벌어집니다. 새 텍스트에서의 성능을 예측하는 것은 training loss가 아니라 validation loss입니다.
+@@ 116
+neuron은 가중합 + bias + non-linearity입니다. layer는 행렬 곱셈이고, MLP는 layer 두 개입니다. non-linearity가 없으면 깊이는 쓸모가 없습니다.
+@@ 117
+Cross-entropy loss = −log p(정답 token). perplexity는 e를 평균 loss만큼 거듭제곱한 값입니다. 텍스트에서 이를 최소화하는 것은 텍스트를 압축하는 것과 같습니다.
+@@ 118
+gradient descent는 모든 파라미터를 자신의 gradient 반대 방향으로 조금씩 옮깁니다. learning rate가 step 크기를 정하고, 너무 크면 발산합니다.
+@@ 119
+backpropagation은 chain rule로 책임을 거꾸로 전달해 모든 gradient를 한꺼번에 계산합니다. AdamW는 수백만 token짜리 minibatch에서 그 gradient를 파라미터별 update로 바꿉니다.
+@@ 120
+training loss가 아니라 validation loss를 보세요. 그리고 작업 전체가 행렬 곱셈이기 때문에, memory bandwidth가 높은 GPU가 이 분야의 하드웨어입니다.
+@@ 121
+<a href="https://www.youtube.com/watch?v=VMj-3S1tku0" target="_blank" rel="noopener">The spelled-out intro to neural networks and backpropagation: building micrograd</a> — Andrej Karpathy, YouTube, 2022. Python으로 backpropagation을 처음부터 만드는 2.5시간짜리 영상입니다. 오늘 내용에 대해 하나만 고른다면 가장 좋은 자료입니다.
+@@ 122
+<a href="https://github.com/karpathy/micrograd" target="_blank" rel="noopener">micrograd</a> — Andrej Karpathy, GitHub. 위 영상에 나오는 100줄짜리 autograd 엔진입니다. engine.py를 읽어 보세요.
+@@ 123
+<a href="https://www.3blue1brown.com/lessons/neural-networks" target="_blank" rel="noopener">But what is a neural network?</a> — 3Blue1Brown. 네 편으로 된 시각적 시리즈의 첫 편입니다. 이어서 <a href="https://www.3blue1brown.com/lessons/gradient-descent" target="_blank" rel="noopener">Gradient descent, how neural networks learn</a>과 <a href="https://www.3blue1brown.com/lessons/backpropagation" target="_blank" rel="noopener">What is backpropagation really doing?</a>를 보세요.
+@@ 124
+<a href="https://web.stanford.edu/~jurafsky/slp3/7.pdf" target="_blank" rel="noopener">Speech and Language Processing, Chapter 7: Neural Networks</a> — Jurafsky &amp; Martin, Stanford, 2025. unit, MLP, cross-entropy, backpropagation을 언어를 다루는 사람들을 위해 풀어 썼습니다.
+@@ 125
+<a href="https://cs231n.github.io/" target="_blank" rel="noopener">CS231n course notes</a> — Stanford. "Backpropagation, Intuitions"와 "Neural Networks" 노트는 gradient flow와 학습 요령을 글로 다룬 고전입니다.
+@@ 126
+<a href="https://www.deeplearningbook.org/" target="_blank" rel="noopener">Deep Learning</a> — Goodfellow, Bengio &amp; Courville, MIT Press, 2016. 온라인에서 무료로 볼 수 있습니다. 6장과 8장이 feedforward 신경망과 최적화를 엄밀하게 다룹니다.
+@@ 127
+<a href="https://www.cs.toronto.edu/~hinton/absps/naturebp.pdf" target="_blank" rel="noopener">Learning representations by back-propagating errors</a> — Rumelhart, Hinton &amp; Williams, Nature, 1986. 네 쪽짜리이며, backpropagation을 표준으로 만든 논문입니다.
+@@ 128
+<a href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Adam: A Method for Stochastic Optimization</a> — Kingma &amp; Ba, ICLR 2015. 바로 그 optimizer입니다. 2쪽의 Algorithm 1만 보면 충분합니다.
+@@ 129
+<a href="https://arxiv.org/abs/1711.05101" target="_blank" rel="noopener">Decoupled Weight Decay Regularization</a> — Loshchilov &amp; Hutter, ICLR 2019. AdamW가 단순히 regularizer를 붙인 Adam이 아닌 이유를 설명합니다.
+@@ 130
+<a href="https://arxiv.org/abs/1606.08415" target="_blank" rel="noopener">Gaussian Error Linear Units (GELUs)</a> — Hendrycks &amp; Gimpel, 2016. BERT와 GPT에 쓰인 activation입니다. 짧습니다.
+@@ 131
+<a href="https://arxiv.org/abs/2002.05202" target="_blank" rel="noopener">GLU Variants Improve Transformer</a> — Shazeer, Google, 2020. SwiGLU 논문입니다. 다섯 쪽짜리이고, 왜 잘 되는지 저자들도 설명하지 못한다고 솔직하게 밝히는 마지막 문장이 있습니다.
+@@ 132
+<a href="https://jmlr.org/papers/v15/srivastava14a.html" target="_blank" rel="noopener">Dropout: A Simple Way to Prevent Neural Networks from Overfitting</a> — Srivastava, Hinton, Krizhevsky, Sutskever &amp; Salakhutdinov, JMLR 2014. 표준 regularizer이며, overfitting을 명쾌하게 논의합니다.
+@@ 133
+<a href="https://arxiv.org/abs/2305.16264" target="_blank" rel="noopener">Scaling Data-Constrained Language Models</a> — Muennighoff et al., NeurIPS 2023. 데이터를 반복해서 쓸 수밖에 없을 때 무슨 일이 일어나는지를 다룹니다. LLM 시대의 관점에서 본 overfitting입니다.
+@@ 134
+<a href="https://www.youtube.com/watch?v=l8pRSuU81PU" target="_blank" rel="noopener">Let's reproduce GPT-2 (124M)</a> — Andrej Karpathy, YouTube, 2024. 위의 열 줄짜리 loop를 GPU에서 돌리는 실제 GPT-2 학습으로 키웁니다.
+@@ 135
+다음: Day 4 — Attention

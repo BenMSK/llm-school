@@ -1,0 +1,122 @@
+@@ 1
+<span class="eyebrow">2021 · Zhuiyi Technology</span>
+@@ 2
+RoFormer: Enhanced Transformer with Rotary Position Embedding
+@@ 3
+Encoded position by rotating the query and key vectors, giving attention a built-in sense of relative distance that nearly every modern open model now uses.
+@@ 4
+<a href="https://arxiv.org/abs/2104.09864" target="_blank" rel="noopener">arXiv:2104.09864</a> · Su, Lu, Pan, Murtadha, Wen, Liu · arXiv preprint 2021, revised 2023
+@@ 5
+Rotate each query and key vector by an angle proportional to its position, so the dot product between a query at position m and a key at position n depends only on n−m; it adds no parameters, costs almost nothing, works at any sequence length, and makes attention fade with distance.
+@@ 6
+Imagine a row of clocks, one for every word in a sentence. For the first word the hand points straight up; for the second it is turned a little; for the third a little more, and so on down the line. How much the hand turns depends only on the word's place in the line, not on the word itself. Now, if you want to know how far apart two words are, you do not need to know their actual places; you just compare the angle between their two clock hands. Word 3 and word 7 are four ticks apart, and so are word 50 and word 54: the angle between them is identical. This paper gives each word a whole bundle of clocks, some turning fast and some very slowly, so the model can tell both tiny gaps and huge ones apart. The nice part is that the same trick works for a sentence of a hundred words or a thousand, because you never run out of angles. That is why most of today's big open models use this spinning-clock idea to keep track of word order.
+@@ 7
+Attention is a weighted sum over a set, so a <a href="#p-transformer">Transformer</a> cannot tell "dog bites man" from "man bites dog" unless position is injected somehow. The original paper added fixed sinusoids to the input embeddings; GPT and BERT replaced them with a learned vector per position. Both are <strong>absolute</strong>: they say "this token is at slot 17", and the attention score between two tokens only learns about their distance indirectly. Learned absolute positions also stop at the training length; slot 1,025 of a model trained on 1,024 has no embedding at all. <strong>Relative</strong> schemes fix this by adding a learned bias for each offset into the attention logits <a class="src" href="https://arxiv.org/abs/1803.02155" target="_blank" rel="noopener">Shaw 2018</a>, but they complicate the attention computation and do not fit the linear-attention variants the authors were interested in <a class="src" href="https://arxiv.org/abs/2104.09864" target="_blank" rel="noopener">Su 2021</a>.
+@@ 8
+Encode absolute position as a rotation and get relative position for free. Treat the d-dimensional query as d/2 pairs of numbers, each pair a point on a plane. At position m, rotate pair i by the angle m·θ_i, with θ_i = 10000^(−2i/d), so the first pairs spin fast and the last ones spin slowly. Do the same to keys. A rotation by m followed by the transpose of a rotation by n is a rotation by n−m, so the score q_mᵀk_n = x_mᵀ W_qᵀ R_{n−m} W_k x_n depends on the two tokens and on their distance, but not on where in the sequence they sit (Section 3.2). Nothing is learned, nothing is added to the values or the residual stream, and because 10000 is the base of the slowest frequency the usable range of distances is very long. The authors also show the expected attention weight between two positions decays as they move apart (Section 3.4.3, Figure 2), a bias toward nearby context that language seems to want.
+@@ 9 attr
+Implementation of rotary position embedding
+@@ 10
+<a class="src" href="https://arxiv.org/abs/2104.09864" target="_blank" rel="noopener">Figure 1, Su et al. 2021</a> RoPE rotates each pair of query or key numbers by an angle that grows with the token's position (m times θ). Top: one 2-D pair being rotated. Bottom: the whole vector is split into pairs, each with its own rotation speed.
+@@ 11
+In every attention layer, compute queries and keys as usual: q = W_q x, k = W_k x.
+@@ 12
+Split q into pairs (q₁,q₂), (q₃,q₄), … For the token at position m, rotate pair i by angle m·θ_i.
+@@ 13
+Implement the rotation without any matrix multiply (Equation 34): q_rot = q ⊗ cos(mθ) + rotate_half(q) ⊗ sin(mθ), where rotate_half swaps each pair and negates one element, and ⊗ is element-wise. Cache the cos and sin tables once.
+@@ 14
+Rotate keys the same way with their own positions; leave values alone.
+@@ 15
+Take dot products and softmax exactly as before. The relative offset is now inside the score.
+@@ 16
+For linear attention, apply the same rotation to the feature-mapped queries and keys (Section 3.3), which is how the Performer experiment works.
+@@ 17
+Try it: the widget below shows the classic sinusoidal pattern as a heatmap and, beside it, a RoPE rotation. Drag the position slider and watch each pair of dimensions turn at its own speed.
+@@ 18
+Fast-spinning pairs resolve small distances; slow pairs resolve long ones. Compare with <a href="#d5">Day 5</a>, which shows where this sits inside the block.
+@@ 19
+Experiment
+@@ 20
+Baseline
+@@ 21
+With RoPE (RoFormer)
+@@ 22
+WMT14 English→German (BLEU)
+@@ 23
+27.3 (Transformer base)
+@@ 24
+GLUE MRPC (F1)
+@@ 25
+88.9 (BERT)
+@@ 26
+GLUE STS-B (Spearman)
+@@ 27
+GLUE QQP (F1)
+@@ 28
+GLUE SST-2 (accuracy)
+@@ 29
+CAIL2019-SCM long Chinese legal text, test accuracy
+@@ 30
+68.10 (WoBERT, 512 tokens)
+@@ 31
+68.29 at 512 tokens, 69.79 at 1024
+@@ 32
+From Tables 1, 3 and 5 <a class="src" href="https://arxiv.org/abs/2104.09864" target="_blank" rel="noopener">Su 2021</a>. The honest summary is "mixed but promising": RoFormer wins on three of six GLUE tasks and loses on three, and the translation gain is 0.2 BLEU. The two results that aged well are the pre-training curves, where a BERT-style model with RoPE reaches a lower masked-LM loss faster than the same model with learned positions (Figure 3), and the long-document task, where RoPE kept improving when the input was lengthened from 512 to 1,024 tokens, something an absolute embedding cannot do at all.
+@@ 33
+The paper's experiments did not make RoPE famous; adoption did. The open-source GPT-NeoX-20B used it in 2022 <a class="src" href="https://arxiv.org/abs/2204.06745" target="_blank" rel="noopener">Black 2022</a>, Google's 540B PaLM used it in the same year <a class="src" href="https://arxiv.org/abs/2204.02311" target="_blank" rel="noopener">Chowdhery 2022</a>, and Meta's LLaMA removed absolute positions entirely in favour of RoPE <a class="src" href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">Touvron 2023</a>, after which it became the default in the open-weights world covered in <a href="#d11">Day 11</a>. Its biggest practical pay-off came later: because position is an angle, you can stretch the angles. Position Interpolation scales positions down so a model trained on 2,048 tokens reads 32,768 with a little fine-tuning <a class="src" href="https://arxiv.org/abs/2306.15595" target="_blank" rel="noopener">Chen 2023</a>, and YaRN refines the idea per frequency band <a class="src" href="https://arxiv.org/abs/2309.00071" target="_blank" rel="noopener">Peng 2023</a>. The 128K-token windows of models like Llama 3 rest on those tricks <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Meta 2024</a>.
+@@ 34
+RoPE does not extrapolate on its own: feed a model positions beyond anything it saw in training and quality collapses, which is why the interpolation methods above exist. ALiBi, published a few months later, instead adds a linear distance penalty to the scores and extrapolates somewhat better out of the box <a class="src" href="https://arxiv.org/abs/2108.12409" target="_blank" rel="noopener">Press 2021</a>, though RoPE won on adoption. The decay argument in Section 3.4.3 is a bound and a plot, not a proof. The base frequency 10000 is a knob: long-context models raise it to slow the fastest clocks. And the paper's benchmark evidence is thin by today's standards; the EleutherAI write-up that reproduced the gains at larger scale did more to convince people than the original tables <a class="src" href="https://blog.eleuther.ai/rotary-embeddings/" target="_blank" rel="noopener">Biderman 2021</a>.
+@@ 35
+Read Section 3.1 (what a position encoding must satisfy), 3.2 with Figure 1 (the 2-D case, then the general block-diagonal form), 3.3 (properties, including the linear-attention extension) and 3.4.2 (Equation 34, the version you would implement). Section 3.4.3 and Figure 2 give the decay argument. Section 4 is quick: Tables 1, 3 and 5 plus Figure 3. Skip Section 2.3's survey of relative schemes on a first pass. The EleutherAI blog post is the better implementation guide. About 45 minutes.
+@@ 36
+Q1. RoPE is applied to which vectors?
+@@ 37
+Queries and keys only
+@@ 38
+Values only
+@@ 39
+The residual stream after each block
+@@ 40
+The feed-forward input
+@@ 41
+Answer 1. Only q and k are rotated, because only their dot product needs to know about distance. Values and the residual stream are untouched, unlike additive absolute embeddings.
+@@ 42
+Q2. After RoPE, how does the attention score between positions m and n depend on position?
+@@ 43
+On the absolute position m only
+@@ 44
+On the sum m + n
+@@ 45
+Only on the difference n − m
+@@ 46
+It does not depend on position at all
+@@ 47
+Answer 3. Rotation by m then by −n composes to rotation by n−m, so the score sees the relative offset and nothing else about position.
+@@ 48
+Q3. Why does RoPE use many rotation frequencies instead of one?
+@@ 49
+To add trainable parameters
+@@ 50
+So that both short and very long distances can be told apart without the angle wrapping around ambiguously
+@@ 51
+To make the computation faster
+@@ 52
+To keep the values orthogonal
+@@ 53
+Answer 2. A single fast clock repeats every few tokens; a single slow one cannot separate neighbours. The geometric series of frequencies covers both, exactly like the sinusoidal encoding it replaces.
+@@ 54
+<a href="https://arxiv.org/abs/2104.09864" target="_blank" rel="noopener">RoFormer: Enhanced Transformer with Rotary Position Embedding</a> — Su, Lu, Pan, Murtadha, Wen, Liu, Zhuiyi Technology, 2021. The paper; Sections 3.2–3.4 are the core.
+@@ 55
+<a href="https://blog.eleuther.ai/rotary-embeddings/" target="_blank" rel="noopener">Rotary Embeddings: A Relative Revolution</a> — Biderman et al., EleutherAI blog, 2021. The explanation and code most implementations copied, plus larger-scale experiments.
+@@ 56
+<a href="https://arxiv.org/abs/1803.02155" target="_blank" rel="noopener">Self-Attention with Relative Position Representations</a> — Shaw, Uszkoreit, Vaswani, NAACL, 2018. The additive relative-position scheme RoPE competes with.
+@@ 57
+<a href="https://arxiv.org/abs/2108.12409" target="_blank" rel="noopener">Train Short, Test Long: Attention with Linear Biases (ALiBi)</a> — Press, Smith, Lewis, ICLR, 2022. The main alternative, with better out-of-the-box length extrapolation.
+@@ 58
+<a href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">LLaMA: Open and Efficient Foundation Language Models</a> — Touvron et al., Meta AI, 2023. Where RoPE became the open-weights default.
+@@ 59
+<a href="https://arxiv.org/abs/2306.15595" target="_blank" rel="noopener">Extending Context Window of Large Language Models via Positional Interpolation</a> — Chen, Wong, Chen, Tian, Meta, 2023. How to stretch RoPE to 16 times the training length.
+@@ 60
+<a href="https://arxiv.org/abs/2309.00071" target="_blank" rel="noopener">YaRN: Efficient Context Window Extension of Large Language Models</a> — Peng, Quesnelle, Fan, Shippole, 2023. The per-frequency refinement used by many long-context models.
+@@ 61
+<a href="https://arxiv.org/abs/2204.06745" target="_blank" rel="noopener">GPT-NeoX-20B: An Open-Source Autoregressive Language Model</a> — Black et al., EleutherAI, 2022. An early large model built on RoPE, with ablations.

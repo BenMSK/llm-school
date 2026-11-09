@@ -1,0 +1,118 @@
+@@ 1
+<span class="eyebrow">2020 · OpenAI</span>
+@@ 2
+Language Models are Few-Shot Learners
+@@ 3
+Proved that at 175 billion parameters a plain language model can learn a new task from a handful of examples written into its prompt.
+@@ 4
+<a href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">arXiv:2005.14165</a> · Brown, Mann, Ryder, Subbiah, Kaplan, Dhariwal, Neelakantan, Shyam, Sastry, Askell and 21 others · NeurIPS 2020
+@@ 5
+Scale the GPT-2 recipe a hundredfold (175B parameters, 300B training tokens, about 3.1×10²³ FLOPs) and the model becomes a few-shot learner: show it a few input→output pairs in the prompt and it does the task with no change to its weights.
+@@ 6
+Think of a new kid who has read more than any librarian alive. You want her to play a game she has never seen, say, turning words into their opposites. You do not send her to a class. You just write three examples on a card, "hot → cold, big → small, fast → slow", then write "happy →" and hand it over. She writes "sad". Nothing inside her head changed; she looked at the pattern on the card and continued it. The paper's big discovery is that this card trick barely works for a small reader, works a little for a medium one, and works surprisingly well for a huge one. The researchers built a reader a hundred times bigger than their last one and tested the card trick on dozens of games: trivia, arithmetic, unscrambling letters, translating, reading comprehension. The huge reader got many of them right with just a few examples. It also wrote short news stories that people could tell apart from human-written ones only about half the time, which is the same as guessing. That is why everyone started talking about "prompting".
+@@ 7
+Fine-tuning needs thousands of labelled examples per task, tends to exploit quirks of the training set, and is nothing like how a person picks up a task from a short description. <a href="#p-gpt2">GPT-2</a> had shown that prompting a 1.5B model does something, but its zero-shot numbers were weak. The open question was whether the trend in GPT-2's Figure 1 would continue: if the model got much bigger, would task-agnostic, in-context performance keep improving, and by how much <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a>?
+@@ 8 attr
+Zero-shot, one-shot and few-shot contrasted with fine-tuning
+@@ 9
+<a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Figure 2.1, Brown et al. 2020</a> Four ways to make a model do a task. Fine-tuning (right) changes the weights using many examples. Zero-, one- and few-shot (left) change nothing: you simply describe or demonstrate the task inside the prompt.
+@@ 10
+<strong>In-context learning</strong>: the model is given a natural-language description of the task and K worked examples inside its context window, and must produce the answer for a new input, with no gradient updates. The paper names three settings, defined in Figure 2.1: <strong>zero-shot</strong> (description only), <strong>one-shot</strong> (one example) and <strong>few-shot</strong> (typically 10 to 100 examples, as many as fit in the 2,048-token window). The scientific move is to measure all three across eight model sizes, from 125M to 175B parameters, so that the effect of scale on in-context learning is visible as a curve rather than a single point.
+@@ 11
+Architecture: the same decoder-only Transformer as GPT-2, at eight sizes (Table 2.1). The largest has 96 layers, width 12,288 and 96 heads; the 1.3B "XL" and 6.7B models reappear later as the base models of <a href="#p-instructgpt">InstructGPT</a>.
+@@ 12
+Data (Table 2.2): 410B tokens of filtered Common Crawl (60% of the mix), 19B of WebText2 (22%), two book corpora (8% each) and Wikipedia (3%). Higher-quality sources are sampled more than once per run; Common Crawl is seen less than once.
+@@ 13
+Training: every size sees 300 billion tokens. The 175B run cost 3.64×10³ petaflop/s-days, about 3.14×10²³ FLOPs (Table D.1), which <a href="#d6">Day 6</a> turns into GPU-hours.
+@@ 14
+Evaluation: for each test item, K examples are drawn from the task's training set and placed in the prompt, followed by the test input; the model's continuation is scored. No weights change.
+@@ 15
+Contamination check (Section 4): because a bug let some benchmark text into the training data, they re-score every benchmark on a "clean" subset with 13-gram overlap removed and report both.
+@@ 16 attr
+Larger models make increasingly efficient use of in-context information
+@@ 17
+<a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Figure 1.2, Brown et al. 2020</a> The bigger the model, the more it learns from examples placed in the prompt. The 175B model (top line) jumps ahead as more examples are shown; the 1.3B model barely moves.
+@@ 18 attr
+Smooth scaling of validation loss with compute
+@@ 19
+<a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Figure 3.1, Brown et al. 2020</a> Loss keeps falling as a straight line on a log-log plot of training compute, across eight model sizes. The trend from the scaling-laws paper held for two more orders of magnitude.
+@@ 20
+Task (GPT-3 175B)
+@@ 21
+Zero-shot
+@@ 22
+One-shot
+@@ 23
+Few-shot
+@@ 24
+LAMBADA (accuracy)
+@@ 25
+TriviaQA (accuracy)
+@@ 26
+SuperGLUE test (average, K=32)
+@@ 27
+Two-digit addition (accuracy)
+@@ 28
+Human accuracy at spotting its news articles
+@@ 29
+52% (95% CI 49–54%), chance is 50%
+@@ 30
+From Tables 3.2, 3.3, 3.8, 3.9 and 3.11 <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a>. Two patterns matter more than any single row. Few-shot beats zero-shot by a wide margin, and the gap widens with model size (Figure 1.2): big models get more out of each in-context example. And the training loss follows a smooth power law in compute over two more orders of magnitude than earlier work had covered (Figure 3.1), which is the empirical bridge to the <a href="#p-scaling">scaling-laws paper</a> whose first author is on this one.
+@@ 31
+GPT-3 made "write a prompt" the interface. It was the first model served through a paid API rather than released as weights <a class="src" href="https://openai.com/index/openai-api/" target="_blank" rel="noopener">OpenAI 2020</a>, and the API's prompts became the training data for <a href="#p-instructgpt">InstructGPT</a>. It started the debate about <strong>emergent abilities</strong> (capabilities that appear only above some model size) <a class="src" href="https://arxiv.org/abs/2206.07682" target="_blank" rel="noopener">Wei 2022</a>, and the counter-argument that many such jumps are artefacts of all-or-nothing metrics <a class="src" href="https://arxiv.org/abs/2304.15004" target="_blank" rel="noopener">Schaeffer 2023</a>. <a href="#d13">Day 13</a> picks up that thread.
+@@ 32
+Section 5 of the paper is unusually frank. Long generations repeat and lose coherence; few-shot scores on WiC and ANLI are near chance; the model is left-to-right only and weights every token equally; it has seen far more text than any human and is still less sample-efficient; it is expensive to run; and it inherits the biases of the web. The authors also admit they cannot tell whether few-shot learning learns a task at inference time or merely recognises one seen in training. Later work sharpened that doubt: swapping the labels in the demonstrations for random ones barely hurt GPT-3, suggesting the examples mostly convey format and the label space <a class="src" href="https://arxiv.org/abs/2202.12837" target="_blank" rel="noopener">Min 2022</a>. Two years on, <a href="#p-scaling">Chinchilla</a> showed that 175B parameters on 300B tokens was badly under-trained for the compute spent, and <a href="#p-instructgpt">InstructGPT</a> showed that a 1.3B model fine-tuned on human feedback was preferred to raw GPT-3. Scale was necessary; it was not sufficient.
+@@ 33
+It is 75 pages; do not read it linearly. Read Section 1 with Figures 1.1–1.3 for the thesis, then Section 2: Figure 2.1 defines the three settings, Table 2.1 the sizes, Table 2.2 the data mix. From Section 3 pick 3.1 (LAMBADA), 3.2 (closed-book QA), 3.7 (SuperGLUE) and 3.9.1 (arithmetic, Figure 3.10). Section 4 is the contamination study and Section 5 the limitations; both are short and worth it. Appendix D has the compute table. Skip the per-task appendices. Two hours.
+@@ 34
+Q1. What changes inside GPT-3 when it "learns" a task from few-shot examples?
+@@ 35
+Only the final layer is updated
+@@ 36
+Nothing: the weights are frozen and the examples sit in the prompt
+@@ 37
+The attention heads are re-trained for one step
+@@ 38
+A small adapter is trained per task
+@@ 39
+Answer 2. In-context learning uses no gradient updates at all; the examples are part of the input. Adapters and partial updates are fine-tuning methods from Day 10.
+@@ 40
+Q2. How many tokens was GPT-3 175B trained on?
+@@ 41
+40 GB of text
+@@ 42
+1.4 trillion
+@@ 43
+300 billion
+@@ 44
+3 billion
+@@ 45
+Answer 3. All eight sizes saw 300B tokens. 40 GB is GPT-2's WebText; 1.4T is Chinchilla; 3B is just the Wikipedia slice of the mix.
+@@ 46
+Q3. How accurately could people identify news articles written by the 175B model?
+@@ 47
+About 52%, barely above chance
+@@ 48
+About 75%
+@@ 49
+About 90%
+@@ 50
+About 99%
+@@ 51
+Answer 1. Table 3.11 reports 52% with a confidence interval that includes 50%. Smaller models were easier to spot.
+@@ 52
+<a href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Language Models are Few-Shot Learners</a> — Brown et al., OpenAI, NeurIPS, 2020. The paper; read the sections listed above, not all 75 pages.
+@@ 53
+<a href="https://proceedings.neurips.cc/paper/2020/hash/1457c0d6bfcb4967418bfb8ac142f64a-Abstract.html" target="_blank" rel="noopener">NeurIPS 2020 proceedings entry</a> — NeurIPS, 2020. The published version.
+@@ 54
+<a href="https://openai.com/index/openai-api/" target="_blank" rel="noopener">OpenAI API</a> — OpenAI blog, 2020. The announcement that GPT-3 would be served, not released.
+@@ 55
+<a href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Scaling Laws for Neural Language Models</a> — Kaplan et al., OpenAI, 2020. The companion paper that predicted the loss curve GPT-3 landed on.
+@@ 56
+<a href="https://arxiv.org/abs/2206.07682" target="_blank" rel="noopener">Emergent Abilities of Large Language Models</a> — Wei et al., Google and others, 2022. The case that some abilities appear suddenly with scale.
+@@ 57
+<a href="https://arxiv.org/abs/2304.15004" target="_blank" rel="noopener">Are Emergent Abilities of Large Language Models a Mirage?</a> — Schaeffer, Miranda, Koyejo, Stanford, 2023. The case that the jumps are mostly the metric's fault.
+@@ 58
+<a href="https://arxiv.org/abs/2202.12837" target="_blank" rel="noopener">Rethinking the Role of Demonstrations</a> — Min et al., EMNLP, 2022. What few-shot examples actually teach the model.
+@@ 59
+<a href="https://stanford-cs324.github.io/winter2022/" target="_blank" rel="noopener">Stanford CS324: Large Language Models</a> — Stanford, course site, 2022. Lecture notes written in the GPT-3 era that cover capabilities, harms and data.

@@ -1,0 +1,406 @@
+@@ 1
+<span class="eyebrow">2주차 · Day 10</span>
+@@ 2
+Fine-tuning과 모델 줄이기
+@@ 3
+오늘을 마치면 어떤 과제에 필요한 것이 더 나은 prompt인지, retriever인지, fine-tuning인지 판단할 수 있습니다. LoRA와 QLoRA가 왜 fine-tuning을 싸게 만드는지 설명할 수 있고, <code>Q4_K_M</code>, GPTQ, AWQ 같은 모델 이름을 읽고 무엇을 내주고 무엇을 얻는지 알 수 있습니다.
+@@ 4
+약 90분 · Day 9 필요
+@@ 5
+Pretrained 모델은 비싼 지식을 얼려 놓은 덩어리입니다. 오늘 배우는 것은 모두 pretraining 비용을 다시 치르지 않고 그 덩어리를 바꾸거나 줄이는 요령입니다. 네트워크 전체 대신 얇은 행렬 두 개만 학습하고(LoRA), 가중치 하나를 16비트 대신 4비트에 저장하고(quantization), 작은 모델이 큰 모델을 흉내 내도록 가르칩니다(distillation). 메모리 계산은 간단하고, 이 계산만으로 어떤 모델이 어느 GPU에 들어가는지 예측할 수 있습니다.
+@@ 6
+1. Prompt, retrieval, fine-tuning 중 무엇을 쓸까?
+@@ 7
+대부분의 문제는 prompt를 다듬으면 풀립니다. Prompt는 모델 내부를 전혀 바꾸지 않고, 1초 만에 되돌릴 수 있습니다. <a href="#d12">Day 12</a>에서 다루는 <strong>Retrieval-augmented generation (RAG)</strong>(검색 증강 생성)은 실행 시점에 관련 문서를 찾아 prompt에 붙여 넣습니다. 그래서 모델은 여러분의 사실을 기억해 내는 대신 읽습니다. <strong>Fine-tuning</strong>(미세 조정)은 여러분의 예시로 학습을 이어 가서 가중치 자체를 바꿉니다. 가장 강력하지만 가장 잘못되기 쉬운 선택지이므로 맨 마지막에 고려합니다.
+@@ 8
+거듭 확인되는 사실이 하나 있습니다. Fine-tuning은 <em>형식</em>(포맷, 말투, 기술)을 가르치는 데는 능하지만 <em>사실</em>을 가르치는 데는 놀랄 만큼 서툽니다. Ovadia와 동료들은 새 지식을 주입하는 방법으로 fine-tuning과 RAG를 비교했습니다. 모델이 pretraining에서 본 사실이든 완전히 새로운 사실이든 RAG가 일관되게 이겼습니다. 사실 하나하나를 여러 표현으로 바꿔 쓴 문장을 많이 보여 주지 않는 한, 모델은 fine-tuning으로 새 사실을 잘 배우지 못했습니다. <a class="src" href="https://arxiv.org/abs/2312.05934" target="_blank" rel="noopener">Ovadia 2023</a>
+@@ 9
+필요한 것
+@@ 10
+먼저 시도할 것
+@@ 11
+이유
+@@ 12
+특정한 말투, 형식, 길이
+@@ 13
+=
+@@ 14
+System prompt에 예시 두 개를 더하면 대개 충분합니다. Prompt가 한 페이지를 넘고 수백만 번 호출할 때에만 fine-tuning합니다.
+@@ 15
+바뀌는 사실 (가격, 티켓, 여러분의 문서)
+@@ 16
+Retrieval
+@@ 17
+가중치는 학습 시점에 굳습니다. Retriever는 파일 하나만 복사하면 갱신됩니다.
+@@ 18
+모델이 본 적 없고 거의 바뀌지 않는 사실
+@@ 19
+Retrieval, 필요하면 그 위에 fine-tuning
+@@ 20
+통제된 실험에서 지식 주입에는 RAG가 unsupervised fine-tuning을 이겼습니다.
+@@ 21
+새로운 기술: 엄격한 JSON 출력, 사내 문체, 분야 특유의 표현, tool 프로토콜
+@@ 22
+Fine-tuning (LoRA)
+@@ 23
+그 행동을 보여 주는 예시 수천 개가 지시문보다 더 확실하게 가르칩니다.
+@@ 24
+고정된 과제에서 더 낮은 latency나 비용
+@@ 25
+작은 모델을 fine-tuning
+@@ 26
+짧은 prompt를 쓰는 fine-tuning된 3B 모델이 2,000-token prompt를 쓰는 70B 모델을 대체할 수 있습니다.
+@@ 27
+노트북이나 휴대폰에서 실행
+@@ 28
+Quantization, distillation, 또는 작은 모델 선택
+@@ 29
+제약은 실력이 아니라 크기입니다. 7~9절을 보세요.
+@@ 30
+2. Full fine-tuning과 그 비용
+@@ 31
+<strong>Full fine-tuning</strong>은 <a href="#d3">Day 3</a>에서 배운 gradient descent를 여러분의 데이터로 모델의 모든 가중치에 그대로 돌리는 것입니다. Token당 compute는 pretraining과 똑같이 ≈6·N FLOPs입니다(<a href="#d6">Day 6</a>). 하지만 데이터셋이 수천 배 작으므로 compute가 문제가 되는 일은 드뭅니다. 문제는 메모리입니다.
+@@ 32
+표준 mixed-precision Adam 레시피로 파라미터당 바이트 수를 세어 봅시다. Forward pass와 backward pass는 16-bit float로 돌아갑니다. 가중치에 2바이트, 그 gradient에 2바이트입니다. Optimizer는 아주 작은 update가 반올림으로 사라지지 않도록 가중치의 fp32 master copy(4바이트)를 따로 둡니다. 여기에 Adam이 누적해 가는 두 통계인 momentum과 variance(4 + 4바이트)가 더해집니다. <a class="src" href="https://arxiv.org/abs/1710.03740" target="_blank" rel="noopener">Micikevicius 2017</a> <a class="src" href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Kingma 2014</a>
+@@ 33
+학습 메모리 ≈ (2 + 2 + 4 + 4 + 4)바이트 × N = 16바이트 × N, 여기에 activation 추가
+@@ 34
+파라미터당 16바이트라는 이 수치는 ZeRO 논문이 optimizer state를 여러 GPU에 sharding해야 하는 근거로 든 바로 그 수치입니다. <a class="src" href="https://arxiv.org/abs/1910.02054" target="_blank" rel="noopener">Rajbhandari 2019</a> 계산 예: 7B 모델은 activation을 하나도 저장하기 전에 7 × 10⁹ × 16바이트 ≈ 112 GB가 필요합니다. 80 GB GPU 한 장에는 들어가지 않습니다. Activation이 여기에 더해집니다. Hugging Face의 메모리 가이드는 4B 모델을 mixed precision, batch size 16으로 학습하는 데 대략 85 GB가 든다고 추정합니다. <a class="src" href="https://huggingface.co/docs/transformers/model_memory_anatomy" target="_blank" rel="noopener">Hugging Face docs</a> 70B 모델은 가중치, gradient, optimizer state만으로 약 1.1 TB가 필요합니다. 그래서 이 규모의 full fine-tuning에는 sharding된 optimizer를 갖춘 multi-GPU 클러스터, 곧 pretraining에 쓰는 것과 똑같은 장비가 필요합니다.
+@@ 35
+바이트가 어디에 쓰이는지 눈여겨보세요. 16바이트 중 12바이트는 오로지 그 가중치를 <em>학습</em>하기 때문에 존재합니다. 학습하는 가중치를 줄이면 freeze한 가중치에서는 그 비용이 사라집니다. Parameter-efficient fine-tuning의 발상은 이것이 전부입니다.
+@@ 36
+3. LoRA: 길 전체가 아니라 얇은 우회로만 학습
+@@ 37
+Fine-tuning은 가중치 행렬 W를 W + ΔW로 바꿉니다. LoRA 저자들은 ΔW에 정말 W만큼 많은 자유도가 필요한지 물었습니다. 이들은 쓸모 있는 변화는 <strong>rank</strong>가 낮다는 쪽, 곧 얇은 행렬 두 개의 곱으로 쓸 수 있다는 쪽에 걸었고, 이는 실험으로 확인되었습니다. 그래서 <strong>LoRA (Low-Rank Adaptation)</strong>는 W를 freeze하고 우회로만 학습합니다. <a class="src" href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">Hu 2021</a>
+@@ 38
+h = W·x + (α/r)·B·A·x, B의 shape은 d×r, A의 shape은 r×d, r ≪ d
+@@ 39
+d×d 행렬에는 가중치가 d²개 있지만, B와 A 한 쌍에는 2·d·r개뿐입니다. d = 4096, r = 8이면 학습할 숫자는 16.8M개가 아니라 65,536개로, 약 0.4%입니다. 실전에서는 네 가지 세부 사항이 중요합니다.
+@@ 40
+<strong>초기화.</strong> A는 무작위 값으로, B는 0으로 시작합니다. 그래서 B·A = 0이고, 모델은 pretrained 모델과 정확히 같은 상태에서 출발합니다. 학습은 모델을 거기서 조금씩만 멀어지게 할 수 있습니다.
+@@ 41
+<strong>Rank r과 alpha α.</strong> r은 우회로의 용량을 정합니다. Update에는 α/r이 곱해지므로 α는 adapter의 learning rate를 조절하는 손잡이처럼 작동합니다. 논문은 attention의 query와 value 행렬에 붙일 때 rank 1~8이면 충분하다는 것을 확인했습니다. 2026년에 흔히 쓰는 기본값은 r = 8~64, α = 2r입니다. <a class="src" href="https://huggingface.co/docs/peft/main/en/conceptual_guides/lora" target="_blank" rel="noopener">Hugging Face docs</a>
+@@ 42
+<strong>어느 행렬에 붙일까.</strong> 예산이 정해져 있을 때 논문에서는 W<sub>q</sub>와 W<sub>v</sub>에 함께 붙이는 것이 가장 좋았습니다. 요즘 레시피는 대부분 attention과 MLP를 가리지 않고 모든 linear layer에 LoRA를 붙입니다. 파라미터가 늘어도 여전히 싸기 때문입니다.
+@@ 43
+<strong>Merge.</strong> 학습이 끝나면 W′ = W + (α/r)·B·A를 한 번 계산해 저장합니다. 그러면 inference 비용은 base model과 정확히 같습니다. 아니면 adapter(수십 MB)를 따로 두고, base model 하나에 여러 adapter를 얹어 고객마다 바꿔 끼우며 서비스할 수도 있습니다.
+@@ 44
+이제 Mistral 7B의 공개된 shape으로 7B 계산을 해 봅시다. Layer 32개, 모델 width 4,096, MLP width 14,336이고, key/value head가 8개라서 k와 v projection은 4,096×1,024입니다. <a class="src" href="https://arxiv.org/abs/2310.06825" target="_blank" rel="noopener">Jiang 2023</a> Layer마다 linear 행렬 일곱 개(q, k, v, o, gate, up, down) 모두에 r = 16을 쓰면, layer 하나의 adapter 가중치는 16 × [(4096+4096)·2 + (4096+1024)·2 + (4096+14336)·3] = 1,310,720개입니다. 여기에 layer 32개를 곱하면 약 41.9M개로, base 가중치 7.2B개의 대략 0.6%입니다. 고전적인 논문 설정대로 q와 v에만 r = 8을 쓰면 3.4M개, 약 0.05%입니다. 42M 파라미터의 optimizer state는 1 GB가 안 됩니다. Freeze한 base는 여전히 bf16으로 14 GB를 메모리에 차지하지만, gradient도 Adam moment도 딸려 있지 않습니다. GPT-3 175B에서 논문은 학습 파라미터가 10,000× 적고 GPU 메모리가 약 3× 적으면서 품질은 같거나 더 좋았다고 보고했습니다. <a class="src" href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">Hu 2021</a>
+@@ 45
+직접 해 보기: rank 슬라이더를 끌면서 학습 파라미터 수와 full fine-tuning 대비 비율이 어떻게 변하는지 보세요.
+@@ 46
+큰 정사각형이 freeze된 W입니다. 얇은 띠 두 개가 adapter입니다. 학습하는 것은 W가 아니라 이 띠의 넓이입니다. 이 넓이는 rank에 비례해 늘어나지만 W의 비용은 그대로입니다.
+@@ 47
+Full fine-tuning은 교과서를 다시 쓰는 일입니다. LoRA는 책은 그대로 두고 중요한 쪽에 얇은 포스트잇 묶음을 붙입니다. 독자는 책과 메모를 함께 읽고, 메모는 떼어 내 다른 묶음으로 바꿔 붙일 수 있습니다. 오늘 뒤에서 다룰 quantization은 같은 책을 더 작은 글씨로 인쇄하는 일입니다. 문장은 하나도 빠지지 않고 세밀한 부분만 조금 뭉개지며, 대신 주머니에 들어갑니다.
+@@ 48
+솔직하게 짚어 둘 단서가 하나 있습니다. Biderman과 동료들은 대규모 코드·수학 데이터셋에서 LoRA와 full fine-tuning을 비교했습니다. 흔히 쓰는 rank에서 LoRA는 덜 배우지만, base model의 다른 능력도 덜 잊었습니다. Full fine-tuning이 만든 가중치 변화의 rank는 흔한 LoRA 설정보다 10~100× 높았습니다. <a class="src" href="https://arxiv.org/abs/2405.09673" target="_blank" rel="noopener">Biderman 2024</a> 제품용 fine-tuning 대부분에서는 바로 그 맞바꿈이 원하는 것입니다. 실험 내용은 <a href="#p-lora">LoRA 논문 리뷰</a>를 보세요.
+@@ 49
+4. QLoRA: GPU 한 장으로 65B fine-tuning
+@@ 50
+LoRA는 optimizer가 쓰는 바이트를 없애지만, freeze한 base에는 여전히 가중치당 2바이트가 듭니다. 65B 모델이면 activation을 빼고도 130 GB입니다. <strong>QLoRA</strong>는 freeze한 base를 4비트로 저장하고 그 위에서 bf16 LoRA adapter를 학습합니다. Backpropagation은 quantized 가중치를 통과합니다(행렬 곱을 할 때마다 그 자리에서 dequantize합니다). 그 결과 65B 모델 fine-tuning에 필요한 GPU 메모리가 780 GB 이상에서 48 GB 미만으로 줄었습니다. 저자들의 Guanaco 모델은 GPU 한 장에서 약 24시간 학습한 뒤, GPT-4가 채점한 Vicuna 벤치마크에서 ChatGPT 점수의 99.3%에 도달했습니다. <a class="src" href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener">Dettmers 2023</a> 이를 가능하게 한 발명은 세 가지입니다.
+@@ 51
+<strong>NF4 (4-bit NormalFloat).</strong> 학습된 가중치는 대체로 0을 중심으로 한 종 모양 분포를 따릅니다. 균등한 간격의 level 16개 대신, NF4는 16개 level을 정규분포의 quantile에 놓습니다. 그러면 각 level이 거의 같은 빈도로 쓰이고, 같은 4비트로도 반올림 오차가 작아집니다. 가중치는 64개씩 block으로 묶어 quantize하고, block마다 scale을 따로 둡니다.
+@@ 52
+<strong>Double quantization.</strong> Block별 scale 자체도 32-bit 숫자이고, 가중치 64개마다 하나씩 있으므로 가중치당 반 비트가 더해집니다. 이 scale을 (256개씩 block으로 묶어) 8비트로 quantize하면 파라미터당 약 0.37비트, 65B 모델에서는 약 3 GB를 아낍니다.
+@@ 53
+<strong>Paged optimizers.</strong> 예전에는 긴 sequence 하나 같은 이유로 메모리 사용량이 순간적으로 치솟으면 학습이 죽곤 했습니다. QLoRA는 NVIDIA unified memory를 써서, GPU가 가득 차면 optimizer state를 CPU RAM으로 내보내고 필요할 때 다시 불러옵니다.
+@@ 54
+취미 규모에서 보면 NF4로 저장한 7B base는 약 3.5~4 GB입니다. Adapter와 적당한 sequence 길이의 activation을 더해도 16 GB 소비자용 그래픽카드나 무료 Colab GPU에 들어갑니다. 구현은 <code>bitsandbytes</code> 라이브러리에 있고, 이 라이브러리는 8-bit optimizer와 LLM.int8() inference도 제공합니다. <a class="src" href="https://huggingface.co/docs/bitsandbytes/index" target="_blank" rel="noopener">Hugging Face docs</a> 수치는 <a href="#p-qlora">QLoRA 논문 리뷰</a>에서 차근차근 따라갑니다.
+@@ 55
+5. Adapter, prefix tuning, prompt tuning
+@@ 56
+LoRA가 최초의 parameter-efficient 방법은 아닙니다. 사촌뻘 방법들을 알면 왜 LoRA가 이겼는지 이해할 수 있습니다.
+@@ 57
+방법
+@@ 58
+학습하는 것
+@@ 59
+학습 파라미터 비율
+@@ 60
+단점
+@@ 61
+=
+@@ 62
+Attention과 MLP 뒤에 끼워 넣는 작은 bottleneck layer
+@@ 63
+과제당 ≈3.6%, GLUE에서 full fine-tuning과 0.4점 이내
+@@ 64
+추가된 layer가 inference latency를 늘림. Merge로 없앨 수 없음.
+@@ 65
+=
+@@ 66
+모든 layer의 key와 value 앞에 붙이는 학습된 벡터
+@@ 67
+Context 길이를 잡아먹음. 최적화가 더 어려움.
+@@ 68
+=
+@@ 69
+입력에만 붙이는 학습된 "soft token" 몇 개
+@@ 70
+아주 작음
+@@ 71
+모델이 수십억 파라미터에 이르러야 full fine-tuning과 맞먹음.
+@@ 72
+=
+@@ 73
+선택한 가중치 행렬에 붙이는 low-rank 우회로
+@@ 74
+0.01~1%
+@@ 75
+W에 merge됨: 추가 latency 없음. 어떤 linear layer에도 적용 가능.
+@@ 76
+Soft prompt는 한 가지 이유로 기억해 둘 만합니다. Freeze한 모델 안에 이미 그 기술이 들어 있고, 학습은 그것을 끌어내는 입력을 찾을 뿐이라는 점을 보여 주기 때문입니다. 예시를 gradient descent가 골라 주는 few-shot prompting(<a href="#d8">Day 8</a>)인 셈입니다.
+@@ 77
+6. Catastrophic forgetting
+@@ 78
+<strong>Catastrophic forgetting</strong>(파국적 망각)은 새 데이터로 학습하다가 네트워크가 전에 알던 것을 덮어쓰는 현상입니다. 이 용어는 작은 네트워크를 다룬 1989년 연구에서 나왔고, 수십 년 동안 신기한 현상 정도로 여겨졌습니다. <a class="src" href="https://en.wikipedia.org/wiki/Catastrophic_interference" target="_blank" rel="noopener">Wikipedia</a> LLM에서는 신기한 현상으로 넘길 일이 아닙니다. Luo와 동료들은 1B~7B 모델을 새 과제에 차례로 fine-tuning했고, 일반 능력과 reasoning, 독해력이 떨어지는 것을 관찰했습니다. 이 범위에서는 모델이 클수록 그 효과가 컸습니다. <a class="src" href="https://arxiv.org/abs/2308.08747" target="_blank" rel="noopener">Luo 2023</a>
+@@ 79
+이유는 기계적입니다. Gradient descent는 여러분의 loss에만 신경 씁니다. 고객 지원 대화 기록 5,000건에 Python이 한 번도 나오지 않는다면 Python을 쓰는 가중치를 지켜 주는 것은 아무것도 없고, update가 그 가중치를 조금씩 떠내려 보냅니다. 방어책을 싼 것부터 나열하면 이렇습니다. 더 낮은 learning rate로 더 적은 step만 학습합니다. 작은 adapter를 씁니다(LoRA는 덜 잊습니다). 일반 instruction 데이터를 조금 섞어 넣어 loss가 여전히 옛 기술에 보상을 주게 합니다. 그리고 학습 전후로 일반 벤치마크를 돌려 사용자보다 먼저 피해를 확인합니다(평가는 <a href="#d13">Day 13</a>에서 다룹니다).
+@@ 80
+도서관의 책을 전부 읽은 친구가 있다고 상상해 보세요. 여러분은 그 친구가 레모네이드 가게 전화를 딱 여러분 말투로 받아 주길 바라요. 친구에게 여러분 말투를 떠올리면서 책을 전부 다시 읽게 할 수도 있어요(full fine-tuning: 느리고, 엄청나게 큰 책상이 필요해요). 아니면 짧은 쪽지 한 장을 건넬 수도 있어요(LoRA: 빠르고 아주 작고, 가게마다 쪽지를 따로 줄 수 있어요). 친구가 한 달 내내 레모네이드 전화만 연습하면 수학을 잊기 시작할지도 몰라요. 이게 catastrophic forgetting이고, 고치는 방법은 연습 문제 더미에 수학 문제를 몇 개 계속 넣어 두는 거예요. 그리고 친구가 작은 차에 타야 한다면 친구의 공책을 더 작은 글씨로 인쇄해요(quantization). 여전히 읽을 수 있지만 조금 흐릿해요.
+@@ 81
+7. Quantization: 가중치당 더 적은 비트
+@@ 82
+모든 가중치는 어떤 형식으로 저장된 숫자입니다. 형식이 파일 크기를 정합니다. 그리고 decoding 속도는 가중치를 메모리에서 얼마나 빨리 읽어 오느냐에 묶여 있으므로(<a href="#d7">Day 7</a>), 형식은 속도도 정합니다.
+@@ 83
+형식
+@@ 84
+비트 (부호 / 지수 / 가수)
+@@ 85
+가중치당 바이트
+@@ 86
+7B 모델
+@@ 87
+비고
+@@ 88
+=
+@@ 89
+=
+@@ 90
+학습용 master copy.
+@@ 91
+=
+@@ 92
+=
+@@ 93
+정밀하지만 범위가 좁음. 65,504를 넘으면 overflow.
+@@ 94
+=
+@@ 95
+fp32와 같은 범위, 더 낮은 정밀도. LLM 학습과 inference의 기본값. <a class="src" href="https://cloud.google.com/blog/products/ai-machine-learning/bfloat16-the-secret-to-high-performance-on-cloud-tpus" target="_blank" rel="noopener">Google 2019</a>
+@@ 96
+=
+@@ 97
+=
+@@ 98
+256개 level. Tensor별 또는 group별 scale이 필요.
+@@ 99
+=
+@@ 100
+0.5 (scale 별도)
+@@ 101
+≈3.5~4 GB
+@@ 102
+16개 level. 로컬 inference의 sweet spot.
+@@ 103
+정수 quantization은 자를 대고 하는 반올림입니다. 가중치 한 group을 잡고, 절댓값이 가장 큰 값 m을 찾아 scale을 s = m / 7로 정합니다(대칭 4-bit, level은 −8~7인 경우). 각 가중치는 정수 round(w / s)로 저장하고, 나중에 q·s로 복원합니다. 오차는 가중치당 최대 s/2입니다. 피해 규모는 자 하나를 어디까지 함께 쓰느냐에 달려 있습니다. <strong>Per-tensor scaling</strong>은 행렬 전체에 s 하나를 씁니다. 그래서 0.01 근처의 가중치 수천 개 사이에 50짜리 outlier 가중치가 하나만 있어도 자가 늘어나 거의 모든 값이 0으로 반올림됩니다. <strong>Per-group scaling</strong>은 연속한 가중치 32~128개마다 scale을 따로 줍니다. Outlier는 자기 group만 망치고, 그 대신 scale을 더 많이 저장해야 합니다. <code>Q4_K_M</code> 같은 "4-bit" GGUF 파일이 실제로는 가중치당 약 4.9비트를 쓰는 이유가 이 overhead입니다. <a class="src" href="https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md" target="_blank" rel="noopener">llama.cpp docs</a> Outlier는 실제로 존재합니다. LLM.int8()은 수십억 파라미터를 넘는 모델에서 크기가 매우 큰 feature 차원이 몇 개 생긴다는 것을 발견했습니다. 이 차원들만 16-bit로 두고 곱셈의 99.9%를 int8로 돌렸더니 175B에서도 품질이 온전히 유지되었습니다. <a class="src" href="https://arxiv.org/abs/2208.07339" target="_blank" rel="noopener">Dettmers 2022</a>
+@@ 104
+직접 해 보기: 아래 위젯은 fp16 가중치 한 줄을 int4 grid로 quantize합니다. 가중치별 반올림 오차와 절약되는 메모리를 보세요.
+@@ 105
+Grid에는 눈금이 16개뿐입니다. 눈금 사이에 떨어진 가중치는 가장 가까운 눈금으로 밀려납니다. Group에서 가장 큰 값이 클수록 그 group 전체의 눈금이 성겨집니다.
+@@ 106
+Post-training 방법들은 단순 반올림보다 똑똑하게 quantize하려 합니다. Calibration 예시 몇백 개만 쓰고 재학습은 하지 않습니다.
+@@ 107
+<strong>GPTQ</strong>는 한 번에 column 하나씩 quantize하고, 근사한 2차(second-order) 정보를 써서 남은 가중치를 살짝 조정해 반올림 오차를 하나하나 상쇄합니다. 175B 파라미터 모델을 약 4 GPU-hour 만에 quantize했습니다. OPT-175B에서 WikiText perplexity는 fp16의 8.34에서 4-bit는 8.37, 3-bit는 8.68이 되었습니다. 단순 반올림으로는 각각 10.54와 약 7,300이었습니다. <a class="src" href="https://arxiv.org/abs/2210.17323" target="_blank" rel="noopener">Frantar 2022</a>
+@@ 108
+<strong>AWQ</strong>(activation-aware weight quantization)는 가중치 channel의 약 1%, 곧 큰 activation과 곱해지는 channel이 나머지보다 훨씬 중요하다는 점에 주목합니다. AWQ는 이 channel들을 더 높은 정밀도로 남겨 두는 대신 반올림 전에 크기를 키웁니다. 이렇게 하면 그 channel의 오차가 줄어든다는 것이 증명되어 있습니다. 또 데스크톱과 모바일 GPU에서 fp16 Hugging Face inference보다 3× 넘게 빠른 4-bit kernel도 함께 제공합니다. <a class="src" href="https://arxiv.org/abs/2306.00978" target="_blank" rel="noopener">Lin 2023</a>
+@@ 109
+<strong>GGUF와 llama.cpp</strong>는 노트북에서 가장 많이 쓰는 형식과 runtime입니다. GGUF는 가중치, tokenizer, hyperparameter를 타입이 지정된 metadata로 담은, memory-map할 수 있는 단일 파일입니다. <a class="src" href="https://github.com/ggml-org/ggml/blob/master/docs/gguf.md" target="_blank" rel="noopener">ggml docs</a> llama.cpp는 이 파일을 CPU와 Apple, NVIDIA, AMD, Intel GPU에서 1.5~8비트 quantization으로 실행합니다. <a class="src" href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener">llama.cpp</a> 이름에는 레시피가 담겨 있습니다. <code>Q4_K_M</code>은 가장 민감한 tensor를 조금 더 높은 정밀도로 두는 4-bit "k-quant"이고, <code>Q8_0</code>은 block별 scale을 쓰는 단순 8-bit입니다.
+@@ 110
+실제 수치입니다. 원조 LLaMA 7B와 13B로 측정한 llama.cpp k-quants 벤치마크에서 가져왔습니다(WikiText perplexity, 낮을수록 좋음). <a class="src" href="https://github.com/ggml-org/llama.cpp/pull/1684" target="_blank" rel="noopener">llama.cpp 2023</a>
+@@ 111
+=
+@@ 112
+7B 크기
+@@ 113
+=
+@@ 114
+13B 크기
+@@ 115
+=
+@@ 116
+=
+@@ 117
+=
+@@ 118
+=
+@@ 119
+=
+@@ 120
+=
+@@ 121
+=
+@@ 122
+=
+@@ 123
+=
+@@ 124
+=
+@@ 125
+=
+@@ 126
+=
+@@ 127
+=
+@@ 128
+이 표는 두 번 읽어야 합니다. 첫째, 6-bit와 5-bit는 사실상 공짜이고, 4-bit는 perplexity가 약 1%, 3-bit는 약 4%, 2-bit는 약 15% 나빠집니다. 둘째, Q4_K_M으로 quantize한 13B 모델(7.3 GB, perplexity 5.30)이 fp16 7B 모델(13 GB, perplexity 5.91)을 절반의 메모리로 이깁니다. 메모리 예산이 정해져 있다면, 약 4비트까지는 더 큰 모델을 더 세게 quantize하는 쪽이 대개 이깁니다. Downstream 과제에서도 결과가 같습니다. Llama-2-7B는 Open LLM Leaderboard 평균에서 fp16으로 54.3점, 4-bit로 약 53.3점을 받았고, 13B는 격차가 더 작았습니다. <a class="src" href="https://huggingface.co/blog/overview-quantization-transformers" target="_blank" rel="noopener">Hugging Face 2023</a> 작은 모델과 reasoning이 많이 필요한 출력이 가장 큰 타격을 받으므로, 반드시 자신의 과제로 테스트하세요.
+@@ 129
+8. Knowledge distillation: 큰 모델을 흉내 내는 작은 모델
+@@ 130
+<strong>Knowledge distillation</strong>(지식 증류)은 작은 <em>student</em>가 큰 <em>teacher</em>를 따라 하도록 학습시킵니다. Hinton, Vinyals, Dean이 제안한 고전적인 방식은 정답 하나가 아니라 teacher의 출력 분포 전체(<strong>soft label</strong>)로 student를 학습시킵니다. <a class="src" href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener">Hinton 2015</a> Soft label은 예시 하나에 훨씬 많은 정보를 담습니다. Hard label은 "다음 token은 <code>cat</code>"이라고만 말합니다. Teacher의 분포는 "<code>cat</code> 60%, <code>kitten</code> 25%, <code>dog</code> 3%, <code>car</code> 0.01%"라고 말하므로, 어떤 실수가 아깝게 빗나간 것인지도 student에게 가르쳐 줍니다. DistilBERT는 이를 BERT에 적용해, 40% 더 작고 60% 더 빠른 모델로 언어 이해 점수의 97%를 유지했습니다. <a class="src" href="https://arxiv.org/abs/1910.01108" target="_blank" rel="noopener">Sanh 2019</a>
+@@ 131
+요즘 좋은 작은 모델은 대부분 distillation으로 만듭니다.
+@@ 132
+Gemma 2의 2B와 9B 모델은 단순한 next-token prediction 대신 knowledge distillation으로 학습되었고, Gemma 3는 1B부터 27B까지 모든 모델을 distillation으로 학습합니다. <a class="src" href="https://arxiv.org/abs/2408.00118" target="_blank" rel="noopener">Gemma Team 2024</a> <a class="src" href="https://arxiv.org/abs/2503.19786" target="_blank" rel="noopener">Gemma Team 2025</a>
+@@ 133
+Llama 3.2의 1B와 3B 모델은 Llama 3.1 8B를 structured pruning해서 만든 다음, pretraining 중에 8B와 70B 모델의 logit을 token 단위 target으로 삼는 distillation으로 성능을 회복했습니다. <a class="src" href="https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/" target="_blank" rel="noopener">Meta 2024</a>
+@@ 134
+DeepSeek-R1의 distilled 모델(Qwen 1.5B~32B, Llama 8B와 70B)은 다른 갈래를 씁니다. Sequence-level distillation 또는 data distillation이라고도 부르는 방식입니다. Student는 671B teacher가 쓴 reasoning trace 약 800k개로 그냥 fine-tuning될 뿐이고, teacher의 logit은 보지 못합니다. <a class="src" href="https://github.com/deepseek-ai/DeepSeek-R1" target="_blank" rel="noopener">DeepSeek 2025</a> Synthetic-data SFT와 같은 요령이며, 7B 모델이 수학 문제에서 갑자기 백 배 큰 모델처럼 "생각"할 수 있게 되는 이유입니다. 수치는 <a href="#p-r1">DeepSeek-R1 논문 리뷰</a>에 있습니다.
+@@ 135
+두 갈래 모두 Hugging Face TRL에 들어 있습니다. Logit matching에는 <code>DistillationTrainer</code>와 이를 일반화한 <code>GKDTrainer</code>를, teacher가 생성한 텍스트에는 평범한 <code>SFTTrainer</code>를 씁니다. <a class="src" href="https://huggingface.co/docs/trl/index" target="_blank" rel="noopener">Hugging Face docs</a>
+@@ 136
+9. Pruning과 sparsity, 간단히
+@@ 137
+<strong>Pruning</strong>(가지치기)은 가중치를 지웁니다. <strong>Unstructured</strong> pruning은 개별 가중치를 0으로 만듭니다. SparseGPT는 재학습 없이 한 번에 OPT-175B의 50~60%를 0으로 만들었고, perplexity 증가는 무시할 만했습니다. <a class="src" href="https://arxiv.org/abs/2301.00774" target="_blank" rel="noopener">Frantar 2023</a> Wanda는 더 단순한 점수, 곧 가중치 크기에 그 가중치가 만나는 전형적인 activation을 곱한 값으로 비슷한 수준에 이릅니다. <a class="src" href="https://arxiv.org/abs/2306.11695" target="_blank" rel="noopener">Sun 2023</a> 문제는 하드웨어입니다. 여기저기 흩어진 0은 GPU의 행렬 곱을 빠르게 해 주지 않습니다. <strong>Semi-structured 2:4 sparsity</strong>는 네 개짜리 block마다 정확히 두 개가 0인 패턴입니다. NVIDIA tensor core가 건너뛸 수 있는 패턴이어서 이론상 throughput이 2×입니다. <a class="src" href="https://developer.nvidia.com/blog/accelerating-inference-with-sparsity-using-ampere-and-tensorrt/" target="_blank" rel="noopener">NVIDIA 2021</a> <strong>Structured</strong> pruning은 head, layer, width를 통째로 제거합니다. 어떤 하드웨어에서든 효과가 있지만 손상이 더 크므로 뒤에 distillation이 따릅니다. Llama 3.2 1B와 3B, 그리고 NVIDIA의 Nemotron-H 47B(56B를 pruning하고 distillation한 모델)가 그 예입니다. <a class="src" href="https://arxiv.org/abs/2504.03624" target="_blank" rel="noopener">NVIDIA 2025</a>
+@@ 138
+10. 오늘날 작은 모델을 fine-tuning하는 법
+@@ 139
+2026년 10월 기준 표준 오픈소스 스택은 다음과 같습니다. 모델은 Hugging Face <code>transformers</code>, LoRA와 QLoRA는 <code>peft</code>, training loop(SFT, DPO, GRPO)는 <code>trl</code>이 맡습니다. 선택 사항으로 Unsloth가 있습니다. 같은 스택을 직접 짠 kernel로 patch한 것으로, 학습이 약 2× 빠르고 VRAM을 70% 덜 쓴다고 내세우며 무료 Colab notebook도 제공합니다. <a class="src" href="https://huggingface.co/docs/peft/index" target="_blank" rel="noopener">Hugging Face docs</a> <a class="src" href="https://github.com/unslothai/unsloth" target="_blank" rel="noopener">Unsloth</a> 다음은 chat 데이터셋으로 LoRA 학습을 처음부터 끝까지 돌리는 코드입니다.
+@@ 140
+Trainer는 chat template을 적용하고, prompt가 아니라 assistant의 답변에 대해서만 loss를 계산합니다. 새 파라미터만 학습하므로 full fine-tuning보다 높은 learning rate(≈1e-4)를 씁니다. <a class="src" href="https://huggingface.co/docs/trl/sft_trainer" target="_blank" rel="noopener">Hugging Face docs</a> 성패를 가르는 것은 코드에 보이지 않는 부분입니다.
+@@ 141
+<strong>데이터.</strong> 원하는 바로 그 행동을 보여 주는 깨끗하고 일관된 예시 500~5,000개. 잘못된 template 하나나 뒤섞인 말투가 어떤 hyperparameter보다 더 큰 손해를 줍니다.
+@@ 142
+<strong>Base 모델.</strong> 이미 일의 대부분을 해내는 instruction-tuned 소형 모델(0.5B~8B). Fine-tuning은 마지막 구간을 위한 것입니다.
+@@ 143
+<strong>평가</strong>를 학습 전후에 합니다. 과제에서 따로 떼어 둔(held-out) 일부와 일반 벤치마크 양쪽에서 측정해 forgetting을 잡아냅니다.
+@@ 144
+<strong>배포.</strong> 로컬에서 쓰려면 adapter를 merge하고(<code>merge_and_unload()</code>) GGUF로 quantize합니다. 아니면 multi-LoRA 서버로 base model 옆에 adapter를 두고 서비스합니다.
+@@ 145
+Fine-tuning update는 도대체 왜 low-rank일까요? LoRA 논문은 pretrained 모델의 "intrinsic dimension"이 낮다는 앞선 연구에 기대고 있습니다. 무작위로 고른 저차원 subspace 안에서만 학습해도 full fine-tuning 정확도의 대부분에 도달합니다. 그러니 과제에 특화된 변화는 가중치의 작은 subspace 안에 있다는 것입니다. LoRA는 행렬마다 그런 subspace를 잡고, 그 basis는 gradient descent가 고르게 합니다. <a class="src" href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">Hu 2021</a> 2026년 model card에서 볼 수 있는 개선은 두 가지입니다. Rank-stabilized LoRA는 큰 rank에서도 학습이 계속되도록 α/r 대신 α/√r로 scaling합니다. LoftQ는 QLoRA base의 quantization 오차를 상쇄하도록 adapter를 초기화합니다. <a class="src" href="https://huggingface.co/docs/peft/main/en/conceptual_guides/lora" target="_blank" rel="noopener">Hugging Face docs</a>
+@@ 146
+<strong>"우리 문서로 모델을 fine-tuning해서 내용을 알게 하자."</strong> Fine-tuning은 사실보다 문체와 기술을 훨씬 잘 가르치고, 사실은 바뀝니다. 문서는 실행 시점에 retrieval로 가져오고, fine-tuning은 모델에게 그 문서를 쓰는 법을 가르칠 때에만 하세요.
+@@ 147
+<strong>"4-bit는 크기가 정확히 4분의 1이다."</strong> Scale과 더 높은 정밀도로 남겨 둔 일부 tensor 때문에 실제 4-bit 파일은 가중치당 약 4.5~5비트가 됩니다. 7B 모델은 3.5 GB가 아니라 4 GB 근처가 됩니다.
+@@ 148
+<strong>"LoRA는 언제나 full fine-tuning만큼 좋다."</strong> 코드나 수학처럼 크고 어려운 데이터셋에서는 낮은 rank의 LoRA가 덜 배웁니다. LoRA가 이기는 지점은 비용과 base 능력 보존이지 최고 정확도가 아닙니다.
+@@ 149
+<strong>"Quantized 모델은 decoding 단계가 하나 더 있어서 느리다."</strong> Decoding은 memory-bound이므로 가중치당 읽어 올 바이트가 줄면 오히려 빨라집니다. 그에 비하면 dequantization은 쌉니다. 손해를 볼 수 있는 경우는 batch를 크게 묶은 prefill뿐입니다.
+@@ 150
+<strong>"Epoch을 늘리면 해결된다."</strong> 작은 데이터셋에서 1~3 epoch을 넘기면 모델은 예시를 외우고 나머지는 전부 더 많이 잊습니다.
+@@ 151
+Q1. 7B 모델을 mixed precision에서 Adam으로 fine-tuning합니다. Activation을 빼고 가중치, gradient, optimizer state에 GPU 메모리가 얼마나 필요하며, 그 이유는 무엇일까요?
+@@ 152
+약 14 GB: 가중치당 2바이트.
+@@ 153
+약 112 GB: 2 (가중치) + 2 (gradient) + 4 (fp32 master copy) + 8 (Adam moment 두 개) = 파라미터당 16바이트.
+@@ 154
+약 28 GB: 모든 것을 fp32로 저장한다.
+@@ 155
+약 56 GB: Adam에만 파라미터당 8바이트.
+@@ 156
+정답 2. 가중치만은 14 GB이지만, 학습에서는 파라미터마다 gradient, fp32 copy, Adam 통계 두 개도 저장하므로 모두 16바이트입니다. 1번 선택지는 학습 메모리가 아니라 inference 메모리입니다.
+@@ 157
+Q2. Rank r인 LoRA를 d×d 가중치 행렬에 붙입니다. 이 행렬에서 학습되는 파라미터는 몇 개일까요?
+@@ 158
+정답 4. B는 d×r, A는 r×d이므로 d·r + r·d입니다. d = 4096, r = 8이면 학습할 숫자는 65,536개이고, freeze된 채로 남는 W에는 16.8M개가 있습니다.
+@@ 159
+Q3. QLoRA 학습에서 4-bit로 저장되는 부분은 어디일까요?
+@@ 160
+Freeze한 base model 가중치만. LoRA adapter와 그 gradient, optimizer state는 16-bit 또는 32-bit로 남는다.
+@@ 161
+Adapter와 gradient를 포함한 전부.
+@@ 162
+Activation만.
+@@ 163
+Optimizer state만.
+@@ 164
+정답 1. 4-bit NF4 base는 행렬 곱을 할 때마다 그 자리에서 dequantize됩니다. Gradient는 이를 통과해 bf16 adapter로 흘러가고, adapter는 평소처럼 학습됩니다. Adapter를 4-bit로 학습하면 update가 너무 거칠어 학습이 되지 않습니다.
+@@ 165
+Q4. Per-group scaling(가중치 32~128개마다 scale 하나)이 per-tensor scaling(행렬마다 scale 하나)보다 나은 이유는 무엇일까요?
+@@ 166
+전체 비트 수가 더 적다.
+@@ 167
+행렬 곱이 더 빨라진다.
+@@ 168
+Outlier 가중치 하나가 행렬 전체가 아니라 자기가 속한 작은 group의 grid만 성기게 만든다.
+@@ 169
+Calibration 데이터가 필요 없어진다.
+@@ 170
+정답 3. Scale은 group에서 절댓값이 가장 큰 값으로 정해집니다. 행렬 전체가 scale 하나를 함께 쓰면 outlier 하나가 나머지를 모두 0으로 뭉개 버립니다. Per-group scaling은 비트를 조금 더 씁니다(1번 선택지는 반대로 말하고 있습니다). Q4_K_M이 가중치당 약 4.9비트인 이유입니다.
+@@ 171
+Q5. 고전적인 knowledge distillation에서 student는 teacher의 soft label로 학습합니다. Soft label에는 hard label에 없는 어떤 정보가 더 들어 있을까요?
+@@ 172
+Teacher의 가중치.
+@@ 173
+다른 후보 token들이 얼마나 그럴듯했는지. 그래서 student는 어떤 오답이 아깝게 빗나간 것인지 배운다.
+@@ 174
+문서 안에서 token의 위치.
+@@ 175
+없다. 더 빠른 저장 형식일 뿐이다.
+@@ 176
+정답 2. Hard label은 token 하나이고 soft label은 분포 전체이므로, 예시 하나하나가 teacher가 믿는 바의 모양을 가르칩니다. DeepSeek-R1의 distilled 모델은 그 대신 teacher가 생성한 텍스트로 학습하며, 이것이 sequence-level 방식입니다.
+@@ 177
+Q6. 3B instruction 모델을 고객 지원 대화 기록 4,000건으로 fine-tuning했더니 제대로 동작하는 Python을 더는 쓰지 못합니다. 가장 싼 해결책은 무엇일까요?
+@@ 178
+대화 기록을 더 잘 배우도록 열 epoch 더 학습한다.
+@@ 179
+LoRA에서 full fine-tuning으로 바꾼다.
+@@ 180
+Learning rate를 두 배로 올린다.
+@@ 181
+더 낮은 learning rate로 더 적은 step, 작은 LoRA, 일반 데이터 조금 섞기. 그리고 학습 전후에 일반 벤치마크로 측정한다.
+@@ 182
+정답 4. 이것은 catastrophic forgetting입니다. 1~3번 선택지는 모두 가중치를 base model에서 더 멀리 옮겨 상황을 악화시킵니다. LoRA는 full fine-tuning보다 덜 잊고, 일반 데이터를 다시 보여 주면 loss가 계속 옛 기술에 보상을 줍니다.
+@@ 183
+먼저 prompt, 사실에는 retrieval, 기술과 형식에는 fine-tuning. Fine-tuning은 지식을 더하는 방법으로는 좋지 않습니다.
+@@ 184
+Full fine-tuning에는 파라미터당 약 16바이트(가중치, gradient, fp32 copy, Adam moment 두 개)가 듭니다. 7B 모델이면 activation을 빼고 112 GB입니다.
+@@ 185
+LoRA는 W를 freeze하고 얇은 우회로 B·A를 학습합니다. 7B 모델의 모든 linear layer에 rank 16을 쓰면 학습 파라미터는 약 42M개로 1% 미만입니다. 다시 merge하면 inference overhead가 없습니다.
+@@ 186
+QLoRA는 freeze한 base를 double quantization을 적용한 NF4로 저장하고 paged optimizer를 씁니다. 그 결과 65B fine-tuning이 48 GB 아래로 내려오고, 7B fine-tuning은 무료 Colab GPU에서 돌아갑니다.
+@@ 187
+Inference에서 8-bit는 무손실이고 4~6비트도 거의 그렇습니다. 같은 메모리라면 4비트로 quantize한 큰 모델이 fp16의 작은 모델을 대개 이깁니다. Distillation, pruning, quantization이 합쳐져 여러분이 실제로 돌리는 작은 모델이 만들어집니다.
+@@ 188
+<a href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">LoRA: Low-Rank Adaptation of Large Language Models</a> — Hu, Shen, Wallis, Allen-Zhu, Li, Wang, Wang, Chen (Microsoft), ICLR 2022 (arXiv 2021). 여러분이 돌릴 거의 모든 fine-tuning의 바탕이 되는 방법입니다. 어느 행렬에 어떤 rank로 붙일지 다루는 Section 7이 실전의 핵심입니다.
+@@ 189
+<a href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener">QLoRA: Efficient Finetuning of Quantized LLMs</a> — Dettmers, Pagnoni, Holtzman, Zettlemoyer, NeurIPS 2023. NF4, double quantization, paged optimizers를 다룹니다. Section 3이 셋 모두를 짧고 읽기 쉽게 설명합니다.
+@@ 190
+<a href="https://arxiv.org/abs/1902.00751" target="_blank" rel="noopener">Parameter-Efficient Transfer Learning for NLP</a> — Houlsby et al. (Google), ICML 2019. Adapter 논문입니다. 가중치의 3.6%만 학습해도 full fine-tuning에 맞먹을 수 있음을 처음 보였습니다.
+@@ 191
+<a href="https://arxiv.org/abs/2101.00190" target="_blank" rel="noopener">Prefix-Tuning: Optimizing Continuous Prompts for Generation</a> — Li, Liang (Stanford), ACL 2021. 파라미터의 0.1%로 모든 layer에 학습된 prefix를 붙입니다. Soft prompting의 원조입니다.
+@@ 192
+<a href="https://arxiv.org/abs/2104.08691" target="_blank" rel="noopener">The Power of Scale for Parameter-Efficient Prompt Tuning</a> — Lester, Al-Rfou, Constant (Google), EMNLP 2021. Soft prompt가 수십억 파라미터 규모에서야 full fine-tuning을 따라잡는다는 것을 보입니다. 규모에 따라 달라지는 결과의 깔끔한 예입니다.
+@@ 193
+<a href="https://arxiv.org/abs/1910.02054" target="_blank" rel="noopener">ZeRO: Memory Optimizations Toward Training Trillion Parameter Models</a> — Rajbhandari, Rasley, Ruwase, He (Microsoft), SC 2020 (arXiv 2019). 이 레슨 내내 쓴 파라미터당 16바이트 계산이 Section 3에 있습니다.
+@@ 194
+<a href="https://arxiv.org/abs/2208.07339" target="_blank" rel="noopener">LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale</a> — Dettmers, Lewis, Belkada, Zettlemoyer, NeurIPS 2022. Outlier feature 문제가 발견된 논문입니다. 단순한 quantization이 6B 파라미터를 넘으면 왜 깨지는지 설명합니다.
+@@ 195
+<a href="https://arxiv.org/abs/2210.17323" target="_blank" rel="noopener">GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers</a> — Frantar, Ashkboos, Hoefler, Alistarh, ICLR 2023. One-shot 3-bit·4-bit 방법이며, 위에서 인용한 perplexity 표가 실려 있습니다.
+@@ 196
+<a href="https://arxiv.org/abs/2306.00978" target="_blank" rel="noopener">AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration</a> — Lin et al. (MIT), MLSys 2024 best paper. 1%의 salient channel이라는 관찰, 그리고 mixed precision 없이 그 channel을 보호하는 scaling 요령을 담고 있습니다.
+@@ 197
+<a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener">llama.cpp</a> — ggml-org, GitHub. 로컬 inference를 떠받치는 runtime입니다. 각 Q-name이 무엇을 뜻하고 어떤 대가가 따르는지는 quantize tool의 README를 읽어 보세요.
+@@ 198
+<a href="https://huggingface.co/docs/peft/index" target="_blank" rel="noopener">PEFT documentation</a> — Hugging Face. LoRA conceptual guide와 LoraConfig reference입니다. Rank, alpha, target modules, merge 옵션을 확인할 곳입니다.
+@@ 199
+<a href="https://huggingface.co/docs/trl/sft_trainer" target="_blank" rel="noopener">TRL: SFT Trainer</a> — Hugging Face. 데이터셋 형식, chat template, completion-only loss, 그리고 오늘 코드 예시에서 쓴 PEFT 연동을 설명합니다.
+@@ 200
+<a href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener">Distilling the Knowledge in a Neural Network</a> — Hinton, Vinyals, Dean (Google), 2015. Soft label, temperature, "dark knowledge"를 정의한 아홉 쪽짜리 논문입니다.
+@@ 201
+<a href="https://arxiv.org/abs/1910.01108" target="_blank" rel="noopener">DistilBERT, a distilled version of BERT</a> — Sanh, Debut, Chaumond, Wolf (Hugging Face), 2019. 처음으로 널리 쓰인 distilled 언어 모델입니다. 짧고 구체적인 레시피를 담고 있습니다.
+@@ 202
+<a href="https://arxiv.org/abs/2405.09673" target="_blank" rel="noopener">LoRA Learns Less and Forgets Less</a> — Biderman et al. (Databricks Mosaic), TMLR 2024. LoRA와 full fine-tuning을 공개적으로 가장 꼼꼼하게 비교한 연구입니다. 고객에게 LoRA가 "똑같이 좋다"고 약속하기 전에 읽어 보세요.
+@@ 203
+다음: Day 11 — vanilla를 넘어선 아키텍처: MoE, long context, state-space model, multimodal

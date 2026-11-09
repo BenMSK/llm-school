@@ -1,0 +1,306 @@
+@@ 1
+<span class="eyebrow">Week 1 · Day 6</span>
+@@ 2
+Pretraining at scale
+@@ 3
+After today you can take a model size and a token count and estimate, on the back of an envelope, how much compute, time and money a pretraining run needs, and say where each number comes from.
+@@ 4
+About 90 min · Builds on Day 5
+@@ 5
+Pretraining is one tiny loop, predict the next token and nudge the weights, repeated trillions of times on thousands of GPUs. Nothing in the loop is new since <a href="#d3">Day 3</a>. Everything hard about it is engineering: cleaning the data, choosing how big a model and how many tokens, splitting one model across machines, and surviving the hardware failing under you.
+@@ 6
+1. From the web to a training set
+@@ 7
+The raw material is the web. <strong>Common Crawl</strong> is a nonprofit that has crawled the public web since 2007; its archive holds over 300 billion pages and grows by 3 to 5 billion pages a month. <a class="src" href="https://commoncrawl.org/" target="_blank" rel="noopener">Common Crawl 2026</a> Most of it is useless for training: menus, ads, spam and endless copies of the same page. Turning the crawl into a dataset is a pipeline of filters.
+@@ 8
+The FineWeb team documented their pipeline in detail, so it makes a good worked example. <a class="src" href="https://arxiv.org/abs/2406.17557" target="_blank" rel="noopener">Penedo 2024</a>
+@@ 9
+<strong>Text extraction.</strong> Pull the main article text out of the raw HTML. FineWeb ran the trafilatura extractor on the raw pages rather than using Common Crawl's pre-extracted text, which kept too much boilerplate.
+@@ 10
+<strong>URL filtering.</strong> Drop pages from a blocklist of adult and spam domains.
+@@ 11
+<strong>Language identification</strong>: a small classifier (fastText) guesses the language of each page. FineWeb kept a page as English only if the classifier was at least 65% confident. Meta's CCNet pipeline did the same for a hundred languages. <a class="src" href="https://arxiv.org/abs/1911.00359" target="_blank" rel="noopener">Wenzek 2019</a>
+@@ 12
+<strong>Quality filtering</strong>: rules that catch junk. FineWeb reused the heuristics from DeepMind's MassiveText (the Gopher dataset) <a class="src" href="https://arxiv.org/abs/2112.11446" target="_blank" rel="noopener">Rae 2021</a> and from Google's C4: drop pages with "lorem ipsum", with curly brackets (code dumps), with too many very short lines, with too few lines ending in punctuation. For <strong>FineWeb-Edu</strong> they added a learned filter: Llama-3-70B-Instruct graded about 460,000 pages for educational value on a 0 to 5 scale, a small classifier was trained to imitate those grades, and only pages scoring 3 or higher survived. That left 1.3 trillion tokens out of 15 trillion. <a class="src" href="https://arxiv.org/abs/2406.17557" target="_blank" rel="noopener">Penedo 2024</a>
+@@ 13
+<strong>Deduplication</strong>: remove copies and near-copies. FineWeb used MinHash, a trick that hashes overlapping 5-word chunks so two documents that share about 75% of their chunks are flagged as duplicates without comparing them word by word. Why bother? Lee and colleagues showed that deduplication makes models regurgitate memorized text far less often and reach the same or better accuracy in fewer steps. <a class="src" href="https://arxiv.org/abs/2107.06499" target="_blank" rel="noopener">Lee 2021</a>
+@@ 14
+<strong>Mixing</strong>: decide the proportions. Web text is not everything. Llama 3's pretraining mix was roughly 50% general knowledge, 25% maths and reasoning, 17% code and 8% multilingual text, and the proportions were chosen by training small models on candidate mixes and seeing which did best. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Grattafiori 2024</a>
+@@ 15
+Several open datasets let you see the result. Sizes are in tokens unless noted, and the token counts depend on the tokenizer used (see <a href="#d2">Day 2</a>).
+@@ 16
+Dataset
+@@ 17
+Year
+@@ 18
+Size
+@@ 19
+What it is
+@@ 20
+The Pile
+@@ 21
+825 GiB of text
+@@ 22
+22 curated sources (papers, code, books, forums) from EleutherAI, the first widely used open mix. <a class="src" href="https://arxiv.org/abs/2101.00027" target="_blank" rel="noopener">Gao 2020</a>
+@@ 23
+RedPajama-V2
+@@ 24
+~30T (from &gt;100T raw)
+@@ 25
+84 Common Crawl snapshots, deduplicated, with 40+ precomputed quality signals so you can filter it your own way. <a class="src" href="https://www.together.ai/blog/redpajama-data-v2" target="_blank" rel="noopener">Together 2023</a>
+@@ 26
+Dolma
+@@ 27
+AI2's fully documented corpus behind the OLMo models. <a class="src" href="https://arxiv.org/abs/2402.00159" target="_blank" rel="noopener">Soldaini 2024</a>
+@@ 28
+FineWeb
+@@ 29
+96 Common Crawl snapshots through the pipeline above. <a class="src" href="https://arxiv.org/abs/2406.17557" target="_blank" rel="noopener">Penedo 2024</a>
+@@ 30
+FineWeb-Edu
+@@ 31
+The educational subset; small models trained on it score higher on knowledge benchmarks. <a class="src" href="https://arxiv.org/abs/2406.17557" target="_blank" rel="noopener">Penedo 2024</a>
+@@ 32
+The so-what: two models with the same architecture and compute can differ a lot because one team filtered better, and none of that work is visible in the final model.
+@@ 33
+2. One training step, and the knobs on it
+@@ 34
+The objective has not changed since <a href="#d1">Day 1</a>: predict the next token. For every position in every sequence, the model outputs a probability for each token in the vocabulary, and the loss is how surprised it was by the real one:
+@@ 35
+loss = −log p(correct next token), averaged over every position in the batch
+@@ 36
+Every token is a training example, so "trained on 15 trillion tokens" means 15 trillion of these little predictions were scored. One <strong>training step</strong> looks like this:
+@@ 37
+Three knobs on this loop matter enough to have names.
+@@ 38
+<strong>Batch size</strong>, measured in tokens, is how many tokens are scored before each weight update. GPT-3 175B used 3.2 million tokens per batch. <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a> The first LLaMA models used 4 million. <a class="src" href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">Touvron 2023</a> Llama 3 405B started at 4 million, doubled to 8 million after 252 million tokens, and doubled again to 16 million after 2.87 trillion tokens. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Grattafiori 2024</a> Big batches keep thousands of GPUs busy and average out gradient noise; too big and each extra token adds little. Growing the batch during training is the compromise: small while the gradient changes fast, large once it settles.
+@@ 39
+<strong>Learning-rate warmup</strong> means starting the learning rate near zero and raising it linearly over the first few thousand steps. At step zero the weights are random and the gradients point in strange directions; a full-size step then can wreck the model before it learns anything. <strong>Cosine decay</strong> then lowers the rate smoothly along a half-cosine curve until the end of training, an idea borrowed from a 2016 paper on restarting learning rates. <a class="src" href="https://arxiv.org/abs/1608.03983" target="_blank" rel="noopener">Loshchilov 2016</a> LLaMA used 2,000 warmup steps, decayed to 10% of the peak, with AdamW (β₁ = 0.9, β₂ = 0.95) and weight decay 0.1. <a class="src" href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">Touvron 2023</a> Llama 3 405B used a peak of 8×10⁻⁵, 8,000 warmup steps, and a cosine decay to 8×10⁻⁷ over 1.2 million steps. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Grattafiori 2024</a> The <a href="#d3">Day 3</a> widget showed what too high a learning rate does: the loss diverges. Warmup and decay are the two ends of the same safety rule.
+@@ 40
+<strong>Gradient clipping</strong>: if the gradient vector is longer than a limit (almost always 1.0), shrink it to that length before the update. One bad batch, a corrupted file, a block of random bytes, can produce a huge gradient; clipping stops it from throwing the weights across the room. The trick comes from the recurrent-network era, where exploding gradients were a daily problem. <a class="src" href="https://arxiv.org/abs/1211.5063" target="_blank" rel="noopener">Pascanu 2012</a> LLaMA clipped at 1.0. <a class="src" href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">Touvron 2023</a>
+@@ 41
+3. How much compute does a run need?
+@@ 42
+A <strong>FLOP</strong> is one floating-point operation, a multiply or an add. Training compute has a formula you can do in your head:
+@@ 43
+training FLOPs ≈ 6 · N · D
+@@ 44
+N is the number of parameters and D the number of training tokens. Where does the 6 come from? The forward pass uses every parameter in one multiply and one add per token, 2 FLOPs; the backward pass costs about twice that, another 4. Attention adds a little on top, small enough to ignore at normal context lengths. <a class="src" href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Kaplan 2020</a>
+@@ 45
+Worked example: a 7-billion-parameter model on 2 trillion tokens.
+@@ 46
+6 × 7×10⁹ × 2×10¹² = 8.4×10²² FLOPs
+@@ 47
+Now the hardware. NVIDIA lists the H100 SXM at 1,979 TFLOPS for bf16 matrix maths, but that figure assumes structured sparsity, which dense training does not use, so the real peak is half: about 989 TFLOPS, close enough to 10¹⁵ FLOP/s. <a class="src" href="https://www.nvidia.com/en-us/data-center/h100/" target="_blank" rel="noopener">NVIDIA 2026</a> No run reaches peak. The share you get is called <strong>model FLOPs utilisation (MFU)</strong>: useful FLOPs per second divided by the chip's peak. The PaLM paper introduced the measure and reported 21% for GPT-3, 33% for Gopher and 46% for PaLM itself. <a class="src" href="https://arxiv.org/abs/2204.02311" target="_blank" rel="noopener">Chowdhery 2022</a> Llama 3 reported 38 to 43% on up to 16,000 H100s. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Grattafiori 2024</a> Take 40% as the planning number: 4×10¹⁴ useful FLOP/s per GPU.
+@@ 48
+8.4×10²² ÷ 4×10¹⁴ = 2.1×10⁸ GPU-seconds ≈ 58,000 GPU-hours
+@@ 49
+On 1,024 GPUs that is about 57 hours, two and a half days. At the on-demand price a specialist cloud listed in October 2026, $3.99 per H100-hour, <a class="src" href="https://lambda.ai/service/gpu-cloud" target="_blank" rel="noopener">Lambda 2026</a> the compute alone is about $230,000. Big labs own their hardware or pay less; DeepSeek priced its V3 run at an assumed $2 per GPU-hour, and 2.788 million H800 GPU-hours came to $5.6 million. <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a> None of these figures include salaries, failed runs, data work or post-training, which is why "it cost $5 million" headlines are always too low.
+@@ 50
+Cross-check the formula against a real run. Llama 3 405B: 6 × 405×10⁹ × 15.6×10¹² = 3.8×10²⁵, and the paper reports 3.8×10²⁵ FLOPs. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Grattafiori 2024</a> For the 8B model the formula gives about 500,000 GPU-hours at 40% MFU, and Meta's model card reports 1.3 million. <a class="src" href="https://huggingface.co/meta-llama/Meta-Llama-3-8B" target="_blank" rel="noopener">Meta 2024</a> Reported totals are usually higher than the napkin number, because the napkin assumes steady utilisation and ignores restarts and evaluation runs. Treat 6·N·D as a floor, not a bill.
+@@ 51
+4. Scaling laws: how big, and how many tokens?
+@@ 52
+Given a compute budget, you face a trade: a bigger model on fewer tokens, or a smaller model on more? A <strong>scaling law</strong> is a fitted curve that answers this by training many small runs and extrapolating. Read the <a href="#p-scaling">scaling-laws paper review</a> for the full story; here is the short version.
+@@ 53
+Kaplan and colleagues at OpenAI found in 2020 that loss falls as a smooth power law in parameters, data and compute, across seven orders of magnitude. Their fit also said that for a fixed budget you should spend most of it on a bigger model and stop training early. <a class="src" href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Kaplan 2020</a> GPT-3 followed that advice: 175 billion parameters on only 300 billion tokens, under two tokens per parameter. <a class="src" href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">Brown 2020</a>
+@@ 54
+DeepMind redid the experiment in 2022 with one fix: they set the learning-rate schedule to match each run's length, rather than reusing one long schedule for short runs. The answer flipped. Parameters and tokens should grow in equal proportion. To prove it they trained <strong>Chinchilla</strong>, 70 billion parameters on 1.4 trillion tokens, with the same compute as their earlier Gopher, 280 billion parameters on 300 billion tokens, and Chinchilla won on almost every benchmark. <a class="src" href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">Hoffmann 2022</a> 1.4 trillion divided by 70 billion is 20, and "about 20 tokens per parameter" became the rule of thumb for a <strong>compute-optimal</strong> model: the lowest loss you can reach for a given number of training FLOPs.
+@@ 55
+Then the rule was broken on purpose. Llama 3 8B was trained on over 15 trillion tokens, nearly 1,900 tokens per parameter, a hundred times past Chinchilla-optimal. Meta wrote that the compute-optimal amount for an 8B model is about 200 billion tokens and that the model kept improving "even after the model is trained on two orders of magnitude more data". <a class="src" href="https://ai.meta.com/blog/meta-llama-3/" target="_blank" rel="noopener">Meta 2024</a> Why train inefficiently? Because Chinchilla only counts training. Once deployed, every token a model serves costs about 2·N FLOPs, and a model that answers billions of requests pays that bill many times over; a smaller model trained longer is cheaper on every one of them. Sardana and colleagues extended the Chinchilla analysis to include expected inference demand and found exactly this: the more you plan to serve, the smaller and more <strong>overtrained</strong> the model should be. <a class="src" href="https://arxiv.org/abs/2401.00448" target="_blank" rel="noopener">Sardana 2023</a> The <a href="#p-llama3">Llama 3 paper review</a> has the details of that run.
+@@ 56
+Try it: set 8B parameters and 15T tokens below and read off the FLOPs and GPU-hours; then drag the tokens back to the Chinchilla line (about 160B) and see how much cheaper the run gets and how much higher the loss curve sits.
+@@ 57
+Notice that moving along the Chinchilla line keeps training cheap for a given loss, while sliding right (more tokens, same size) buys a lower loss at a price. The log-log curves are straight lines: that straightness is what "power law" means, and it is what lets labs predict a big run from small ones.
+@@ 58
+5. Spreading one model over thousands of GPUs
+@@ 59
+Two reasons a model does not fit on one GPU. Time: 58,000 GPU-hours on one card is six and a half years. Memory: in training each parameter needs far more than two bytes. With mixed-precision Adam you store a 16-bit weight, a 16-bit gradient, a 32-bit master copy, and two 32-bit optimizer moments: 16 bytes per parameter. <a class="src" href="https://arxiv.org/abs/1910.02054" target="_blank" rel="noopener">Rajbhandari 2019</a> A 7B model needs 112 GB before counting activations, and an H100 has 80 GB. <a class="src" href="https://www.nvidia.com/en-us/data-center/h100/" target="_blank" rel="noopener">NVIDIA 2026</a> So the model, and the work, must be split. There are four standard ways, and real runs combine them.
+@@ 60
+<strong>Data parallelism</strong>: every GPU holds a full copy of the model and processes a different slice of the batch. After the backward pass the GPUs average their gradients (an operation called all-reduce) so every copy takes the same step. Simple, but it does nothing for memory: each GPU still needs the whole model.
+@@ 61
+<strong>Tensor parallelism</strong>: split each weight matrix into slices, one per GPU, so each GPU computes part of every layer and the partial results are stitched together. This needs communication inside every layer, so it is used only between GPUs with very fast links, typically the eight in one server. NVIDIA's Megatron-LM showed how to do it for Transformer layers. <a class="src" href="https://arxiv.org/abs/1909.08053" target="_blank" rel="noopener">Shoeybi 2019</a>
+@@ 62
+<strong>Pipeline parallelism</strong>: put layers 1 to 10 on one GPU, 11 to 20 on the next, and so on, and pass activations down the line. To keep later GPUs from idling, the batch is cut into micro-batches that flow through like an assembly line; the idle time that remains is the pipeline bubble. GPipe introduced the scheme. <a class="src" href="https://arxiv.org/abs/1811.06965" target="_blank" rel="noopener">Huang 2018</a>
+@@ 63
+<strong>ZeRO and FSDP</strong>: data parallelism without the redundancy. Instead of every GPU holding every optimizer state, gradient and parameter, each GPU holds a shard, and the full weights of a layer are gathered just in time for its forward and backward pass, then released. Memory per GPU falls roughly in proportion to the number of GPUs. Microsoft's ZeRO described the idea in three stages, <a class="src" href="https://arxiv.org/abs/1910.02054" target="_blank" rel="noopener">Rajbhandari 2019</a> and PyTorch's Fully Sharded Data Parallel is the mainstream implementation. <a class="src" href="https://arxiv.org/abs/2304.11277" target="_blank" rel="noopener">Zhao 2023</a> <a class="src" href="https://docs.pytorch.org/docs/2.14/fsdp.html" target="_blank" rel="noopener">PyTorch 2026</a>
+@@ 64
+Llama 3 405B used all of these at once, plus context parallelism, which splits very long sequences across GPUs, on up to 16,000 H100s. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Grattafiori 2024</a>
+@@ 65 attr
+Four parallelism strategies, each shown as two GPUs holding parts of a four-layer model
+@@ 66
+Data parallel
+@@ 67
+GPU 0 · batch A
+@@ 68
+GPU 1 · batch B
+@@ 69
+full copy each, average grads
+@@ 70
+Tensor parallel
+@@ 71
+GPU 0
+@@ 72
+GPU 1
+@@ 73
+each matrix split in half
+@@ 74
+Pipeline parallel
+@@ 75
+GPU 0 · layers 1–2
+@@ 76
+GPU 1 · layers 3–4
+@@ 77
+activations flow down the line
+@@ 78
+ZeRO / FSDP
+@@ 79
+GPU 0 · shard 0
+@@ 80
+GPU 1 · shard 1
+@@ 81
+shards; gather a layer when needed
+@@ 82
+Four ways to split a four-layer model over two GPUs. Solid bars are parameters a GPU stores; the dashed bar in the FSDP panel is the other GPU's shard, fetched for the moment a layer is computed and then dropped. Real runs nest all four: tensor parallel inside a server, pipeline across servers, data parallel across the whole cluster.
+@@ 83
+Think of a kitchen with many cooks. Data parallelism is several identical kitchens each cooking the same menu for different tables, then comparing notes. Tensor parallelism is several cooks chopping the same mountain of onions, each taking a share. Pipeline parallelism is an assembly line: one cook preps, the next fries, the next plates, and it only works if plates keep flowing. FSDP is a shared pantry: each cook stores one shelf of ingredients, and when a dish needs the full set, everyone passes their shelf over for a moment and takes it back.
+@@ 84
+6. Making the numbers fit: mixed precision and checkpoints
+@@ 85
+Every number in training has a format. 32-bit floats (fp32) are the safe default; 16-bit floats halve the memory and, on tensor cores, run far faster. <strong>Mixed precision</strong> does the heavy matrix maths in 16 bits while keeping an fp32 master copy of the weights for the small, precise updates. <a class="src" href="https://arxiv.org/abs/1710.03740" target="_blank" rel="noopener">Micikevicius 2017</a> fp16 has a tiny range, so small gradients underflowed to zero and had to be rescaled. <strong>bf16</strong> (brain float) spends its 16 bits differently, keeping fp32's 8-bit exponent and giving up precision in the fraction, so it covers the same range without rescaling. It is today's default; Llama 3 reports its MFU in bf16. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Grattafiori 2024</a> The next halving is <strong>fp8</strong>: NVIDIA proposed two 8-bit formats in 2022 and showed training matched 16-bit accuracy on models up to 175B, <a class="src" href="https://arxiv.org/abs/2209.05433" target="_blank" rel="noopener">Micikevicius 2022</a> and DeepSeek-V3, a 671B-parameter model, was trained with fp8 mixed precision with a loss that stayed within 0.25% of a bf16 baseline. <a class="src" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek 2024</a> Each halving roughly doubles throughput and halves memory traffic, which is why precision keeps falling.
+@@ 86
+A <strong>checkpoint</strong> is a snapshot of everything needed to resume: weights, optimizer state, the data position, the random seeds. At 16 bytes per parameter a 405B checkpoint is around 6.5 TB, and writing it stalls thousands of GPUs, so there is a real trade between saving often (less lost work when something breaks) and saving rarely (less time stalled). The Llama 3 team wrote that they tuned their storage so they could checkpoint more often with less pause time. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Grattafiori 2024</a>
+@@ 87
+Do not confuse checkpoints with <em>activation checkpointing</em>, an unrelated memory trick: keep only a few layers' activations from the forward pass and recompute the rest during the backward pass, trading about a third more compute for a large cut in memory. Most big runs use it, which is why the PaLM paper counts "model FLOPs" separately from "hardware FLOPs". <a class="src" href="https://arxiv.org/abs/2204.02311" target="_blank" rel="noopener">Chowdhery 2022</a>
+@@ 88
+7. When the machines break
+@@ 89
+With 16,000 GPUs, something is always failing. The Llama 3 paper gives the clearest public numbers: during a 54-day stretch of 405B pretraining there were 466 job interruptions, 47 planned and 419 unexpected. About 78% of the unexpected ones were confirmed or suspected hardware problems, and GPU faults alone were 58.7%. Despite this, effective training time stayed above 90%. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Grattafiori 2024</a> Do the division: 419 unexpected stops in 54 days is almost eight a day, one every three hours, around the clock. Each one stops the whole job; the bad machine is swapped out and training resumes from the last checkpoint, redoing whatever was computed since.
+@@ 90
+That is why checkpoint frequency, automatic restart and fast fault diagnosis are a research topic in their own right: a run that loses 10% of its time to failures loses 10% of a budget measured in tens of millions of dollars. Meta reported more than 95% effective training time for the earlier Llama 3 runs on its 24,000-GPU clusters. <a class="src" href="https://ai.meta.com/blog/meta-llama-3/" target="_blank" rel="noopener">Meta 2024</a>
+@@ 91
+Imagine 16,000 kids each colouring one square of a giant picture that has to be finished by Friday. Every few hours one kid's crayon snaps, and the rule is that everyone must stop and go back to the last photo the teacher took of the picture. So the teacher takes photos often, keeps spare crayons ready, and has a helper whose only job is to spot a broken crayon in seconds. Training a big model is like that, except the kids are computers and the picture is a trillion tiny guesses about the next word.
+@@ 92
+8. Emergent abilities, or a trick of the ruler?
+@@ 93
+Scaling laws describe loss, which falls smoothly. But what people care about are abilities: doing arithmetic, following instructions, answering trivia. In 2022 a group of Google researchers catalogued tasks where accuracy sat near zero for small models and then jumped sharply at some scale, and called these <strong>emergent abilities</strong>: abilities "not present in smaller models but present in larger models", which cannot be predicted by extrapolating from the small ones. <a class="src" href="https://arxiv.org/abs/2206.07682" target="_blank" rel="noopener">Wei 2022</a> If true, this is unsettling: you cannot know what a model will be able to do until you have spent the money.
+@@ 94
+A year later Stanford researchers argued that most of the jumps are a measurement artifact. The tasks that looked emergent were scored with all-or-nothing metrics such as exact match: a five-digit sum is right or wrong, so a model that gets four digits right scores the same as one that gets none. Under such a metric a smooth improvement in per-token accuracy looks like nothing, nothing, nothing, then a cliff. Score the same models with a continuous metric, such as how many digits are right, and the curves become smooth and predictable. They also showed they could manufacture "emergence" on ordinary vision tasks just by picking a harsh enough metric. <a class="src" href="https://arxiv.org/abs/2304.15004" target="_blank" rel="noopener">Schaeffer 2023</a>
+@@ 95
+The debate matters less for whether abilities arrive with scale (both sides agree they do) than for whether they can be forecast. The practical answer is that labs now fit scaling laws to benchmarks, not just to loss: the Llama 3 team predicted the 405B model's ARC Challenge score from small runs by fitting one curve from compute to the loss on the benchmark's answers, then a second from that loss to accuracy. <a class="src" href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">Grattafiori 2024</a> Which is to say: with the right ruler, most of the magic is a straight line on log paper.
+@@ 96
+9. Reading the loss curve
+@@ 97
+The number everyone watches during a run is the <strong>training loss</strong>, the average −log p(correct token), measured in nats (natural-log units) per token. It is easier to feel as <strong>perplexity</strong>, e raised to the loss, which you can read as "the model is choosing between this many equally likely tokens". <a class="src" href="https://en.wikipedia.org/wiki/Perplexity" target="_blank" rel="noopener">Wikipedia</a>
+@@ 98
+perplexity = e^loss     loss 2.0 → 7.4     loss 1.8 → 6.0
+@@ 99
+So "loss 2.0 versus 1.8" means the model went from being torn between about seven plausible next tokens to about six. Put in bits, 0.2 nats is 0.29 bits per token. That sounds like nothing. But the easy tokens (the "the", the closing bracket, the second half of a common word) are learned in the first few billion tokens; everything after that is spent on the hard ones, which is why the curve is almost flat for most of a run and why a tenth of a nat is worth millions of dollars at the top end. The shape is always the same: a fast drop in the first percent of training, a long slow power-law tail, the occasional spike when a bad batch or an instability hits, and a last visible dip when the cosine decay brings the learning rate down. The LLaMA paper's first figure shows this for four model sizes: bigger models sit lower along the whole curve, and all are still falling when training stops. <a class="src" href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">Touvron 2023</a>
+@@ 100
+Two cautions. Loss is only comparable between runs with the same tokenizer and the same held-out data: a bigger vocabulary packs more information into each token, so loss per token is higher even if the model is better. And loss is a proxy: nobody can tell from loss alone whether a model can write a working function.
+@@ 101
+<strong>"Bigger model always wins."</strong> Chinchilla (70B) beat Gopher (280B) with the same compute by training on four times the data. Size, data and compute trade off.
+@@ 102
+<strong>"6·N·D tells you the cost."</strong> It tells you the floor in FLOPs. Real runs pay for utilisation below peak, restarts, evaluation, failed experiments and people.
+@@ 103
+<strong>"The model saw the whole internet."</strong> It saw a filtered, deduplicated subset. FineWeb kept 15T tokens from 96 crawls, and the educational filter kept under a tenth of that.
+@@ 104
+<strong>"Emergence means we cannot predict anything."</strong> Loss is predictable, and with continuous metrics most abilities are too. The argument is about the ruler, not about whether the abilities exist.
+@@ 105
+Q1. Using FLOPs ≈ 6·N·D, roughly how much compute did Chinchilla (70B parameters, 1.4T tokens) use?
+@@ 106
+About 1×10²¹ FLOPs
+@@ 107
+About 6×10²³ FLOPs
+@@ 108
+About 6×10²⁵ FLOPs
+@@ 109
+About 1×10²⁸ FLOPs
+@@ 110
+Answer 2. 6 × 7×10¹⁰ × 1.4×10¹² = 5.9×10²³. The 10²⁵ figure is Llama 3 405B's scale; the others are off by a thousand or more.
+@@ 111
+Q2. The Chinchilla rule of thumb for a compute-optimal model is about how many training tokens per parameter?
+@@ 112
+Answer 3. Chinchilla trained 70B on 1.4T tokens, 20 per parameter. GPT-3 used under 2 (too few by this rule); Llama 3 8B used nearly 1,900 (overtrained on purpose for cheaper inference).
+@@ 113
+Q3. Why do training runs start with learning-rate warmup?
+@@ 114
+Early gradients from random weights are unreliable, and full-size steps can wreck the model before it learns
+@@ 115
+GPUs need time to reach full clock speed
+@@ 116
+To let the data loader fill its cache
+@@ 117
+Because the loss is highest at the start, so steps must be smallest
+@@ 118
+Answer 1. Warmup protects the weights while gradients are still noisy and ill-directed. The loss being high is not itself the reason: later in training you want large steps while the loss is still high. Hardware and data loading have nothing to do with it.
+@@ 119
+Q4. Which strategy splits a single weight matrix across several GPUs so each computes part of every layer?
+@@ 120
+Data parallelism
+@@ 121
+Pipeline parallelism
+@@ 122
+Gradient clipping
+@@ 123
+Tensor parallelism
+@@ 124
+Answer 4. Tensor parallelism slices matrices inside a layer. Pipeline parallelism assigns whole layers to different GPUs; data parallelism copies the whole model and splits the batch; clipping is not a parallelism strategy at all.
+@@ 125
+Q5. What was the central claim of Schaeffer et al. (2023) about emergent abilities?
+@@ 126
+Abilities emerge only above 100B parameters
+@@ 127
+Apparent jumps are largely produced by all-or-nothing metrics; continuous metrics show smooth improvement
+@@ 128
+Emergence is caused by deduplicated training data
+@@ 129
+Small models have the same abilities but refuse to show them
+@@ 130
+Answer 2. The paper argues the sharpness comes from the ruler (exact-match scoring), not from the model. It does not claim abilities are absent at scale or present in small models; it claims the curve is smooth when measured well.
+@@ 131
+Q6. A model's loss is 2.0 nats per token. Its perplexity is about:
+@@ 132
+Answer 3. Perplexity = e^loss = e² ≈ 7.4: the model is roughly choosing among seven equally likely tokens. 4 would be 2² (the wrong base); 2 confuses loss with perplexity.
+@@ 133
+Pretraining data is a filtering pipeline: extract, language-ID, quality-filter, deduplicate, mix. Open examples: The Pile, RedPajama, Dolma, FineWeb (15T tokens), FineWeb-Edu.
+@@ 134
+One training step is forward, loss, backward, clip, AdamW update, on batches of millions of tokens, with learning-rate warmup then cosine decay.
+@@ 135
+Compute ≈ 6·N·D FLOPs; divide by about 4×10¹⁴ useful FLOP/s per H100 (40% MFU) to get GPU-seconds. A 7B model on 2T tokens is about 58,000 GPU-hours.
+@@ 136
+Chinchilla: about 20 tokens per parameter is compute-optimal for training; modern models are overtrained far past that because a smaller model is cheaper to serve.
+@@ 137
+Big runs combine data, tensor, pipeline and sharded (FSDP) parallelism, run in bf16 or fp8, checkpoint constantly, and expect a hardware failure every few hours.
+@@ 138
+<a href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Scaling Laws for Neural Language Models</a> — Kaplan et al., OpenAI, 2020. The power laws and the 6·N·D accounting; read Sections 1 and 2.
+@@ 139
+<a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">Training Compute-Optimal Large Language Models</a> — Hoffmann et al., DeepMind, 2022. The Chinchilla paper; Table 3 is the "how many tokens" lookup table.
+@@ 140
+<a href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">The Llama 3 Herd of Models</a> — Grattafiori et al., Meta, 2024. Section 3 is the most detailed public account of a frontier pretraining run, including the failure statistics.
+@@ 141
+<a href="https://arxiv.org/abs/2406.17557" target="_blank" rel="noopener">The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale</a> — Penedo et al., Hugging Face, 2024. Every filtering decision, with ablations showing what each one bought.
+@@ 142
+<a href="https://arxiv.org/abs/2101.00027" target="_blank" rel="noopener">The Pile: An 800GB Dataset of Diverse Text for Language Modeling</a> — Gao et al., EleutherAI, 2020. The first big open mix; good for seeing what "diverse sources" meant in 2020.
+@@ 143
+<a href="https://arxiv.org/abs/2402.00159" target="_blank" rel="noopener">Dolma: an Open Corpus of Three Trillion Tokens</a> — Soldaini et al., AI2, 2024. Fully documented data pipeline with released tooling.
+@@ 144
+<a href="https://www.together.ai/blog/redpajama-data-v2" target="_blank" rel="noopener">RedPajama-Data-v2</a> — Together AI, 2023. 30T deduplicated tokens with precomputed quality signals.
+@@ 145
+<a href="https://arxiv.org/abs/2107.06499" target="_blank" rel="noopener">Deduplicating Training Data Makes Language Models Better</a> — Lee et al., Google, 2021. Why dedup is worth the trouble: less memorisation, same accuracy sooner.
+@@ 146
+<a href="https://arxiv.org/abs/1910.02054" target="_blank" rel="noopener">ZeRO: Memory Optimizations Toward Training Trillion Parameter Models</a> — Rajbhandari et al., Microsoft, 2019. The 16-bytes-per-parameter accounting and the three sharding stages.
+@@ 147
+<a href="https://arxiv.org/abs/1909.08053" target="_blank" rel="noopener">Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism</a> — Shoeybi et al., NVIDIA, 2019. Tensor parallelism for Transformers, with the diagrams that every later paper copies.
+@@ 148
+<a href="https://arxiv.org/abs/2304.11277" target="_blank" rel="noopener">PyTorch FSDP: Experiences on Scaling Fully Sharded Data Parallel</a> — Zhao et al., Meta, 2023. The mainstream implementation of sharded data parallelism.
+@@ 149
+<a href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek-V3 Technical Report</a> — DeepSeek-AI, 2024. FP8 training at scale and a frank cost table.
+@@ 150
+<a href="https://arxiv.org/abs/2304.15004" target="_blank" rel="noopener">Are Emergent Abilities of Large Language Models a Mirage?</a> — Schaeffer, Miranda, Koyejo, Stanford, NeurIPS 2023. Short, and the figures make the argument on their own.
+@@ 151
+<a href="https://www.youtube.com/watch?v=l8pRSuU81PU" target="_blank" rel="noopener">Let's reproduce GPT-2 (124M)</a> — Andrej Karpathy, 2024. Four hours of watching a real training loop get built, including mixed precision and the learning-rate schedule.
+@@ 152
+<a href="https://cs336.stanford.edu/spring2025/" target="_blank" rel="noopener">CS336: Language Modeling from Scratch</a> — Stanford, 2025. The university course that covers today's material in full, with assignments.
+@@ 153
+Next: Day 7 — Inference: how a model actually writes

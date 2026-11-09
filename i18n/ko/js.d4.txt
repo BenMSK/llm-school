@@ -1,0 +1,28 @@
+@@ attn
+"Self-attention explorer"
+==
+"Self-attention 탐색기"
+@@ attn
+"Tap a word to make it the query. Shading shows how much it attends to every word in the sentence. Scores here are hand-set to mimic a trained head; the softmax arithmetic is real."
+==
+"단어를 누르면 그 단어가 query가 됩니다. 음영은 그 단어가 문장의 각 단어에 얼마나 주목하는지를 나타냅니다. 여기의 점수는 학습된 head를 흉내 내어 손으로 정한 값이고, softmax 계산은 실제 그대로입니다."
+@@ attn
+" (self)"
+==
+" (자신)"
+@@ attn
+"masked"
+==
+"mask됨"
+@@ attn
+'Query = "'+T[sel]+'". Scores are q·k/√d for every key; softmax turns them into weights that sum to 100%. The output for "'+T[sel]+'" is the weighted mix of all the value vectors.'
+==
+'Query = "'+T[sel]+'". 점수는 모든 key에 대한 q·k/√d이고, softmax가 이를 합이 100%인 가중치로 바꿉니다. "'+T[sel]+'"의 출력은 모든 value 벡터를 그 가중치로 섞은 것입니다.'
+@@ attn
+" Later words are masked out because a decoder may not peek ahead."
+==
+" Decoder는 앞을 미리 엿볼 수 없으므로 뒤에 오는 단어는 mask됩니다."
+@@ attn
+" Without the mask, the word can also use the words after it (what an encoder like BERT does)."
+==
+" Mask가 없으면 뒤에 오는 단어도 쓸 수 있습니다(BERT 같은 encoder가 하는 방식)."
