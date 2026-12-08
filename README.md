@@ -111,3 +111,7 @@ English page:
 - Fast-moving facts (frontier model names, benchmark scores, API prices, context lengths) are stated "as of October 2026" and will age. The `bench` and `timeline` data and Day 14 are the first places to refresh.
 - Writers flagged a few claims they could verify only through secondary sources; they are phrased cautiously in the text. Grep for "as of" to find the dated statements. Specifically: some author affiliations and paper section numbers were written from memory; a few GPT-3 numbers came via secondary sources; the DeepSeek-R1 RL cost and DeepSeek-V3 GPU-hours come from press and memory of the paper; the o3 PersonQA hallucination rate, GSM1k drop size, exact GPT-5.x release dates, the Stanford AI Index "280×" price-decline figure and the IEA 2026 electricity figures were taken from search snippets rather than the primary documents; the current LMArena leader is deliberately not named.
 - Figure numbering follows the arXiv version linked in each caption (the latest one at build time); if a paper is revised, re-check the numbers.
+
+## License
+
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (`LICENSE`): free to view, share and adapt for non-commercial purposes with attribution; adaptations must use the same license. Commercial use is not permitted. Third-party material (papers, figures, quoted text) keeps its original copyright and license.
